@@ -80,6 +80,7 @@ model Evaluation {
   authorId  String
   teamId    String?
   team      Team? @relation(fields: [teamId], references: [id])
+  birthDate DateTime?
   observation String?
   strengths String?
   improvements String?
