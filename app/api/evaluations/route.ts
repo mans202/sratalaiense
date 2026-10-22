@@ -13,7 +13,7 @@ export async function GET(req:NextRequest) {
   if(!user||!['ADMIN','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
   const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
   if(!athleteId||!await canAccess(athleteId,user))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
-  const evaluations=await prisma.evaluation.findMany({where:{athleteId},include:{scores:true,author:{select:{name:true}}},orderBy:{createdAt:'desc'}});
+  const evaluations=await prisma.evaluation.findMany({where:{athleteId,...(user.role==='ADMIN'?{}:{OR:[{status:'PUBLISHED'},{authorId:user.id}]})},include:{scores:true,author:{select:{name:true}}},orderBy:{createdAt:'desc'}});
   return NextResponse.json({evaluations});
 }
 export async function POST(req:NextRequest) {
