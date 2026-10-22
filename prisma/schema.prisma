@@ -101,3 +101,10 @@ model PasswordResetToken {
   createdAt DateTime @default(now())
   user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+
+model LoginThrottle {
+  key         String @id
+  attempts    Int @default(0)
+  lockedUntil DateTime?
+  updatedAt   DateTime @updatedAt
+}
