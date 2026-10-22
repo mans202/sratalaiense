@@ -1,0 +1,8 @@
+import { redirect } from 'next/navigation';
+import { currentUser } from '../../lib/session';
+export const dynamic = 'force-dynamic';
+export default async function PrivateArea() {
+  const user = await currentUser();
+  if (!user) redirect('/login');
+  return <section className="hero"><div className="eyebrow">ÁREA RESERVADA</div><h1>Olá, {user.name || user.email}</h1><p>Perfil: {user.role}</p><p>A gestão de atletas e avaliações será disponibilizada após validação das permissões.</p><form action="/api/auth/logout" method="post"><button type="submit">Terminar sessão</button></form></section>;
+}
