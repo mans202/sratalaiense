@@ -1,0 +1,90 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  COORDINATOR
+  COACH
+  GUARDIAN
+}
+
+enum EvaluationStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model User {
+  id        String @id @default(cuid())
+  email     String @unique
+  name      String?
+  role      Role   @default(GUARDIAN)
+  googleSub String? @unique
+  guardians GuardianLink[]
+  coaches   CoachAssignment[]
+  authored  Evaluation[]
+}
+
+model Athlete {
+  id          String @id @default(cuid())
+  name        String
+  guardians   GuardianLink[]
+  memberships TeamMembership[]
+  evaluations Evaluation[]
+}
+
+model GuardianLink {
+  userId    String
+  athleteId String
+  user      User @relation(fields: [userId], references: [id])
+  athlete   Athlete @relation(fields: [athleteId], references: [id])
+  @@id([userId, athleteId])
+}
+
+model Team {
+  id      String @id @default(cuid())
+  name    String
+  season  String
+  members TeamMembership[]
+  coaches CoachAssignment[]
+}
+
+model TeamMembership {
+  teamId    String
+  athleteId String
+  team      Team @relation(fields: [teamId], references: [id])
+  athlete   Athlete @relation(fields: [athleteId], references: [id])
+  @@id([teamId, athleteId])
+}
+
+model CoachAssignment {
+  teamId String
+  userId String
+  team   Team @relation(fields: [teamId], references: [id])
+  user   User @relation(fields: [userId], references: [id])
+  @@id([teamId, userId])
+}
+
+model Evaluation {
+  id        String @id @default(cuid())
+  athleteId String
+  authorId  String
+  status    EvaluationStatus @default(DRAFT)
+  createdAt DateTime @default(now())
+  athlete   Athlete @relation(fields: [athleteId], references: [id])
+  author    User @relation(fields: [authorId], references: [id])
+  scores    EvaluationScore[]
+}
+
+model EvaluationScore {
+  evaluationId String
+  criterion    String
+  score        Int
+  evaluation   Evaluation @relation(fields: [evaluationId], references: [id])
+  @@id([evaluationId, criterion])
+}
