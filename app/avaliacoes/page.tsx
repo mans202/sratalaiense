@@ -2,6 +2,7 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {evaluationGroups,evaluationCriteria} from '../../lib/evaluation-criteria';
 import PositionPitch from './position-pitch';
+import EvaluationReport from './evaluation-report';
 type Athlete={id:string;name:string;teams:{id:string;name:string;season:string}[]};
 type Evaluation={id:string;status:string;createdAt:string;team:{id:string;name:string;season:string}|null;author:{name:string|null};observation:string|null;strengths:string|null;improvements:string|null;position:string|null;technicalDirector:string|null;birthDate:string|null;scores:{criterion:string;score:number}[]};
 const sections=['Identificação',...evaluationGroups.map(g=>g.title),'Parecer técnico','Revisão'];
@@ -9,7 +10,7 @@ export default function EvaluationsPage(){
  const [athletes,setAthletes]=useState<Athlete[]>([]),[athleteId,setAthleteId]=useState(''),[teamId,setTeamId]=useState(''),[evaluations,setEvaluations]=useState<Evaluation[]>([]);
  const [scores,setScores]=useState<Record<string,number>>({});
  const [step,setStep]=useState(0),[birthDate,setBirthDate]=useState(''),[position,setPosition]=useState(''),[observation,setObservation]=useState(''),[strengths,setStrengths]=useState(''),[improvements,setImprovements]=useState(''),[technicalDirector,setTechnicalDirector]=useState('');
- const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[report,setReport]=useState<Evaluation|null>(null);
  useEffect(()=>{void (async()=>{try{const r=await fetch('/api/evaluation-athletes',{cache:'no-store'});if(!r.ok){setMessage('Acesso não autorizado.');return;}setAthletes((await r.json()).athletes)}catch{setMessage('Erro de ligação.')}})()},[]);
  async function load(id:string){if(!id){setEvaluations([]);return;}try{const r=await fetch('/api/evaluations?athleteId='+encodeURIComponent(id),{cache:'no-store'});if(!r.ok){setMessage('Não foi possível consultar as avaliações.');return;}setEvaluations((await r.json()).evaluations)}catch{setMessage('Erro de ligação.')}}
  const athlete=athletes.find(a=>a.id===athleteId);
