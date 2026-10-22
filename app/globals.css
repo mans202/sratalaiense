@@ -7,3 +7,14 @@
 .admin-content{min-width:0}.admin-content .hero{padding-top:16px}
 .admin-content h2[id]{scroll-margin-top:24px}
 @media(max-width:700px){.admin-shell{grid-template-columns:1fr;gap:12px}.admin-menu{position:static;flex-direction:row;flex-wrap:wrap}.admin-menu-heading{width:100%}.admin-menu a{font-size:.9rem;padding:9px}}
+
+.global-nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px max(20px,calc((100vw - 1000px)/2));background:white;border-bottom:1px solid #d9e7dc}
+.global-nav a{color:#075d31;text-decoration:none;font-weight:700;padding:8px;border-radius:8px}
+.global-nav a:hover,.global-nav a:focus-visible{background:#eaf6ee}
+.global-nav form,.impersonation-banner form{margin:0}
+.global-nav button,.impersonation-banner button,.impersonation-picker button{cursor:pointer;border:0;border-radius:8px;padding:9px 12px;background:#08743b;color:white;font-weight:700}
+.nav-profile{margin-left:auto;font-size:.85rem;color:#47624f}
+.impersonation-banner{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;background:#fff0c7;border-bottom:2px solid #ad7100;padding:12px 20px;color:#392600}
+.impersonation-picker{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;padding:10px 20px;background:#eaf6ee}
+.impersonation-picker select{max-width:100%;padding:9px;border:1px solid #8aa993;border-radius:8px}
+@media(max-width:700px){.nav-profile{margin-left:0;width:100%}.global-nav{gap:4px}}
