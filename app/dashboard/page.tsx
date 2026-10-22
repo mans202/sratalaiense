@@ -1,10 +1,12 @@
 'use client';
 import {useEffect,useState} from 'react';
-type Dashboard={scope:'GLOBAL'|'ASSIGNED_TEAMS';counts:{teams:number;athletes:number;coaches:number;evaluations:number;published:number;drafts:number};average:number|null;seasons:{season:string;teams:number;athletes:number}[];recent:{id:string;athleteId:string;status:string;date:string}[]};
+type Dashboard={selectedSeason:string;availableSeasons:string[];scope:'GLOBAL'|'ASSIGNED_TEAMS';counts:{teams:number;athletes:number;coaches:number;evaluations:number;published:number;drafts:number};average:number|null;seasons:{season:string;teams:number;athletes:number}[];recent:{id:string;athleteId:string;status:string;date:string}[]};
 export default function DashboardPage(){
+ const [season,setSeason]=useState('');
  const [data,setData]=useState<Dashboard|null>(null),[message,setMessage]=useState(''),[loading,setLoading]=useState(true);
- useEffect(()=>{void (async()=>{try{const r=await fetch('/api/dashboard',{cache:'no-store'});const body=await r.json();if(!r.ok){setMessage(body.error||'Acesso não autorizado.');return;}setData(body)}catch{setMessage('Não foi possível carregar os indicadores.')}finally{setLoading(false)}})()},[]);
+ useEffect(()=>{void (async()=>{try{const r=await fetch('/api/dashboard'+(season?'?season='+encodeURIComponent(season):''),{cache:'no-store'});const body=await r.json();if(!r.ok){setMessage(body.error||'Acesso não autorizado.');return;}setData(body)}catch{setMessage('Não foi possível carregar os indicadores.')}finally{setLoading(false)}})()},[season]);
  return <section className="hero"><div className="eyebrow">GESTÃO DESPORTIVA</div><h1>Dashboard desportivo</h1><p>{data?.scope==='GLOBAL'?'Indicadores globais do clube.':'Indicadores das equipas a que tens acesso.'}</p>
+ {data&&<label>Época desportiva <select value={season} onChange={e=>{setLoading(true);setSeason(e.target.value)}}><option value="">Todas as épocas</option>{data.availableSeasons.map(s=><option key={s} value={s}>{s}</option>)}</select></label>}
  {loading&&<p>A carregar indicadores...</p>}{message&&<p role="status">{message}</p>}
  {data&&<><div className="cards">{[
   ['Equipas',data.counts.teams],['Atletas',data.counts.athletes],['Treinadores',data.counts.coaches],
