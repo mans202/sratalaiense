@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../lib/db';
 import { currentUser } from '../../../lib/session';
+import { canAccessDashboard } from '../../../lib/sports-policy';
 
 export async function GET(req:NextRequest) {
  const user=await currentUser();
- if(!user||!['ADMIN','COACH','COORDINATOR'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
- if(user.role==='COORDINATOR')return NextResponse.json({error:'O âmbito de acesso dos coordenadores ainda não está configurado.'},{status:403});
+ if(!user||!canAccessDashboard(user))return NextResponse.json({error:'Acesso negado'},{status:403});
  const isAdmin=user.role==='ADMIN';
  const season=req.nextUrl.searchParams.get('season')||'';
  if(season && !/^20\d{2}\/20\d{2}$/.test(season))return NextResponse.json({error:'Época inválida'},{status:400});
