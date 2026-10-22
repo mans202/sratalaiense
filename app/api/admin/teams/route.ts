@@ -3,7 +3,7 @@ import { prisma } from '../../../../lib/db';
 import { currentUser } from '../../../../lib/session';
 export async function GET() {
   const user = await currentUser();
-  if (!user || !['ADMIN','COORDINATOR'].includes(user.role)) return NextResponse.json({error:'Acesso negado'},{status:403});
+  if (!user || user.role !== 'ADMIN') return NextResponse.json({error:'Acesso negado'},{status:403});
   const teams = await prisma.team.findMany({include:{_count:{select:{members:true,coaches:true}}},orderBy:[{season:'desc'},{name:'asc'}]});
   return NextResponse.json({teams});
 }
