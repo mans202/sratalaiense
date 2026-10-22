@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { clearSession } from '../../../../lib/session';
-export async function POST() {
+export async function POST(request: NextRequest) {
   await clearSession();
-  return NextResponse.json({ ok: true });
+  return NextResponse.redirect(new URL('/login', request.url), { status: 303 });
 }
