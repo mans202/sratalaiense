@@ -25,6 +25,7 @@ model User {
   name      String?
   role      Role   @default(GUARDIAN)
   googleSub String? @unique
+  passwordHash String?
   guardians GuardianLink[]
   coaches   CoachAssignment[]
   authored  Evaluation[]
