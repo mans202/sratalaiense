@@ -26,6 +26,8 @@ model User {
   role      Role   @default(GUARDIAN)
   googleSub String? @unique
   passwordHash String?
+  createdAt DateTime @default(now())
+  resetTokens PasswordResetToken[]
   guardians GuardianLink[]
   coaches   CoachAssignment[]
   authored  Evaluation[]
@@ -88,4 +90,14 @@ model EvaluationScore {
   score        Int
   evaluation   Evaluation @relation(fields: [evaluationId], references: [id])
   @@id([evaluationId, criterion])
+}
+
+model PasswordResetToken {
+  id        String @id @default(cuid())
+  tokenHash String @unique
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
