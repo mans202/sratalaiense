@@ -28,5 +28,5 @@ export async function GET(req:NextRequest) {
   athletes:new Set(teams.filter(t=>t.season===season).flatMap(t=>t.members.map(m=>m.athleteId))).size
  }));
  const recent=evaluations.slice(0,8).map(e=>({id:e.id,athleteId:e.athleteId,status:e.status,date:e.createdAt}));
- return NextResponse.json({selectedSeason:season,availableSeasons:availableTeams.map(t=>t.season),scope:isAdmin?'GLOBAL':'ASSIGNED_TEAMS',counts:{teams:teams.length,athletes,coaches:coachCount,evaluations:evaluations.length,published:published.length,drafts:evaluations.length-published.length},average,seasons,recent});
+ return NextResponse.json({evaluationScope:'ATHLETES_IN_SELECTED_TEAMS',selectedSeason:season,availableSeasons:availableTeams.map(t=>t.season),scope:isAdmin?'GLOBAL':'ASSIGNED_TEAMS',counts:{teams:teams.length,athletes,coaches:coachCount,evaluations:evaluations.length,published:published.length,drafts:evaluations.length-published.length},average,seasons,recent});
 }
