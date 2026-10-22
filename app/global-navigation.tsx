@@ -12,6 +12,7 @@ export default async function GlobalNavigation() {
     <Link href="/">Início</Link>
     {user ? <>
       <Link href="/area-reservada">Área reservada</Link>
+      {['ADMIN','COACH'].includes(user.role) && <Link href="/dashboard">Dashboard</Link>}
       {user.role === 'ADMIN' && <><Link href="/admin/utilizadores">Utilizadores</Link><Link href="/admin/desporto">Gestão desportiva</Link></>}
       {['ADMIN','COACH'].includes(user.role) && <><Link href="/avaliacoes">Avaliações</Link><Link href="/historico-atletas">Histórico dos atletas</Link></>}
       <span className="nav-profile">{user.name || user.email} · {user.role}</span>
