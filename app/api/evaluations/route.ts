@@ -4,7 +4,7 @@ import { currentUser } from '../../../lib/session';
 import { canPublishEvaluation } from '../../../lib/evaluation-policy';
 import { canCreateEvaluationInTeam } from '../../../lib/evaluation-team-policy';
 import { evaluationCriteria, fieldPositions } from '../../../lib/evaluation-criteria';
-import {validateEvaluationScores,parseEvaluationBirthDate,validateEvaluationNotes} from '../../../lib/evaluation-validation';
+import {validateEvaluationScores,validateDraftScores,parseEvaluationBirthDate,validateEvaluationNotes} from '../../../lib/evaluation-validation';
 
 const criteria: readonly string[] = evaluationCriteria;
 async function canAccess(athleteId:string,user:{id:string;role:string}) {
@@ -30,7 +30,7 @@ export async function POST(req:NextRequest) {
   const teamId=typeof b?.teamId==='string'?b.teamId:'';
   const membership=teamId?await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId,athleteId}},select:{team:{select:{id:true,name:true,season:true,coaches:{select:{userId:true}}}}}}):null;
   if(!membership||!canCreateEvaluationInTeam(user,{id:membership.team.id,name:membership.team.name,season:membership.team.season,coachIds:membership.team.coaches.map(c=>c.userId)}))return NextResponse.json({error:'Seleciona uma equipa autorizada em que o atleta esteja inscrito.'},{status:403});
-  if(!validateEvaluationScores(b?.scores))return NextResponse.json({error:'Classificações inválidas (1 a 5)'},{status:400});
+  if(!validateDraftScores(b?.scores))return NextResponse.json({error:'Classificações inválidas (1 a 5)'},{status:400});
   const birthDate=parseEvaluationBirthDate(b?.birthDate);
   if(birthDate===undefined)return NextResponse.json({error:'Data de nascimento inválida'},{status:400});
   if(!validateEvaluationNotes(b))return NextResponse.json({error:'Posição ou campos de observação inválidos'},{status:400});
@@ -48,6 +48,8 @@ export async function PATCH(req:NextRequest) {
   const assignedToEvaluationTeam=user.role==='ADMIN'||!!(evaluation.teamId&&await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId:evaluation.teamId,userId:user.id}},select:{userId:true}}));
   if(!assignedToEvaluationTeam||!canPublishEvaluation(user,evaluation,assigned))return NextResponse.json({error:'Acesso negado ou avaliação já publicada'},{status:403});
   if(b?.status==='PUBLISHED'&&evaluation.status==='DRAFT'){
+    const scores=await prisma.evaluationScore.findMany({where:{evaluationId:id},select:{criterion:true,score:true}});
+    if(!validateEvaluationScores(scores))return NextResponse.json({error:'Completa os 24 critérios antes de publicar.'},{status:400});
     return NextResponse.json({evaluation:await prisma.evaluation.update({where:{id},data:{status:'PUBLISHED'}})});
   }
   return NextResponse.json({error:'Transição de estado inválida'},{status:400});
