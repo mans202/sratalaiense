@@ -26,3 +26,15 @@ export function validateEvaluationNotes(value:unknown){
  return keys.every(key=>typeof input[key]==='string'&&(input[key] as string).length<=3000)
   &&typeof input.position==='string'&&(input.position===''||fieldPositions.some(p=>p===input.position));
 }
+
+export function validateDraftScores(value:unknown):value is EvaluationScoreInput[]{
+ if(!Array.isArray(value)||value.length>evaluationCriteria.length)return false;
+ const criteria=new Set<string>(evaluationCriteria),seen=new Set<string>();
+ for(const item of value){
+  if(!item||typeof item!=='object')return false;
+  const score=item as Record<string,unknown>;
+  if(typeof score.criterion!=='string'||!criteria.has(score.criterion)||seen.has(score.criterion)||!Number.isInteger(score.score)||Number(score.score)<1||Number(score.score)>5)return false;
+  seen.add(score.criterion);
+ }
+ return true;
+}
