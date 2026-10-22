@@ -26,3 +26,7 @@
 .club-brand strong{font-size:1.4rem;letter-spacing:.01em}
 .club-brand small{font-size:.9rem;color:#e0f4e7;font-weight:500}
 @media(max-width:550px){.club-brand img{width:58px;height:58px}.club-brand strong{font-size:1.15rem}.club-brand small{font-size:.75rem}}
+
+.progress-stat{font-size:2rem;font-weight:800;color:#08743b;margin:12px 0}
+.progress-track{width:100%;height:12px;border-radius:8px;background:#d9e7dc;overflow:hidden;margin-top:12px}
+.progress-track span{display:block;height:100%;background:#08743b;border-radius:8px}
