@@ -1,6 +1,6 @@
 'use client';
 import './report.css';
-import {useEffect,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {evaluationGroups,evaluationCriteria} from '../../lib/evaluation-criteria';
 import PositionPitch from './position-pitch';
 import EvaluationReport from './evaluation-report';
@@ -11,9 +11,10 @@ export default function EvaluationsPage(){
  const [athletes,setAthletes]=useState<Athlete[]>([]),[athleteId,setAthleteId]=useState(''),[teamId,setTeamId]=useState(''),[evaluations,setEvaluations]=useState<Evaluation[]>([]);
  const [scores,setScores]=useState<Record<string,number>>({});
  const [step,setStep]=useState(0),[birthDate,setBirthDate]=useState(''),[position,setPosition]=useState(''),[observation,setObservation]=useState(''),[strengths,setStrengths]=useState(''),[improvements,setImprovements]=useState(''),[technicalDirector,setTechnicalDirector]=useState('');
+ const requestId=useRef(0);
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[report,setReport]=useState<Evaluation|null>(null),[historyLoading,setHistoryLoading]=useState(false);
  useEffect(()=>{void (async()=>{try{const r=await fetch('/api/evaluation-athletes',{cache:'no-store'});if(!r.ok){setMessage('Acesso não autorizado.');return;}setAthletes((await r.json()).athletes)}catch{setMessage('Erro de ligação.')}})()},[]);
- async function load(id:string){if(!id){setEvaluations([]);return;}setHistoryLoading(true);setEvaluations([]);try{const r=await fetch('/api/evaluations?athleteId='+encodeURIComponent(id),{cache:'no-store'});if(!r.ok){setMessage('Não foi possível consultar as avaliações.');return;}setEvaluations((await r.json()).evaluations)}catch{setMessage('Erro de ligação.')}finally{setHistoryLoading(false)}}
+ async function load(id:string){const request=++requestId.current;if(!id){setEvaluations([]);setHistoryLoading(false);return;}setHistoryLoading(true);setEvaluations([]);try{const r=await fetch('/api/evaluations?athleteId='+encodeURIComponent(id),{cache:'no-store'});if(!r.ok){setMessage('Não foi possível consultar as avaliações.');return;}const data=await r.json();if(request===requestId.current)setEvaluations(data.evaluations)}catch{if(request===requestId.current)setMessage('Erro de ligação.')}finally{if(request===requestId.current)setHistoryLoading(false)}}
  const athlete=athletes.find(a=>a.id===athleteId);
  const complete=evaluationCriteria.filter(c=>Number.isInteger(scores[c])).length;
  const average=complete?evaluationCriteria.reduce((sum,c)=>sum+(scores[c]||0),0)/complete:null;
