@@ -7,6 +7,7 @@ export const dynamic = 'force-dynamic';
 const items = [
   { href: '/area-reservada', label: 'Início' },
   { href: '/admin/utilizadores', label: 'Utilizadores' },
+  { href: '/avaliacoes', label: 'Avaliações técnicas' },
   { href: '/admin/desporto#equipas', label: 'Equipas e épocas' },
   { href: '/admin/desporto#atletas', label: 'Atletas' },
   { href: '/admin/desporto#associacoes', label: 'Treinadores e associações' },
