@@ -34,15 +34,15 @@ export default function SportsAdmin(){
   await send(kind==='team'?'/api/admin/teams':'/api/admin/athletes','PATCH',kind==='team'?{id,name:next,season:oldSeason}:{id,name:next});
  }
  return <section className="hero"><div className="eyebrow">ADMINISTRAÇÃO</div><h1>Gestão desportiva</h1><p>Equipas, épocas, atletas e treinadores.</p>
- {allowed&&<><h2>Equipas e escalões</h2><form onSubmit={addTeam} style={{display:'grid',gap:12,maxWidth:460}}>
+ {allowed&&<><h2 id="equipas">Equipas e escalões</h2><form onSubmit={addTeam} style={{display:'grid',gap:12,maxWidth:460}}>
  <label>Nome / escalão<input required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>
  <label>Época<input required placeholder="2026/2027" pattern="20[0-9]{2}/20[0-9]{2}" value={season} onChange={e=>setSeason(e.target.value)}/></label>
  <button type="submit">Criar equipa</button></form>
  <ul>{teams.map(t=><li key={t.id}>{t.name} — {t.season} · {t._count.members} atletas · {t._count.coaches} treinadores <button type="button" onClick={()=>void rename('team',t.id,t.name,t.season)}>Editar</button></li>)}</ul>
- <h2>Atletas</h2><form onSubmit={addAthlete} style={{display:'grid',gap:12,maxWidth:460}}>
+ <h2 id="atletas">Atletas</h2><form onSubmit={addAthlete} style={{display:'grid',gap:12,maxWidth:460}}>
  <label>Nome do atleta<input required minLength={2} maxLength={120} value={athleteName} onChange={e=>setAthleteName(e.target.value)}/></label><button type="submit">Registar atleta</button></form>
  <ul>{athletes.map(a=><li key={a.id}>{a.name} {a.memberships.length>0?'— '+a.memberships.map(m=>m.team.name).join(', '):'— Sem equipa'} <button type="button" onClick={()=>void rename('athlete',a.id,a.name)}>Editar</button></li>)}</ul>
- <h2>Associações</h2><div style={{display:'grid',gap:12,maxWidth:460}}>
+ <h2 id="associacoes">Associações</h2><div style={{display:'grid',gap:12,maxWidth:460}}>
  <label>Equipa<select value={teamId} onChange={e=>setTeamId(e.target.value)}><option value="">Selecionar equipa</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name} ({t.season})</option>)}</select></label>
  <label>Atleta<select value={athleteId} onChange={e=>setAthleteId(e.target.value)}><option value="">Selecionar atleta</option>{athletes.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
  <button type="button" disabled={!teamId||!athleteId} onClick={()=>void send('/api/admin/assignments','POST',{kind:'athlete',teamId,targetId:athleteId})}>Associar atleta</button>
