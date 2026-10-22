@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../lib/db';
 import { currentUser } from '../../../lib/session';
+import { canPublishEvaluation } from '../../../lib/evaluation-policy';
 
 const criteria = ['Passe','Receção','Condução','Remate','Posicionamento'] as const;
 async function canAccess(athleteId:string,user:{id:string;role:string}) {
@@ -34,7 +35,8 @@ export async function PATCH(req:NextRequest) {
   const id=typeof b?.id==='string'?b.id:'';
   const evaluation=await prisma.evaluation.findUnique({where:{id},select:{id:true,athleteId:true,authorId:true,status:true}});
   if(!evaluation)return NextResponse.json({error:'Avaliação inexistente'},{status:404});
-  if(!await canAccess(evaluation.athleteId,user)||(user.role!=='ADMIN'&&evaluation.authorId!==user.id))return NextResponse.json({error:'Acesso negado'},{status:403});
+  const assigned=await canAccess(evaluation.athleteId,user);
+  if(!canPublishEvaluation(user,evaluation,assigned))return NextResponse.json({error:'Acesso negado ou avaliação já publicada'},{status:403});
   if(b?.status==='PUBLISHED'&&evaluation.status==='DRAFT'){
     return NextResponse.json({evaluation:await prisma.evaluation.update({where:{id},data:{status:'PUBLISHED'}})});
   }
