@@ -80,6 +80,11 @@ model Evaluation {
   authorId  String
   teamId    String?
   team      Team? @relation(fields: [teamId], references: [id])
+  observation String?
+  strengths String?
+  improvements String?
+  position String?
+  technicalDirector String?
   status    EvaluationStatus @default(DRAFT)
   createdAt DateTime @default(now())
   athlete   Athlete @relation(fields: [athleteId], references: [id])
