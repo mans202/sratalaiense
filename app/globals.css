@@ -18,3 +18,11 @@
 .impersonation-picker{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;padding:10px 20px;background:#eaf6ee}
 .impersonation-picker select{max-width:100%;padding:9px;border:1px solid #8aa993;border-radius:8px}
 @media(max-width:700px){.nav-profile{margin-left:0;width:100%}.global-nav{gap:4px}}
+
+.club-header{padding-top:12px;padding-bottom:12px}
+.club-brand{display:flex;align-items:center;gap:16px;color:white;text-decoration:none}
+.club-brand img{width:72px;height:72px;object-fit:contain;background:white;border-radius:50%;padding:4px;flex-shrink:0}
+.club-brand span{display:flex;flex-direction:column;gap:5px}
+.club-brand strong{font-size:1.4rem;letter-spacing:.01em}
+.club-brand small{font-size:.9rem;color:#e0f4e7;font-weight:500}
+@media(max-width:550px){.club-brand img{width:58px;height:58px}.club-brand strong{font-size:1.15rem}.club-brand small{font-size:.75rem}}
