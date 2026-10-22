@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../lib/db';
 import { currentUser } from '../../../lib/session';
+import { canAccessAthlete } from '../../../lib/sports-policy';
 
 export async function GET(req: NextRequest) {
  const user=await currentUser();
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
   select:{id:true,name:true,memberships:{select:{team:{select:{id:true,name:true,season:true,coaches:{select:{userId:true}}}}}}}
  });
  if(!athlete)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
- if(user.role==='COACH'&&!athlete.memberships.some(m=>m.team.coaches.some(c=>c.userId===user.id)))
+ if(!canAccessAthlete(user,athlete.memberships.flatMap(m=>m.team.coaches.map(c=>c.userId))))
   return NextResponse.json({error:'Acesso negado'},{status:403});
  const evaluations=await prisma.evaluation.findMany({
   where:{athleteId,...(user.role==='ADMIN'?{}:{OR:[{status:'PUBLISHED'},{authorId:user.id}]})},
