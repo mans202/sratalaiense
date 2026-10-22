@@ -1,3 +1,4 @@
+import './report.css';
 'use client';
 import {useEffect,useState,type FormEvent} from 'react';
 import {evaluationGroups,evaluationCriteria} from '../../lib/evaluation-criteria';
