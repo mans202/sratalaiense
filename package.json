@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm test && next build",
+    "test": "tsx --test tests/*.test.ts",
     "start": "next start",
     "postinstall": "prisma generate",
     "db:push": "prisma db push",
