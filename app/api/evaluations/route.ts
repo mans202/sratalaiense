@@ -3,8 +3,9 @@ import { prisma } from '../../../lib/db';
 import { currentUser } from '../../../lib/session';
 import { canPublishEvaluation } from '../../../lib/evaluation-policy';
 import { canCreateEvaluationInTeam } from '../../../lib/evaluation-team-policy';
+import { evaluationCriteria, fieldPositions } from '../../../lib/evaluation-criteria';
 
-const criteria = ['Passe','Receção','Condução','Remate','Posicionamento'] as const;
+const criteria = evaluationCriteria;
 async function canAccess(athleteId:string,user:{id:string;role:string}) {
   if(user.role==='ADMIN') return true;
   if(user.role!=='COACH') return false;
@@ -29,7 +30,10 @@ export async function POST(req:NextRequest) {
   const membership=teamId?await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId,athleteId}},select:{team:{select:{id:true,name:true,season:true,coaches:{select:{userId:true}}}}}}):null;
   if(!membership||!canCreateEvaluationInTeam(user,{id:membership.team.id,name:membership.team.name,season:membership.team.season,coachIds:membership.team.coaches.map(c=>c.userId)}))return NextResponse.json({error:'Seleciona uma equipa autorizada em que o atleta esteja inscrito.'},{status:403});
   if(!Array.isArray(b?.scores)||b.scores.length!==criteria.length||b.scores.some((s:unknown)=>!s||typeof s!=='object'||!criteria.includes((s as {criterion:string}).criterion as typeof criteria[number])||!Number.isInteger((s as {score:number}).score)||(s as {score:number}).score<1||(s as {score:number}).score>5)||new Set(b.scores.map((s:{criterion:string})=>s.criterion)).size!==criteria.length)return NextResponse.json({error:'Classificações inválidas (1 a 5)'},{status:400});
-  const evaluation=await prisma.evaluation.create({data:{athleteId,teamId,authorId:user.id,status:'DRAFT',scores:{create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
+  const narrativeKeys=['observation','strengths','improvements','technicalDirector'] as const;
+  if(narrativeKeys.some(key=>typeof b?.[key]!=='string'||b[key].length>3000))return NextResponse.json({error:'Preenche os campos de observação, pontos fortes, pontos a melhorar e diretor técnico (máximo 3000 caracteres).'}, {status:400});
+  if(typeof b?.position!=='string'||(b.position!==''&&!fieldPositions.some(p=>p===b.position)))return NextResponse.json({error:'Posição inválida'},{status:400});
+  const evaluation=await prisma.evaluation.create({data:{athleteId,teamId,authorId:user.id,observation:b.observation,strengths:b.strengths,improvements:b.improvements,technicalDirector:b.technicalDirector,position:b.position||null,status:'DRAFT',scores:{create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
   return NextResponse.json({evaluation},{status:201});
 }
 export async function PATCH(req:NextRequest) {
