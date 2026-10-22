@@ -8,8 +8,9 @@ export async function GET(req:NextRequest) {
  if(user.role==='COORDINATOR')return NextResponse.json({error:'O âmbito de acesso dos coordenadores ainda não está configurado.'},{status:403});
  const isAdmin=user.role==='ADMIN';
  const season=req.nextUrl.searchParams.get('season')||'';
- if(season && !/^20\\d{2}\/20\\d{2}$/.test(season))return NextResponse.json({error:'Época inválida'},{status:400});
+ if(season && !/^20\d{2}\/20\d{2}$/.test(season))return NextResponse.json({error:'Época inválida'},{status:400});
  const teamFilter={...(isAdmin?{}:{coaches:{some:{userId:user.id}}}),...(season?{season}:{})};
+ const availableTeams=await prisma.team.findMany({where:isAdmin?{}:{coaches:{some:{userId:user.id}}},select:{season:true},distinct:['season'],orderBy:{season:'desc'}});
  const teams=await prisma.team.findMany({where:teamFilter,select:{id:true,name:true,season:true,members:{select:{athleteId:true}},coaches:{select:{userId:true}}},orderBy:[{season:'desc'},{name:'asc'}]});
  const athleteIds=[...new Set(teams.flatMap(t=>t.members.map(m=>m.athleteId)))];
  const athleteFilter={id:{in:athleteIds}};
@@ -27,5 +28,5 @@ export async function GET(req:NextRequest) {
   athletes:new Set(teams.filter(t=>t.season===season).flatMap(t=>t.members.map(m=>m.athleteId))).size
  }));
  const recent=evaluations.slice(0,8).map(e=>({id:e.id,athleteId:e.athleteId,status:e.status,date:e.createdAt}));
- return NextResponse.json({selectedSeason:season,scope:isAdmin?'GLOBAL':'ASSIGNED_TEAMS',counts:{teams:teams.length,athletes,coaches:coachCount,evaluations:evaluations.length,published:published.length,drafts:evaluations.length-published.length},average,seasons,recent});
+ return NextResponse.json({selectedSeason:season,availableSeasons:availableTeams.map(t=>t.season),scope:isAdmin?'GLOBAL':'ASSIGNED_TEAMS',counts:{teams:teams.length,athletes,coaches:coachCount,evaluations:evaluations.length,published:published.length,drafts:evaluations.length-published.length},average,seasons,recent});
 }
