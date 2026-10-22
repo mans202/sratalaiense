@@ -13,7 +13,7 @@ export default async function GlobalNavigation() {
     {user ? <>
       <Link href="/area-reservada">Área reservada</Link>
       {user.role === 'ADMIN' && <><Link href="/admin/utilizadores">Utilizadores</Link><Link href="/admin/desporto">Gestão desportiva</Link></>}
-      {['ADMIN','COACH'].includes(user.role) && <Link href="/avaliacoes">Avaliações</Link>}
+      {['ADMIN','COACH'].includes(user.role) && <><Link href="/avaliacoes">Avaliações</Link><Link href="/historico-atletas">Histórico dos atletas</Link></>}
       <span className="nav-profile">{user.name || user.email} · {user.role}</span>
       <form action="/api/auth/logout" method="post"><button type="submit">Sair</button></form>
     </> : <Link href="/login">Entrar</Link>}
