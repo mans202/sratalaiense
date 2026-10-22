@@ -1,5 +1,5 @@
-import './report.css';
 'use client';
+import './report.css';
 import {useEffect,useState,type FormEvent} from 'react';
 import {evaluationGroups,evaluationCriteria} from '../../lib/evaluation-criteria';
 import PositionPitch from './position-pitch';
