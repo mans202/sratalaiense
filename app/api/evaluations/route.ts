@@ -47,6 +47,14 @@ export async function PATCH(req:NextRequest) {
   const assigned=await canAccess(evaluation.athleteId,user);
   const assignedToEvaluationTeam=user.role==='ADMIN'||!!(evaluation.teamId&&await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId:evaluation.teamId,userId:user.id}},select:{userId:true}}));
   if(!assignedToEvaluationTeam||!canPublishEvaluation(user,evaluation,assigned))return NextResponse.json({error:'Acesso negado ou avaliação já publicada'},{status:403});
+  if(b?.status==='DRAFT'&&evaluation.status==='DRAFT'){
+    if(user.role!=='ADMIN'&&evaluation.authorId!==user.id)return NextResponse.json({error:'Só o autor pode editar o rascunho.'},{status:403});
+    if(!validateDraftScores(b?.scores))return NextResponse.json({error:'Classificações inválidas'},{status:400});
+    const birthDate=parseEvaluationBirthDate(b?.birthDate);
+    if(birthDate===undefined||!validateEvaluationNotes(b))return NextResponse.json({error:'Dados inválidos'},{status:400});
+    const updated=await prisma.evaluation.update({where:{id},data:{birthDate,observation:b.observation,strengths:b.strengths,improvements:b.improvements,technicalDirector:b.technicalDirector,position:b.position||null,scores:{deleteMany:{},create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
+    return NextResponse.json({evaluation:updated});
+  }
   if(b?.status==='PUBLISHED'&&evaluation.status==='DRAFT'){
     const scores=await prisma.evaluationScore.findMany({where:{evaluationId:id},select:{criterion:true,score:true}});
     if(!validateEvaluationScores(scores))return NextResponse.json({error:'Completa os 24 critérios antes de publicar.'},{status:400});
