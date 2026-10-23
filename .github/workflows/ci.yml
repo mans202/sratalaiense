@@ -1,0 +1,32 @@
+name: CI — build and regression
+on:
+  push:
+    branches: [main, "stabilization/**"]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/sratalaiense?schema=public
+      AUTH_SECRET: ci-only-auth-secret-please-do-not-use-in-production-123456
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies (no lockfile in repository)
+        run: npm install --no-audit --no-fund --no-package-lock
+      - name: Validate Prisma schema
+        run: npx prisma validate
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Run regression tests
+        run: npm test
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+      - name: Next.js production build
+        run: npx next build
