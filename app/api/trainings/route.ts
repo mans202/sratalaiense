@@ -27,6 +27,7 @@ function fields(b:any){
  return {teamId,startsAt,durationMinutes,location:location||null,objectives:objectives||null,equipment:equipment||null,volumeUnit,volumeValue,status};
 }
 export async function GET(req:NextRequest){
+ try{
  const ctx=await context();if(!ctx)return fail('Acesso negado',403);
  const teamId=req.nextUrl.searchParams.get('teamId')||'';
  if(teamId&&!ctx.ids.includes(teamId))return fail('Equipa não autorizada',403);
@@ -38,6 +39,10 @@ export async function GET(req:NextRequest){
  const games=await prisma.match.findMany({where:{teamId:teamId||{in:ctx.ids},kickoff:{gte:from,lt:to}},select:{id:true,teamId:true,kickoff:true,opponent:true,status:true,isHome:true},orderBy:{kickoff:'asc'},take:500});
  const athletes=await prisma.athlete.findMany({where:{memberships:{some:{teamId:{in:ctx.ids}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
  return NextResponse.json({teams:ctx.teams,sessions,games,athletes});
+ }catch(error){
+  console.error('Training calendar request failed',error);
+  return fail('O calendário está temporariamente indisponível. A administração deve verificar as migrações da base de dados.',503);
+ }
 }
 export async function POST(req:NextRequest){
  const ctx=await context();if(!ctx)return fail('Acesso negado',403);
