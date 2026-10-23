@@ -1,0 +1,66 @@
+name: Resolve legacy Prisma migrations (production)
+on:
+  workflow_dispatch:
+    inputs:
+      backup_reference:
+        description: 'Identifier of verified restorable production backup'
+        required: true
+        type: string
+      confirmation:
+        description: 'Type RESOLVE_LEGACY_MIGRATIONS'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: production-prisma-migration
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    if: ${{ inputs.confirmation == 'RESOLVE_LEGACY_MIGRATIONS' && inputs.backup_reference != '' }}
+    runs-on: ubuntu-latest
+    environment: production-db
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: test -n "$DATABASE_URL"
+      - run: npm install --no-audit --no-fund --no-package-lock
+      - run: npx prisma validate
+      - name: Verify database already matches current Prisma schema
+        shell: bash
+        run: |
+          set +e
+          npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code > /tmp/legacy-diff.txt
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ]; then
+            echo "::error::Production schema drift detected; refusing to mark migrations applied."
+            sed -n '1,120p' /tmp/legacy-diff.txt
+            exit 1
+          fi
+      - name: Verify baseline has already been applied
+        shell: bash
+        run: |
+          npx prisma migrate status > /tmp/status.txt 2>&1 || true
+          grep -q '20261023090000_athlete_profile' /tmp/status.txt || { echo "::error::Expected legacy migrations not found in pending status"; exit 1; }
+      - name: Mark legacy migrations applied without executing their SQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          for migration in \
+            20261023090000_athlete_profile \
+            20261023095000_matches_results \
+            20261023105000_access_activation \
+            20261023112000_training_sessions \
+            20261023123000_training_volume_participation
+          do
+            echo "Registering $migration as applied"
+            npx prisma migrate resolve --applied "$migration"
+          done
+      - name: Verify clean migration status
+        run: npx prisma migrate status
