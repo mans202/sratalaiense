@@ -1,0 +1,35 @@
+name: Generate Prisma baseline SQL (review only)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'prisma/schema.prisma'
+      - '.github/workflows/prisma-baseline-preview.yml'
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Prisma CLI
+        run: npm install --no-audit --no-fund --no-package-lock
+      - name: Validate Prisma schema
+        run: npx prisma validate
+      - name: Generate baseline SQL without database access
+        run: |
+          mkdir -p baseline-preview
+          npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > baseline-preview/migration.sql
+          test -s baseline-preview/migration.sql
+      - name: Upload generated SQL for manual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: prisma-baseline-sql-review
+          path: baseline-preview/migration.sql
+          retention-days: 14
