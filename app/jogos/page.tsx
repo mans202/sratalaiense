@@ -5,17 +5,20 @@ type Athlete={id:string;name:string;jerseyNumber:number|null;memberships:{teamId
 type Summary={id:string;name:string;jerseyNumber:number|null;games:number;starts:number;minutes:number;goals:number;assists:number;averageRating:number|null};
 type Player={athleteId:string;calledUp:boolean;played:boolean;starter:boolean;minutes:number;goals:number;assists:number;rating:number|null};
 type Match={id:string;teamId:string;opponent:string;competition:string|null;round:string|null;venue:string|null;kickoff:string;isHome:boolean;status:string;goalsFor:number|null;goalsAgainst:number|null;players:Player[]};
+async function readJson(response:Response):Promise<any>{const raw=await response.text();if(!raw.trim())throw Error('O servidor devolveu uma resposta vazia (HTTP '+response.status+').');try{return JSON.parse(raw)}catch{throw Error('O servidor devolveu uma resposta inválida (HTTP '+response.status+').')}}
+function errorMessage(value:any,fallback:string):string{return typeof value?.error==='string'?value.error:fallback}
+function isMatchesPayload(value:any):value is {teams:Team[];athletes:Athlete[];matches:Match[]}{return !!value&&Array.isArray(value.teams)&&Array.isArray(value.athletes)&&Array.isArray(value.matches)}
 const blank={opponent:'',competition:'',round:'',venue:'',kickoff:'',isHome:true,status:'SCHEDULED',goalsFor:'',goalsAgainst:''};
 export default function MatchesPage(){
  const [summary,setSummary]=useState<Summary[]>([]);
  const [teams,setTeams]=useState<Team[]>([]),[athletes,setAthletes]=useState<Athlete[]>([]),[matches,setMatches]=useState<Match[]>([]);
  const [teamId,setTeamId]=useState(''),[selected,setSelected]=useState<string|null>(null),[form,setForm]=useState({...blank}),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
- async function load(){const r=await fetch('/api/matches',{cache:'no-store'});const d=await r.json();if(!r.ok){setMessage(d.error||'Sem acesso');return;}setTeams(d.teams);setAthletes(d.athletes);setMatches(d.matches);setTeamId(t=>t||d.teams[0]?.id||'');}
+ async function load(){try{const r=await fetch('/api/matches',{cache:'no-store'});const d=await readJson(r);if(!r.ok)throw Error(errorMessage(d,'Não foi possível carregar os jogos.'));if(!isMatchesPayload(d))throw Error('A resposta dos jogos está incompleta. Tenta novamente.');setTeams(d.teams);setAthletes(d.athletes);setMatches(d.matches);setMessage('');setTeamId(t=>t||d.teams[0]?.id||'');}catch(e){setMessage(e instanceof Error?e.message:'Erro de ligação ao carregar jogos.');}}
  useEffect(()=>{void load()},[]);
- useEffect(()=>{if(!teamId)return;void fetch('/api/match-stats?teamId='+encodeURIComponent(teamId),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>setSummary(d?.stats||[])).catch(()=>setSummary([]))},[teamId,matches]);
+ useEffect(()=>{if(!teamId){setSummary([]);return;}void fetch('/api/match-stats?teamId='+encodeURIComponent(teamId),{cache:'no-store'}).then(async r=>r.ok?readJson(r):null).then(d=>setSummary(Array.isArray(d?.stats)?d.stats:[])).catch(()=>setSummary([]))},[teamId,matches]);
  const current=matches.find(m=>m.id===selected);
  function edit(m:Match){setSelected(m.id);setTeamId(m.teamId);setForm({opponent:m.opponent,competition:m.competition||'',round:m.round||'',venue:m.venue||'',kickoff:m.kickoff.slice(0,16),isHome:m.isHome,status:m.status,goalsFor:m.goalsFor==null?'':String(m.goalsFor),goalsAgainst:m.goalsAgainst==null?'':String(m.goalsAgainst)});}
- async function send(body:object,method='PATCH'){setBusy(true);setMessage('');try{const r=await fetch('/api/matches',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Erro ao guardar');setMessage('Guardado com sucesso.');await load();return true;}catch(e){setMessage(e instanceof Error?e.message:'Erro');return false;}finally{setBusy(false);}}
+ async function send(body:object,method='PATCH'){setBusy(true);setMessage('');try{const r=await fetch('/api/matches',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await readJson(r);if(!r.ok)throw Error(errorMessage(d,'Erro ao guardar jogo.'));setMessage('Guardado com sucesso.');await load();return true;}catch(e){setMessage(e instanceof Error?e.message:'Erro');return false;}finally{setBusy(false);}}
  async function save(e:FormEvent){e.preventDefault();const ok=await send({...form,teamId,kickoff:new Date(form.kickoff).toISOString(),goalsFor:form.status==='COMPLETED'?form.goalsFor:null,goalsAgainst:form.status==='COMPLETED'?form.goalsAgainst:null,...(selected?{id:selected}:{})},selected?'PATCH':'POST');if(ok&&!selected)setForm({...blank});}
  const roster=athletes.filter(a=>a.memberships.some(m=>m.teamId===teamId));
  const stats=current?.players||[];
