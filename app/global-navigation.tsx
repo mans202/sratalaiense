@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {sessionContext} from '../lib/session';
 import {prisma} from '../lib/db';
-const icons:{[key:string]:string}={home:'⌂',dashboard:'▦',athletes:'♙',teams:'♧',evaluations:'▤',history:'◷',matches:'⚽',trainings:'◫',users:'♙',login:'→'};
+const icons:{[key:string]:string}={home:'⌂',dashboard:'▦',athletes:'♙',teams:'♧',evaluations:'▤',history:'◷',matches:'⚽',trainings:'◫',payments:'€',users:'♙',login:'→'};
 function NavItem({href,icon,label}:{href:string;icon:string;label:string}){return <Link href={href} className="sidebar-link"><span className="sidebar-icon" aria-hidden="true">{icons[icon]}</span><span>{label}</span></Link>}
 export default async function GlobalNavigation(){
  const session=await sessionContext(),user=session?.user;
@@ -12,9 +12,9 @@ export default async function GlobalNavigation(){
   <nav className="sidebar-nav" aria-label="Navegação principal">
    <NavItem href="/" icon="home" label="Início"/>
    {user&&<NavItem href="/area-reservada" icon="home" label="Área reservada"/>}
-   {user?.role==='GUARDIAN'&&<NavItem href="/meus-atletas" icon="athletes" label="Os meus atletas"/>}
+   {user?.role==='GUARDIAN'&&<><NavItem href="/meus-atletas" icon="athletes" label="Os meus atletas"/><NavItem href="/pagamentos" icon="payments" label="Mensalidades"/></>}
    {user&&['ADMIN','COORDINATOR','COACH'].includes(user.role)&&<><div className="sidebar-heading">GESTÃO DESPORTIVA</div><NavItem href="/dashboard" icon="dashboard" label="Dashboard"/><NavItem href="/jogos" icon="matches" label="Jogos e resultados"/><NavItem href="/treinos" icon="trainings" label="Treinos"/><NavItem href="/avaliacoes" icon="evaluations" label="Avaliações"/><NavItem href="/historico-atletas" icon="history" label="Histórico dos atletas"/></>}
-   {['ADMIN','COORDINATOR'].includes(user?.role||'')&&<><div className="sidebar-heading">ADMINISTRAÇÃO</div><NavItem href="/admin/desporto" icon="teams" label="Atletas e equipas"/><NavItem href="/admin/utilizadores" icon="users" label="Utilizadores"/></>}
+   {['ADMIN','COORDINATOR'].includes(user?.role||'')&&<><div className="sidebar-heading">ADMINISTRAÇÃO</div><NavItem href="/admin/desporto" icon="teams" label="Atletas e equipas"/><NavItem href="/admin/utilizadores" icon="users" label="Utilizadores"/>{user?.role==='ADMIN'&&<NavItem href="/pagamentos" icon="payments" label="Mensalidades"/>}</>}
    {!user&&<NavItem href="/login" icon="login" label="Entrar"/>}
   </nav>
   <div className="sidebar-bottom"><span>Sociedade Recreativa Atalaiense</span><small>Acesso reservado</small></div>
