@@ -36,6 +36,11 @@ model User {
 model Athlete {
   id          String @id @default(cuid())
   name        String
+  birthDate   DateTime?
+  licenseNumber String? @db.VarChar(60)
+  biography   String? @db.Text
+  jerseyNumber Int?
+  photoDataUrl String? @db.Text
   guardians   GuardianLink[]
   memberships TeamMembership[]
   evaluations Evaluation[]
