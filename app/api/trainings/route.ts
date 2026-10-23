@@ -18,8 +18,12 @@ function fields(b:any){
  const location=typeof b.location==='string'?b.location.trim():'';
  const objectives=typeof b.objectives==='string'?b.objectives.trim():'';
  if(location.length>160||objectives.length>3000)throw Error('Texto demasiado longo');
+ const equipment=typeof b.equipment==='string'?b.equipment.trim():'';
+ const volumeUnit=typeof b.volumeUnit==='string'?b.volumeUnit.trim(): 'min';
+ const volumeValue=b.volumeValue===null||b.volumeValue===''||b.volumeValue===undefined?null:Number(b.volumeValue);
+ if(equipment.length>3000||!['min','km','m','repetições','unidades'].includes(volumeUnit)||volumeValue!==null&&(!Number.isFinite(volumeValue)||volumeValue<0||volumeValue>100000))throw Error('Material ou volume inválido');
  const status=['PLANNED','COMPLETED','CANCELLED'].includes(b.status)?b.status:'PLANNED';
- return {teamId,startsAt,durationMinutes,location:location||null,objectives:objectives||null,status};
+ return {teamId,startsAt,durationMinutes,location:location||null,objectives:objectives||null,equipment:equipment||null,volumeUnit,volumeValue,status};
 }
 export async function GET(req:NextRequest){
  const ctx=await context();if(!ctx)return fail('Acesso negado',403);
@@ -30,8 +34,9 @@ export async function GET(req:NextRequest){
  const [year,m]=month.split('-').map(Number);
  const from=new Date(Date.UTC(year,m-1,1)),to=new Date(Date.UTC(year,m,1));
  const sessions=await prisma.trainingSession.findMany({where:{teamId:teamId||{in:ctx.ids},startsAt:{gte:from,lt:to}},include:{attendance:true},orderBy:{startsAt:'asc'},take:500});
+ const games=await prisma.match.findMany({where:{teamId:teamId||{in:ctx.ids},kickoff:{gte:from,lt:to}},select:{id:true,teamId:true,kickoff:true,opponent:true,status:true,isHome:true},orderBy:{kickoff:'asc'},take:500});
  const athletes=await prisma.athlete.findMany({where:{memberships:{some:{teamId:{in:ctx.ids}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
- return NextResponse.json({teams:ctx.teams,sessions,athletes});
+ return NextResponse.json({teams:ctx.teams,sessions,games,athletes});
 }
 export async function POST(req:NextRequest){
  const ctx=await context();if(!ctx)return fail('Acesso negado',403);
@@ -50,12 +55,17 @@ export async function PATCH(req:NextRequest){
   const athleteId=typeof b.athleteId==='string'?b.athleteId:'';
   const membership=await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId:old.teamId,athleteId}}});
   if(!membership)return fail('Atleta não pertence a este escalão',400);
-  if(typeof b.present!=='boolean')return fail('Presença inválida',400);
-  const minutes=Number(b.minutes);
-  if(!Number.isInteger(minutes)||minutes<0||minutes>old.durationMinutes||(b.present===false&&minutes!==0))return fail('Minutos inválidos',400);
+  const allowed=['UNRECORDED','PRESENT','JUSTIFIED_ABSENCE','UNJUSTIFIED_ABSENCE','CONDITIONED','INJURED','EXCUSED','SUSPENDED'];
+  const participation=typeof b.participation==='string'?b.participation:(b.present?'PRESENT':'UNRECORDED');
+  if(!allowed.includes(participation))return fail('Estado de participação inválido',400);
+  const present=['PRESENT','CONDITIONED'].includes(participation);
+  const minutes=Number(b.minutes??0);
+  const volumeValue=Number(b.volumeValue??0);
+  if(!Number.isInteger(minutes)||minutes<0||minutes>old.durationMinutes||!Number.isFinite(volumeValue)||volumeValue<0||volumeValue>100000||(!present&&(minutes!==0||volumeValue!==0)))return fail('Volume ou minutos inválidos',400);
+  if(old.volumeUnit==='min'&&volumeValue>old.durationMinutes)return fail('Volume em minutos superior à duração prevista',400);
   const coachNotes=typeof b.coachNotes==='string'?b.coachNotes.trim():'';
   if(coachNotes.length>2000)return fail('Notas demasiado longas',400);
-  const attendance=await prisma.trainingAttendance.upsert({where:{trainingId_athleteId:{trainingId:id,athleteId}},create:{trainingId:id,athleteId,present:b.present,minutes,coachNotes:coachNotes||null,updatedById:ctx.user.id},update:{present:b.present,minutes,coachNotes:coachNotes||null,updatedById:ctx.user.id}});
+  const attendance=await prisma.trainingAttendance.upsert({where:{trainingId_athleteId:{trainingId:id,athleteId}},create:{trainingId:id,athleteId,present,participation,minutes,volumeValue,coachNotes:coachNotes||null,updatedById:ctx.user.id},update:{present,participation,minutes,volumeValue,coachNotes:coachNotes||null,updatedById:ctx.user.id}});
   return NextResponse.json({attendance});
  }
  const data=fields({...b,teamId:old.teamId});
