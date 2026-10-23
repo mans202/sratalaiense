@@ -1,0 +1,12 @@
+import Link from 'next/link';
+import {redirect} from 'next/navigation';
+import {currentUser} from '../../lib/session';
+import {prisma} from '../../lib/db';
+import '../treinos/training.css';
+export const dynamic='force-dynamic';
+export default async function GuardianAthletes(){
+ const user=await currentUser();if(!user)redirect('/login');
+ if(user.role!=='GUARDIAN'&&user.role!=='ADMIN'&&user.role!=='COORDINATOR')return <main className="training-page"><h1>Acesso reservado</h1></main>;
+ const athletes=await prisma.athlete.findMany({where:user.role==='GUARDIAN'?{guardians:{some:{userId:user.id}}}:{},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{team:{select:{name:true,season:true}}}}}},orderBy:{name:'asc'},take:200});
+ return <main className="training-page"><header className="training-heading"><div><span className="training-eyebrow">ÁREA DA FAMÍLIA</span><h1>Os meus atletas</h1><p>Presenças, volume de treino, jogos e avaliações publicadas.</p></div></header><div className="training-summary-grid">{athletes.map(a=><Link key={a.id} href={'/atleta/'+a.id+'/treinos'} className="training-athlete-card"><strong>{a.name}</strong><span>{a.memberships.map(m=>m.team.name+' · '+m.team.season).join(' · ')||'Sem escalão atribuído'}</span><small>Consultar perfil desportivo →</small></Link>)}</div>{!athletes.length&&<section className="training-panel"><h2>Ainda não existem atletas associados à tua conta</h2><p>Solicita à coordenação que confirme a ligação entre o encarregado de educação e o atleta.</p></section>}</main>;
+}
