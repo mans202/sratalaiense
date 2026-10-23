@@ -3,6 +3,7 @@ import test from 'node:test';
 import { canSeeEvaluation, canPublishEvaluation } from '../lib/evaluation-policy';
 
 const admin={id:'admin',role:'ADMIN'};
+const coordinator={id:'coordinator',role:'COORDINATOR'};
 const coach={id:'coach-a',role:'COACH'};
 const other={id:'coach-b',role:'COACH'};
 const guardian={id:'guardian',role:'GUARDIAN'};
@@ -12,6 +13,11 @@ const published={authorId:'coach-a',status:'PUBLISHED'};
 test('admin can see and publish drafts',()=>{
  assert.equal(canSeeEvaluation(admin,draft,false),true);
  assert.equal(canPublishEvaluation(admin,draft,false),true);
+});
+test('coordinator can see and publish any draft',()=>{
+ assert.equal(canSeeEvaluation(coordinator,draft,false),true);
+ assert.equal(canPublishEvaluation(coordinator,draft,false),true);
+ assert.equal(canPublishEvaluation(coordinator,published,false),false);
 });
 test('assigned coach sees own draft and published evaluation',()=>{
  assert.equal(canSeeEvaluation(coach,draft,true),true);
