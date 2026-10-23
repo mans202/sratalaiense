@@ -39,7 +39,7 @@ export async function GET(req:NextRequest){
  const sessions=await prisma.trainingSession.findMany({where:{teamId:teamId||{in:ctx.ids},startsAt:{gte:from,lt:to}},include:{attendance:true},orderBy:{startsAt:'asc'},take:500});
  const games=await prisma.match.findMany({where:{teamId:teamId||{in:ctx.ids},kickoff:{gte:from,lt:to}},select:{id:true,teamId:true,kickoff:true,opponent:true,status:true,isHome:true},orderBy:{kickoff:'asc'},take:500});
  const athletes=await prisma.athlete.findMany({where:{memberships:{some:{teamId:{in:ctx.ids}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
- const analytics = athletes.map(athlete => ({...summarizeAthleteTraining(athlete.id, sessions as TrainingRecord[]), name: athlete.name, teamIds: athlete.memberships.map(m => m.teamId)}));
+ const analytics = athletes.map(athlete => ({...summarizeAthleteTraining(athlete.id, sessions.filter(session => athlete.memberships.some(m => m.teamId === session.teamId)) as TrainingRecord[]), name: athlete.name, teamIds: athlete.memberships.map(m => m.teamId)}));
  return NextResponse.json({teams:ctx.teams,sessions,games,athletes,analytics});
  } catch(e) {
   console.error('Failed to load trainings',e);
