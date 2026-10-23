@@ -30,7 +30,7 @@ export async function sessionContext() {
     const impersonatorId = typeof payload.impersonatorId === 'string' ? payload.impersonatorId : null;
     if (!impersonatorId) return { user, impersonator: null };
     if (impersonatorId === user.id) return null;
-    const impersonator = await prisma.user.findUnique({ where: { id: impersonatorId }, select: { id: true, name: true, email: true, role: true } });
+    const impersonator = await prisma.user.findUnique({ where: { id: impersonatorId }, select: { id: true, name: true, email: true, role: true, isActive: true } });
     if (!impersonator || !impersonator.isActive || impersonator.role !== 'ADMIN') return null;
     return { user, impersonator };
   } catch { return null; }
