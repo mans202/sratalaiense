@@ -16,7 +16,7 @@ export async function POST(req:Request){
   const bytes=new Uint8Array(await file.arrayBuffer());
   const mime=isSupportedReceipt(bytes);
   if(!mime)return new Response('Apenas PDF, PNG ou JPG válidos',{status:400});
-  const result=await prisma.payment.updateMany({where:{id,status:{in:['PENDING','OVERDUE']}},data:{receiptBytes:encryptReceipt(bytes),receiptMime:mime,receiptName:file.name.slice(0,180),submittedById:user.id,submittedAt:new Date(),status:'UNDER_REVIEW',reviewedAt:null,reviewedById:null}});
+  const result=await prisma.payment.updateMany({where:{id,status:{in:['PENDING','OVERDUE']}},data:{receiptBytes:Uint8Array.from(encryptReceipt(bytes)),receiptMime:mime,receiptName:file.name.slice(0,180),submittedById:user.id,submittedAt:new Date(),status:'UNDER_REVIEW',reviewedAt:null,reviewedById:null}});
   if(result.count!==1)return new Response('Pagamento já submetido ou fechado',{status:409});
   return NextResponse.redirect(new URL('/pagamentos',req.url),303);
  }catch{return new Response('Erro ao enviar comprovativo',{status:500})}
