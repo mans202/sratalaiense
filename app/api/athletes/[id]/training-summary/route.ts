@@ -1,13 +1,15 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../../../lib/db';
 import {currentUser} from '../../../../../lib/session';
+import {canViewAthlete} from '../../../../../lib/athlete-access-policy';
 export async function GET(_req:NextRequest,{params}:{params:Promise<{id:string}>}){
  const user=await currentUser();if(!user)return NextResponse.json({error:'Não autorizado'},{status:401});
  const {id}=await params;
  const athlete=await prisma.athlete.findUnique({where:{id},select:{id:true,name:true,photoDataUrl:true,memberships:{select:{teamId:true}},guardians:{select:{userId:true}}}});
  if(!athlete)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
  const teams=athlete.memberships.map(m=>m.teamId);
- const allowed=user.role==='ADMIN'||user.role==='COORDINATOR'||athlete.guardians.some(g=>g.userId===user.id)||(user.role==='COACH'&&await prisma.coachAssignment.count({where:{userId:user.id,teamId:{in:teams}}})>0);
+ const coachIds=user.role==='COACH'?(await prisma.coachAssignment.findMany({where:{teamId:{in:teams}},select:{userId:true}})).map(c=>c.userId):[];
+ const allowed=canViewAthlete(user.role,user.id,athlete.guardians.map(g=>g.userId),coachIds);
  if(!allowed)return NextResponse.json({error:'Acesso negado'},{status:403});
  const isGuardian=user.role==='GUARDIAN';
  const matches=await prisma.match.findMany({where:{teamId:{in:teams},status:'COMPLETED'},select:{id:true,kickoff:true,players:{where:{athleteId:id},select:{calledUp:true,played:true,starter:true,minutes:true,goals:true,assists:true}}},orderBy:{kickoff:'desc'},take:1000});
