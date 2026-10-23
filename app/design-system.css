@@ -107,3 +107,23 @@ body{font-size:16px;line-height:1.55;overflow-wrap:break-word}
  .sidebar-link:focus-visible,.app-main :focus-visible{outline:3px solid Highlight}
  .app-main .card{border:1px solid CanvasText}
 }
+
+/* UX-015/017 — shared component primitives and accessible state tokens */
+:root{
+ --sra-space-1:4px;--sra-space-2:8px;--sra-space-3:12px;--sra-space-4:16px;--sra-space-6:24px;
+ --sra-control-height:44px;--sra-control-radius:10px;
+ --sra-state-success-bg:#eaf5ee;--sra-state-success-border:#9dc9ae;
+ --sra-state-error-bg:#fff0f0;--sra-state-error-border:#e0a6a6;
+ --sra-state-info-bg:#eef5fb;--sra-state-info-border:#aac6dc;
+}
+.sra-form{display:grid;gap:var(--sra-space-4);width:100%;max-width:420px}
+.sra-field{display:grid;gap:var(--sra-space-2);font-weight:650}
+.sra-field :is(input,select,textarea){width:100%;min-width:0;min-height:var(--sra-control-height);border:1px solid var(--sra-line);border-radius:var(--sra-control-radius);padding:10px 12px;background:var(--sra-surface);color:var(--sra-ink);font:inherit}
+.sra-button{min-height:var(--sra-control-height);border:0;border-radius:var(--sra-control-radius);padding:10px 16px;background:var(--sra-green);color:#fff;font:inherit;font-weight:750;cursor:pointer}
+.sra-button:disabled{opacity:.6;cursor:wait}
+.sra-button:focus-visible,.sra-field :is(input,select,textarea):focus-visible{outline:3px solid var(--sra-focus);outline-offset:3px}
+.sra-status{margin:0;padding:12px 14px;border-radius:var(--sra-control-radius);border:1px solid var(--sra-state-info-border);background:var(--sra-state-info-bg);color:var(--sra-ink);overflow-wrap:anywhere}
+.sra-status[data-variant="error"]{background:var(--sra-state-error-bg);border-color:var(--sra-state-error-border);color:#7f1f1f}
+.sra-status[data-variant="success"]{background:var(--sra-state-success-bg);border-color:var(--sra-state-success-border);color:#164c2d}
+.sra-status[data-variant="loading"]{background:var(--sra-state-info-bg);border-color:var(--sra-state-info-border)}
+@media(prefers-reduced-motion:reduce){.sra-button{transition:none}}
