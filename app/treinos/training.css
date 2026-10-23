@@ -55,3 +55,16 @@
  .training-event { padding:2px; font-size:.65rem; }
  .training-event strong { font-size:.65rem; }
 }
+
+/* Athlete profile: high-contrast banner and responsive portrait */
+.training-page .athlete-profile-hero{background:#104b32;color:#fff;border-radius:16px;padding:24px 28px;min-height:156px;align-items:center;flex-wrap:wrap;box-shadow:0 10px 28px rgba(9,51,32,.12)}
+.training-page .athlete-profile-hero .training-eyebrow{color:#c4f2d5}
+.training-page .athlete-profile-hero h1{color:#fff;font-size:clamp(1.65rem,3.5vw,2.65rem);line-height:1.14;overflow-wrap:anywhere}
+.training-page .athlete-profile-hero p{color:#e0f3e7;font-size:.95rem}
+.athlete-profile-identity{display:flex;align-items:center;gap:22px;min-width:0;flex:1 1 320px}
+.athlete-profile-copy{min-width:0}
+.athlete-profile-photo{display:block;width:110px;height:110px;flex:0 0 110px;object-fit:cover;object-position:center;border-radius:16px;border:3px solid rgba(255,255,255,.9);background:#e5f3e9}
+.athlete-profile-placeholder{display:flex;align-items:center;justify-content:center;font-size:2.6rem;font-weight:800;color:#104b32}
+.training-page .athlete-profile-back{color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.55);border-radius:9px;padding:11px 15px;text-decoration:none;font-weight:700;white-space:nowrap}
+.training-page .athlete-profile-back:hover{background:rgba(255,255,255,.22)}
+@media(max-width:580px){.training-page .athlete-profile-hero{padding:18px;gap:16px}.athlete-profile-identity{gap:13px;flex-basis:100%}.athlete-profile-photo{width:78px;height:78px;flex-basis:78px;border-radius:12px}.training-page .athlete-profile-back{width:100%;text-align:center}}
