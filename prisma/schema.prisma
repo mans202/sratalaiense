@@ -139,11 +139,23 @@ enum MatchStatus {
   CANCELLED
 }
 
+model OpponentClub {
+  id String @id @default(cuid())
+  name String @unique @db.VarChar(120)
+  logoDataUrl String? @db.Text
+  isActive Boolean @default(true)
+  matches Match[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 model Match {
   id String @id @default(cuid())
   teamId String
   team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
   opponent String @db.VarChar(120)
+  opponentClubId String?
+  opponentClub OpponentClub? @relation(fields: [opponentClubId], references: [id], onDelete: SetNull)
   competition String? @db.VarChar(120)
   round String? @db.VarChar(80)
   venue String? @db.VarChar(160)
@@ -157,6 +169,7 @@ model Match {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([teamId,kickoff])
+  @@index([opponentClubId])
 }
 
 model MatchPlayerStat {
