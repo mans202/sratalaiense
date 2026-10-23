@@ -17,7 +17,7 @@ export async function POST(req:Request){
    const athleteId=String(form.get('athleteId')||''),label=String(form.get('label')||'').trim();
    const amount=parseEuroCents(String(form.get('amountEuros')||''));
    const date=parsePaymentDueDate(String(form.get('dueDate')||''));
-   if(!athleteId||!label||label.length>140||!Number.isSafeInteger(Math.round(amount))||Math.abs(amount-Math.round(amount))>0.00001||amount<0||amount>100000000||!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(new Date(date+'T12:00:00Z').getTime()))return new Response('Dados inválidos',{status:400});
+   if(!athleteId||!label||label.length>140||amount===null||date===null)return new Response('Dados inválidos',{status:400});
    const exists=await prisma.athlete.findUnique({where:{id:athleteId},select:{id:true}});
    if(!exists)return new Response('Atleta inexistente',{status:404});
    await prisma.payment.create({data:{athleteId,label,amountCents:amount!,dueDate:date!}});
