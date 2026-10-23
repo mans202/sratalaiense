@@ -1,6 +1,6 @@
 'use client';
 import { useState, type FormEvent } from 'react';
-import Recaptcha from '../components/recaptcha';
+import Turnstile from '../components/turnstile';
 export default function Page() {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -20,5 +20,5 @@ export default function Page() {
       setBusy(false);
     }
   }
-  return <section className="hero"><h1>Recuperar palavra-passe</h1><form onSubmit={submit} aria-busy={busy} className="sra-form"><label className="sra-field">Email<input type="email" autoComplete="email" required disabled={busy} value={email} onChange={e=>setEmail(e.target.value)} /></label><Recaptcha onChange={setCaptchaToken}/><button className="sra-button" type="submit" disabled={busy||!captchaToken}>{busy ? 'A enviar…' : 'Enviar instruções'}</button></form>{busy && <p className="sra-status" data-variant="loading" role="status">A processar o pedido…</p>}{message && <p className="sra-status" data-variant="success" role="status" aria-live="polite">{message}</p>}</section>;
+  return <section className="hero"><h1>Recuperar palavra-passe</h1><form onSubmit={submit} aria-busy={busy} className="sra-form"><label className="sra-field">Email<input type="email" autoComplete="email" required disabled={busy} value={email} onChange={e=>setEmail(e.target.value)} /></label><Turnstile onChange={setCaptchaToken}/><button className="sra-button" type="submit" disabled={busy||!captchaToken}>{busy ? 'A enviar…' : 'Enviar instruções'}</button></form>{busy && <p className="sra-status" data-variant="loading" role="status">A processar o pedido…</p>}{message && <p className="sra-status" data-variant="success" role="status" aria-live="polite">{message}</p>}</section>;
 }
