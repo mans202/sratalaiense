@@ -1,0 +1,16 @@
+import {NextRequest,NextResponse} from 'next/server';
+import {prisma} from '../../../lib/db';
+import {currentUser} from '../../../lib/session';
+export async function GET(req:NextRequest){
+ const user=await currentUser();
+ if(!user||user.role==='GUARDIAN')return NextResponse.json({error:'Acesso negado'},{status:403});
+ const teamId=req.nextUrl.searchParams.get('teamId')||'';
+ if(!teamId)return NextResponse.json({error:'Seleciona uma equipa'},{status:400});
+ const team=await prisma.team.findUnique({where:{id:teamId},select:{id:true,coaches:{select:{userId:true}}}});
+ if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
+ if(!['ADMIN','COORDINATOR'].includes(user.role)&&!team.coaches.some(c=>c.userId===user.id))return NextResponse.json({error:'Acesso negado'},{status:403});
+ const members=await prisma.teamMembership.findMany({where:{teamId},select:{athlete:{select:{id:true,name:true,jerseyNumber:true}}},orderBy:{athlete:{name:'asc'}}});
+ const rows=await prisma.matchPlayerStat.findMany({where:{match:{teamId,status:'COMPLETED'},played:true},select:{athleteId:true,starter:true,minutes:true,goals:true,assists:true,rating:true}});
+ const stats=members.map(({athlete})=>{const own=rows.filter(r=>r.athleteId===athlete.id),rated=own.filter(r=>r.rating!==null);return {...athlete,games:own.length,starts:own.filter(r=>r.starter).length,minutes:own.reduce((n,r)=>n+r.minutes,0),goals:own.reduce((n,r)=>n+r.goals,0),assists:own.reduce((n,r)=>n+r.assists,0),averageRating:rated.length?Math.round(rated.reduce((n,r)=>n+(r.rating||0),0)/rated.length*10)/10:null};});
+ return NextResponse.json({stats});
+}
