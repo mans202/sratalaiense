@@ -8,7 +8,7 @@ export default async function GlobalNavigation(){
  const users=user?.role==='ADMIN'&&!session?.impersonator?await prisma.user.findMany({where:{role:{not:'ADMIN'}},select:{id:true,name:true,email:true,role:true},orderBy:{email:'asc'}}):[];
  return <>
  <aside className="app-sidebar" aria-label="Menu da plataforma">
-  <div className="sidebar-brand"><Link href="/" aria-label="SR Atalaiense — início"><img src="/logo-sra.svg?v=3" alt="" width="44" height="44"/><span><strong>SR ATALAIENSE</strong><small>Escola de Futebol</small></span></Link></div>
+  <div className="sidebar-brand"><Link href="/" aria-label="SR Atalaiense — início"><img src="/logo-sra.jpg?v=4" alt="" width="44" height="44"/><span><strong>SR ATALAIENSE</strong><small>Escola de Futebol</small></span></Link></div>
   <nav className="sidebar-nav" aria-label="Navegação principal">
    <NavItem href="/" icon="home" label="Início"/>
    {user&&<NavItem href="/area-reservada" icon="home" label="Área reservada"/>}
