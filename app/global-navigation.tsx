@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import BrandImage from './brand-image';
 import {sessionContext} from '../lib/session';
 import {prisma} from '../lib/db';
 const icons:{[key:string]:string}={home:'⌂',dashboard:'▦',athletes:'♙',teams:'♧',evaluations:'▤',history:'◷',matches:'⚽',users:'♙',login:'→'};
@@ -8,7 +9,7 @@ export default async function GlobalNavigation(){
  const users=user?.role==='ADMIN'&&!session?.impersonator?await prisma.user.findMany({where:{role:{not:'ADMIN'}},select:{id:true,name:true,email:true,role:true},orderBy:{email:'asc'}}):[];
  return <>
  <aside className="app-sidebar" aria-label="Menu da plataforma">
-  <div className="sidebar-brand"><Link href="/" aria-label="SR Atalaiense — início"><img src="/brand-sra-official.jpg?v=5" alt="" width="44" height="44"/><span><strong>SR ATALAIENSE</strong><small>Escola de Futebol</small></span></Link></div>
+  <div className="sidebar-brand"><Link href="/" aria-label="SR Atalaiense — início"><BrandImage kind="club" size={44}/><span><strong>SR ATALAIENSE</strong><small>Escola de Futebol</small></span></Link></div>
   <nav className="sidebar-nav" aria-label="Navegação principal">
    <NavItem href="/" icon="home" label="Início"/>
    {user&&<NavItem href="/area-reservada" icon="home" label="Área reservada"/>}
