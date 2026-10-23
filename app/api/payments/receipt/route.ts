@@ -21,3 +21,13 @@ export async function POST(req:Request){
   return NextResponse.redirect(new URL('/pagamentos',req.url),303);
  }catch{return new Response('Erro ao enviar comprovativo',{status:500})}
 }
+
+export async function GET(req:Request){
+ try{
+  const user=await paymentUser(),id=new URL(req.url).searchParams.get('id')||'';
+  const payment=await prisma.payment.findUnique({where:{id},select:{athleteId:true,receiptBytes:true,receiptMime:true}});
+  if(!payment||!await canSeePayment(user,payment.athleteId))return new Response('Sem permissão',{status:403});
+  if(!payment.receiptBytes)return new Response('Sem comprovativo',{status:404});
+  return new Response(new Uint8Array(payment.receiptBytes),{headers:{'Content-Type':payment.receiptMime||'application/octet-stream','Content-Disposition':'attachment; filename="comprovativo"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+ }catch{return new Response('Erro ao consultar comprovativo',{status:500})}
+}
