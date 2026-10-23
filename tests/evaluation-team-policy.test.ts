@@ -9,7 +9,11 @@ test('admin may select any athlete team',()=>{
  assert.equal(allowedEvaluationTeams({id:'admin',role:'ADMIN'},teams).length,2);
  assert.equal(canCreateEvaluationInTeam({id:'admin',role:'ADMIN'},teams[1]),true);
 });
-test('coach may only select assigned team',()=>{
+test('coordinator may select any athlete team',()=>{
+ assert.equal(allowedEvaluationTeams({id:'coord',role:'COORDINATOR'},teams).length,2);
+ assert.equal(canCreateEvaluationInTeam({id:'coord',role:'COORDINATOR'},teams[1]),true);
+});
+test('coach may only select assigned team,()=>{
  assert.deepEqual(allowedEvaluationTeams({id:'c1',role:'COACH'},teams).map(t=>t.id),['t1']);
  assert.equal(canCreateEvaluationInTeam({id:'c1',role:'COACH'},teams[1]),false);
 });
