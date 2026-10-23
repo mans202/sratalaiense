@@ -1,6 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
 import {currentUser} from '../../../lib/session';
+import {validateAttendance} from '../../../lib/training-policy';
 async function context(){
  const user=await currentUser();
  if(!user||!['ADMIN','COORDINATOR','COACH'].includes(user.role))return null;
@@ -55,14 +56,12 @@ export async function PATCH(req:NextRequest){
   const athleteId=typeof b.athleteId==='string'?b.athleteId:'';
   const membership=await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId:old.teamId,athleteId}}});
   if(!membership)return fail('Atleta não pertence a este escalão',400);
-  const allowed=['UNRECORDED','PRESENT','JUSTIFIED_ABSENCE','UNJUSTIFIED_ABSENCE','CONDITIONED','INJURED','EXCUSED','SUSPENDED'];
   const participation=typeof b.participation==='string'?b.participation:(b.present?'PRESENT':'UNRECORDED');
-  if(!allowed.includes(participation))return fail('Estado de participação inválido',400);
   const present=['PRESENT','CONDITIONED'].includes(participation);
   const minutes=Number(b.minutes??0);
   const volumeValue=Number(b.volumeValue??0);
-  if(!Number.isInteger(minutes)||minutes<0||minutes>old.durationMinutes||!Number.isFinite(volumeValue)||volumeValue<0||volumeValue>100000||(!present&&(minutes!==0||volumeValue!==0)))return fail('Volume ou minutos inválidos',400);
-  if(old.volumeUnit==='min'&&volumeValue>old.durationMinutes)return fail('Volume em minutos superior à duração prevista',400);
+  const validationError=validateAttendance({participation,minutes,volumeValue,durationMinutes:old.durationMinutes,volumeUnit:old.volumeUnit});
+  if(validationError)return fail(validationError,400);
   const coachNotes=typeof b.coachNotes==='string'?b.coachNotes.trim():'';
   if(coachNotes.length>2000)return fail('Notas demasiado longas',400);
   const attendance=await prisma.trainingAttendance.upsert({where:{trainingId_athleteId:{trainingId:id,athleteId}},create:{trainingId:id,athleteId,present,participation,minutes,volumeValue,coachNotes:coachNotes||null,updatedById:ctx.user.id},update:{present,participation,minutes,volumeValue,coachNotes:coachNotes||null,updatedById:ctx.user.id}});
