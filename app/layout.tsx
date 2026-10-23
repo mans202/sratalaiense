@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./design-system.css";
 import GlobalNavigation from './global-navigation';
 export const metadata={title:"SR Atalaiense | Escola de Futebol",description:"Plataforma de gestão desportiva e avaliação de atletas da Sociedade Recreativa Atalaiense",icons:{icon:"/logo-sra.svg"}};
 export const dynamic='force-dynamic';
