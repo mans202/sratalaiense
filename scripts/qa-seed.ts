@@ -1,7 +1,7 @@
 /**
  * Synthetic fixtures for an ISOLATED QA database only.
  * Never run against production or shared preview environments.
- * Usage: QA_ISOLATED=true QA_DATABASE_NAME=<dedicated-db-name> DATABASE_URL=<qa-url> npx tsx scripts/qa-seed.ts
+ * Usage: QA_ISOLATED=true QA_DATABASE_HOST=<qa-db-host> QA_PROJECT_NAME=sra-qa-isolated-v017 DATABASE_URL=<qa-url> npx tsx scripts/qa-seed.ts
  */
 import { PrismaClient } from '@prisma/client';
 import { hash } from 'bcryptjs';
@@ -11,11 +11,10 @@ if (process.env.QA_ISOLATED !== 'true') throw new Error('QA_ISOLATED=true is req
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL is required');
 const parsed = new URL(url);
-const expected = process.env.QA_DATABASE_NAME;
-if (!expected || expected.length < 8 || parsed.pathname.slice(1) !== expected) {
- throw new Error('QA_DATABASE_NAME must match the isolated database name in DATABASE_URL');
-}
-if (!/qa|test|isolated/i.test(expected)) throw new Error('Database name must identify an isolated QA/test environment');
+const expectedHost = process.env.QA_DATABASE_HOST;
+if (!expectedHost || parsed.hostname !== expectedHost) throw new Error('QA_DATABASE_HOST must match the isolated database host');
+if (!/qa|test|isolated/i.test(process.env.QA_PROJECT_NAME || '')) throw new Error('QA_PROJECT_NAME must identify an isolated QA project');
+if (parsed.hostname === process.env.PRODUCTION_DATABASE_HOST) throw new Error('Production database host is forbidden');
 const prisma = new PrismaClient();
 async function main(){
  const suffix=randomBytes(6).toString('hex');
