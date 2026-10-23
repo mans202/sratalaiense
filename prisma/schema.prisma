@@ -55,6 +55,7 @@ model Team {
   season  String
   members TeamMembership[]
   coaches CoachAssignment[]
+  evaluations Evaluation[]
 }
 
 model TeamMembership {
@@ -77,6 +78,14 @@ model Evaluation {
   id        String @id @default(cuid())
   athleteId String
   authorId  String
+  teamId    String?
+  team      Team? @relation(fields: [teamId], references: [id])
+  birthDate DateTime?
+  observation String?
+  strengths String?
+  improvements String?
+  position String?
+  technicalDirector String?
   status    EvaluationStatus @default(DRAFT)
   createdAt DateTime @default(now())
   athlete   Athlete @relation(fields: [athleteId], references: [id])

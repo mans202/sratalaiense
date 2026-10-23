@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({error:'Acesso negado'},{status:403});
  const evaluations=await prisma.evaluation.findMany({
   where:{athleteId,...(user.role==='ADMIN'?{}:{OR:[{status:'PUBLISHED'},{authorId:user.id}]})},
-  select:{id:true,status:true,createdAt:true,author:{select:{name:true}},scores:{select:{criterion:true,score:true}}},
+  select:{id:true,status:true,createdAt:true,author:{select:{name:true}},team:{select:{name:true,season:true}},scores:{select:{criterion:true,score:true}}},
   orderBy:{createdAt:'asc'}
  });
  const seasons=[...new Map(athlete.memberships.map(m=>[m.team.id,{id:m.team.id,name:m.team.name,season:m.team.season}])).values()]
