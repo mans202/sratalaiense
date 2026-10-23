@@ -3,3 +3,29 @@
 .training-game{background:#fff3d8;border-color:#efcf7a;color:#7b5200;text-decoration:none}.training-attendance-row{grid-template-columns:minmax(140px,1fr) minmax(135px,1fr) 90px 100px minmax(150px,1.3fr) auto}.training-attendance-row select{width:100%;min-width:0;border:1px solid #cfe0d5;border-radius:9px;background:white;padding:10px}.training-attendance-row a{color:#087c43}.training-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:16px 0 22px}.training-summary-grid>div{display:grid;gap:5px;background:#f2f8f4;padding:17px;border-radius:10px}.training-summary-grid strong{font-size:1.6rem}.training-summary-grid span,.training-hint{font-size:.8rem;color:#627a6e}.training-chart{display:flex;gap:2px;height:22px;border-radius:12px;overflow:hidden;background:#edf2ef;margin:15px 0}.training-legend{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px}.training-legend>div{display:flex;align-items:center;gap:5px;font-size:.8rem}.training-legend span{width:10px;height:10px;border-radius:50%}.training-history>div{display:grid;grid-template-columns:115px 170px 170px 1fr;gap:12px;border-bottom:1px solid #e4eee7;padding:13px 0;font-size:.85rem}.training-history small{color:#627a6e}@media(max-width:1100px){.training-attendance-row{grid-template-columns:repeat(2,minmax(0,1fr))}.training-attendance-row>strong{grid-column:1/-1}}@media(max-width:640px){.training-history>div{grid-template-columns:1fr 1fr}.training-history small{grid-column:1/-1}}
 
 .training-athlete-card{display:grid;gap:9px;padding:20px;border:1px solid #dbe8df;border-radius:12px;text-decoration:none;color:#19382b;background:#fff}.training-athlete-card strong{font-size:1.1rem}.training-athlete-card span{color:#627a6e;font-size:.84rem}.training-athlete-card small{color:#087c43;font-weight:750}.training-evaluation{padding:14px 0;border-bottom:1px solid #e4eee7;display:grid;gap:7px}.training-evaluation>span{font-size:.84rem;color:#627a6e}.training-evaluation summary{cursor:pointer;color:#087c43;font-weight:650}
+
+/* v0.16: high-contrast calendar, attendance and athlete statistics */
+.training-page{max-width:1360px;margin-inline:auto}
+.training-page :is(h1,h2,h3){color:#182c28;letter-spacing:-.025em}
+.training-page :is(p,small){line-height:1.55}
+.training-page :is(input,select,textarea){font:inherit;min-height:44px;border:1px solid #819b8d;background:#fff;color:#182c28;border-radius:9px}
+.training-page textarea{min-height:72px}
+.training-page :is(button,a,summary):focus-visible{outline:3px solid #f4aa28;outline-offset:3px}
+.training-page button{min-height:44px;cursor:pointer}
+.training-event{min-height:36px;border:1px solid #a9cdbc;border-radius:8px}
+.training-game{background:#fff1cd;border-color:#bb861f;color:#603f00}
+.training-attendance-row{align-items:end;gap:12px}
+.training-attendance-row label{font-size:.86rem;font-weight:700;color:#234438}
+.training-attendance-row textarea{resize:vertical}
+.training-attendance-row button{align-self:end}
+.training-summary-grid>div{background:#eaf3ed;border:1px solid #cfdfd4}
+.training-summary-grid span,.training-hint{color:#435d51}
+.training-history small,.training-evaluation>span{color:#435d51}
+.training-legend{line-height:1.5}
+.training-legend>div{color:#243e32}
+.training-athlete-card{min-height:144px;border-color:#cdded4;box-shadow:0 6px 22px rgba(14,53,36,.06)}
+.training-athlete-card:hover{border-color:#17633d}
+.training-athlete-card:focus-visible{outline:3px solid #f4aa28;outline-offset:4px}
+.training-athlete-card span{color:#435d51}
+@media(max-width:700px){.training-attendance-row{grid-template-columns:1fr}.training-attendance-row>strong{grid-column:auto}.training-attendance-row label{width:100%}.training-attendance-row :is(input,select,textarea){width:100%}}
+@media(prefers-reduced-motion:reduce){.training-page *, .training-page *::before,.training-page *::after{transition:none!important;animation:none!important}}
