@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const user = await prisma.user.findUnique({ where: { email } });
-    if (user) {
+    if (user?.isActive) {
       const recent = await prisma.passwordResetToken.count({
         where: { userId: user.id, createdAt: { gte: new Date(Date.now() - 15 * 60_000) } }
       });
