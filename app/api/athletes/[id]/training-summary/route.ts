@@ -10,7 +10,7 @@ export async function GET(_req:NextRequest,{params}:{params:Promise<{id:string}>
  const allowed=user.role==='ADMIN'||user.role==='COORDINATOR'||athlete.guardians.some(g=>g.userId===user.id)||(user.role==='COACH'&&await prisma.coachAssignment.count({where:{userId:user.id,teamId:{in:teams}}})>0);
  if(!allowed)return NextResponse.json({error:'Acesso negado'},{status:403});
  const isGuardian=user.role==='GUARDIAN';
- const matches=await prisma.match.findMany({where:{teamId:{in:teams},status:'COMPLETED'},select:{id:true,kickoff:true,players:{where:{athleteId:id},select:{calledUp:true,played:true,starter:true,minutes:true,goals:true,assists:true}}},orderBy:{kickoff:'desc'},take:1000});
+ const matches=await prisma.match.findMany({where:{teamId:{in:teams},status:{not:'CANCELLED'},OR:[{status:'COMPLETED'},{attendance:{some:{athleteId:id,participation:{not:'UNRECORDED'}}}}]},select:{id:true,kickoff:true,players:{where:{athleteId:id},select:{calledUp:true,played:true,starter:true,minutes:true,goals:true,assists:true}}},orderBy:{kickoff:'desc'},take:1000});
  const matchSummary={total:matches.length,calledUp:0,played:0,starter:0,substitute:0,minutes:0,goals:0,assists:0};
  for(const m of matches){const p=m.players[0];if(!p)continue;if(p.calledUp)matchSummary.calledUp++;if(p.played){matchSummary.played++;if(p.starter)matchSummary.starter++;else matchSummary.substitute++;matchSummary.minutes+=p.minutes;matchSummary.goals+=p.goals;matchSummary.assists+=p.assists}}
  const evaluations=await prisma.evaluation.findMany({where:{athleteId:id,status:'PUBLISHED'},select:{id:true,createdAt:true,team:{select:{name:true,season:true}},scores:{select:{criterion:true,score:true}}},orderBy:{createdAt:'desc'},take:40});
