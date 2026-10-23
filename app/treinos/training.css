@@ -75,3 +75,18 @@
 .training-page .family-athletes-hero .training-eyebrow{color:#c4f2d5}
 .training-page .family-athletes-hero p{color:#e0f3e7;margin:0;font-size:1rem}
 @media(max-width:580px){.training-page .family-athletes-hero{padding:22px 18px;min-height:0}}
+
+/* Athlete directory: readable banner and athlete portraits */
+.training-page .family-athletes-hero{background:#104b32!important;border:1px solid #0c402a;border-radius:16px;min-height:0;padding:30px 34px;box-shadow:0 10px 28px rgba(9,51,32,.12)}
+.training-page .family-athletes-hero .training-eyebrow{color:#d0f4de!important;opacity:1}
+.training-page .family-athletes-hero h1{color:#fff!important;text-shadow:none;font-size:clamp(1.8rem,3.6vw,2.8rem);line-height:1.16;margin:8px 0 10px}
+.training-page .family-athletes-hero p{color:#e8f7ed!important;opacity:1;max-width:58ch;font-size:1rem;line-height:1.5}
+.training-page .training-athlete-card{display:flex;flex-direction:column;justify-content:space-between;gap:16px;min-height:170px;padding:20px 22px}
+.training-athlete-card-top{display:flex;align-items:center;gap:16px;min-width:0}
+.training-athlete-card-photo{width:84px;height:84px;flex:0 0 84px;object-fit:cover;object-position:center;border-radius:14px;border:2px solid #d3e7d9;background:#e7f3eb}
+.training-athlete-card-initial{display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:800;color:#145537}
+.training-athlete-card-info{display:grid;gap:8px;min-width:0}
+.training-athlete-card-info strong{font-size:1.15rem;line-height:1.25;overflow-wrap:anywhere}
+.training-athlete-card-info span{line-height:1.45}
+.training-page .training-athlete-card small{font-size:.85rem;color:#086b3b}
+@media(max-width:580px){.training-page .family-athletes-hero{padding:22px 20px}.training-page .training-athlete-card{padding:16px;min-height:0}.training-athlete-card-photo{width:70px;height:70px;flex-basis:70px}.training-athlete-card-top{gap:12px}}
