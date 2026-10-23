@@ -5,7 +5,6 @@ const types=['image/jpeg','image/png','image/webp'];
 export async function POST(req:NextRequest){
  const user=await currentUser();
  if(!user||!['ADMIN','COORDINATOR'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
- if(!process.env.BLOB_READ_WRITE_TOKEN)return NextResponse.json({error:'Vercel Blob não está ligado a este projeto.'},{status:503});
  try{
   const form=await req.formData();const file=form.get('file');
   if(!(file instanceof File)||!types.includes(file.type)||file.size===0||file.size>2_000_000)return NextResponse.json({error:'Usa JPG, PNG ou WebP até 2 MB.'},{status:400});
