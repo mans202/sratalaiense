@@ -11,3 +11,7 @@ test('technical indicators average published scores by criterion',()=>{
 test('empty input has no invented rates or scores',()=>{
  assert.deepEqual(monthlyAttendance([]),[]);assert.deepEqual(technicalIndicators([]),[]);
 });
+
+test('unknown attendance states never affect the denominator',()=>{
+ assert.deepEqual(monthlyAttendance([{month:'2026-10',status:'COMPLETED',participation:'UNKNOWN'},{month:'2026-10',status:'COMPLETED',participation:'PRESENT'}]),[{month:'2026-10',recorded:1,attended:1,rate:100}]);
+});
