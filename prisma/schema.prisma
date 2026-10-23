@@ -107,6 +107,7 @@ model Evaluation {
   scores    EvaluationScore[]
 
   @@index([teamId])
+  @@index([deletedAt])
 }
 
 model EvaluationScore {
