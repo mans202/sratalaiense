@@ -8,7 +8,7 @@ export async function POST(request: NextRequest) {
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (!email || email.length > 254) return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
 
-  if(!await verifyRecaptcha(body?.captchaToken))return NextResponse.json({error:'Verificação de segurança inválida.'},{status:403});
+  if(!await verifyTurnstile(body?.captchaToken))return NextResponse.json({error:'Verificação de segurança inválida.'},{status:403});
   try {
     const user = await prisma.user.findUnique({ where: { email } });
     if (user?.isActive) {
