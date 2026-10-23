@@ -9,6 +9,8 @@ export default async function PrivateArea(){
  if(!user)redirect('/login');
  const admin=user.role==='ADMIN',coach=user.role==='COACH',sport=admin||coach||user.role==='COORDINATOR';
  const cards=[
+  ...(user.role==='GUARDIAN'?[{href:'/pagamentos',icon:'€',title:'Mensalidades e pagamentos',description:'Consulta valores, datas limite e envia comprovativos.',action:'Consultar pagamentos'}]:[]),
+  ...(admin?[{href:'/pagamentos',icon:'€',title:'Gestão de mensalidades',description:'Criar prestações, configurar IBAN e validar comprovativos.',action:'Gerir pagamentos'}]:[]),
   ...(user.role==='GUARDIAN'?[{href:'/meus-atletas',icon:'♙',title:'Os meus atletas',description:'Consulta presenças, volume de treino, jogos e avaliações publicadas.',action:'Consultar perfis'}]:[]),
   ...(sport?[{href:'/treinos',icon:'◫',title:'Calendário desportivo',description:'Treinos, jogos, presenças e volume de treino por escalão.',action:'Abrir calendário'}]:[]),
   ...(sport?[{href:'/dashboard',icon:'▦',title:'Dashboard desportivo',description:'Indicadores, equipas e acompanhamento da época.',action:'Ver dashboard'},{href:'/avaliacoes',icon:'▤',title:'Avaliações técnicas',description:'Criar, editar e consultar avaliações dos atletas.',action:'Gerir avaliações'},{href:'/historico-atletas',icon:'◷',title:'Histórico dos atletas',description:'Evolução técnica e percurso desportivo por época.',action:'Consultar histórico'}]:[]),
