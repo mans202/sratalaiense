@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { prisma } from '../../../../lib/db';
 import { createSession } from '../../../../lib/session';
 import { parseLoginCredentials } from '../../../../lib/login-validation';
-import {verifyRecaptcha} from '../../../../lib/recaptcha';
+import {verifyTurnstile} from '../../../../lib/turnstile';
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const credentials = parseLoginCredentials(body);
