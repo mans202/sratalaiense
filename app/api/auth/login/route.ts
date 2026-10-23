@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Demasiadas tentativas. Tente mais tarde.' }, { status: 429 });
     const user = await prisma.user.findUnique({ where: { email } });
     const valid = user?.passwordHash ? await compare(password, user.passwordHash) : false;
-    if (!valid || !user) {
+    if (!valid || !user || !user.isActive) {
       const attempts = (throttle?.attempts || 0) + 1;
       await prisma.loginThrottle.upsert({ where: { key }, create: { key, attempts: 1 }, update: { attempts: attempts >= 5 ? 0 : attempts, lockedUntil: attempts >= 5 ? new Date(Date.now() + 15 * 60_000) : null } });
       return NextResponse.json({ error: 'Email ou palavra-passe incorretos.' }, { status: 401 });

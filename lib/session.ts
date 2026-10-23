@@ -25,13 +25,13 @@ export async function sessionContext() {
   try {
     const { payload } = await jwtVerify(token, secret(), { algorithms: ['HS256'] });
     if (!payload.sub) return null;
-    const user = await prisma.user.findUnique({ where: { id: payload.sub }, select: { id: true, name: true, email: true, role: true } });
-    if (!user) return null;
+    const user = await prisma.user.findUnique({ where: { id: payload.sub }, select: { id: true, name: true, email: true, role: true, isActive: true } });
+    if (!user || !user.isActive) return null;
     const impersonatorId = typeof payload.impersonatorId === 'string' ? payload.impersonatorId : null;
     if (!impersonatorId) return { user, impersonator: null };
     if (impersonatorId === user.id) return null;
-    const impersonator = await prisma.user.findUnique({ where: { id: impersonatorId }, select: { id: true, name: true, email: true, role: true } });
-    if (!impersonator || impersonator.role !== 'ADMIN') return null;
+    const impersonator = await prisma.user.findUnique({ where: { id: impersonatorId }, select: { id: true, name: true, email: true, role: true, isActive: true } });
+    if (!impersonator || !impersonator.isActive || impersonator.role !== 'ADMIN') return null;
     return { user, impersonator };
   } catch { return null; }
 }

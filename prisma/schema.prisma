@@ -25,6 +25,7 @@ model User {
   name      String?
   role      Role   @default(GUARDIAN)
   googleSub String? @unique
+  isActive Boolean @default(true)
   passwordHash String?
   createdAt DateTime @default(now())
   resetTokens PasswordResetToken[]
@@ -39,6 +40,7 @@ model Athlete {
   birthDate   DateTime?
   licenseNumber String? @db.VarChar(60)
   biography   String? @db.Text
+  isActive Boolean @default(true)
   jerseyNumber Int?
   photoDataUrl String? @db.Text
   guardians   GuardianLink[]
