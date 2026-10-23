@@ -14,7 +14,7 @@ function parseProfile(b:any,requiredName:boolean){
  const jerseyNumber=b?.jerseyNumber===null||b?.jerseyNumber===''||b?.jerseyNumber===undefined?null:Number(b.jerseyNumber);
  if(jerseyNumber!==null&&(!Number.isInteger(jerseyNumber)||jerseyNumber<0||jerseyNumber>99))throw Error('Número de camisola inválido (0 a 99).');
  const photoDataUrl=b?.photoDataUrl===null||b?.photoDataUrl===''?null:b?.photoDataUrl;
- if(photoDataUrl!==null&&(typeof photoDataUrl!=='string'||photoDataUrl.length>350000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(photoDataUrl)))throw Error('Fotografia inválida. Usa JPG, PNG ou WebP até 250 KB.');
+ if(photoDataUrl!==null&&(typeof photoDataUrl!=='string'||photoDataUrl.length>350000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(photoDataUrl)))throw Error('Fotografia inválida. Carrega a imagem através do Vercel Blob.');
  const guardianIds=b?.guardianIds;
  if(guardianIds!==undefined&&(!Array.isArray(guardianIds)||guardianIds.length>10||guardianIds.some((id:unknown)=>typeof id!=='string'||id.length>100)))throw Error('Encarregados de educação inválidos.');
  return {name,birthDate,licenseNumber:licenseNumber||null,biography:biography||null,jerseyNumber,photoDataUrl,guardianIds:guardianIds===undefined?undefined:[...new Set(guardianIds as string[])]};
