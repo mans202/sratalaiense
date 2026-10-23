@@ -12,8 +12,8 @@ export default async function GlobalNavigation(){
   <nav className="sidebar-nav" aria-label="Navegação principal">
    <NavItem href="/" icon="home" label="Início"/>
    {user&&<NavItem href="/area-reservada" icon="home" label="Área reservada"/>}
-   {user&&['ADMIN','COACH'].includes(user.role)&&<><div className="sidebar-heading">GESTÃO DESPORTIVA</div><NavItem href="/dashboard" icon="dashboard" label="Dashboard"/><NavItem href="/avaliacoes" icon="evaluations" label="Avaliações"/><NavItem href="/historico-atletas" icon="history" label="Histórico dos atletas"/></>}
-   {user?.role==='ADMIN'&&<><div className="sidebar-heading">ADMINISTRAÇÃO</div><NavItem href="/admin/desporto" icon="teams" label="Atletas e equipas"/><NavItem href="/admin/utilizadores" icon="users" label="Utilizadores"/></>}
+   {user&&['ADMIN','COORDINATOR','COACH'].includes(user.role)&&<><div className="sidebar-heading">GESTÃO DESPORTIVA</div><NavItem href="/dashboard" icon="dashboard" label="Dashboard"/><NavItem href="/avaliacoes" icon="evaluations" label="Avaliações"/><NavItem href="/historico-atletas" icon="history" label="Histórico dos atletas"/></>}
+   {['ADMIN','COORDINATOR'].includes(user?.role||'')&&<><div className="sidebar-heading">ADMINISTRAÇÃO</div><NavItem href="/admin/desporto" icon="teams" label="Atletas e equipas"/><NavItem href="/admin/utilizadores" icon="users" label="Utilizadores"/></>}
    {!user&&<NavItem href="/login" icon="login" label="Entrar"/>}
   </nav>
   <div className="sidebar-bottom"><span>Sociedade Recreativa Atalaiense</span><small>Acesso reservado</small></div>
