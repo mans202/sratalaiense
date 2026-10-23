@@ -27,8 +27,6 @@ jobs:
         run: npx prisma validate
       - name: Generate Prisma client
         run: npx prisma generate
-      - name: Run regression tests
-        run: npm test
       - name: TypeScript typecheck
         run: npx tsc --noEmit
       - name: Next.js production build (includes regression tests)
