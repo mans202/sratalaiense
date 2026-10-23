@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
 import {currentUser} from '../../../lib/session';
 import {validateAttendance} from '../../../lib/training-policy';
+import {summarizeAthleteTraining, type TrainingRecord} from '../../../lib/training-analytics';
 async function context(){
  const user=await currentUser();
  if(!user||!['ADMIN','COORDINATOR','COACH'].includes(user.role))return null;
@@ -38,7 +39,8 @@ export async function GET(req:NextRequest){
  const sessions=await prisma.trainingSession.findMany({where:{teamId:teamId||{in:ctx.ids},startsAt:{gte:from,lt:to}},include:{attendance:true},orderBy:{startsAt:'asc'},take:500});
  const games=await prisma.match.findMany({where:{teamId:teamId||{in:ctx.ids},kickoff:{gte:from,lt:to}},select:{id:true,teamId:true,kickoff:true,opponent:true,status:true,isHome:true},orderBy:{kickoff:'asc'},take:500});
  const athletes=await prisma.athlete.findMany({where:{memberships:{some:{teamId:{in:ctx.ids}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
- return NextResponse.json({teams:ctx.teams,sessions,games,athletes});
+ const analytics = athletes.map(athlete => ({...summarizeAthleteTraining(athlete.id, sessions as TrainingRecord[]), name: athlete.name, teamIds: athlete.memberships.map(m => m.teamId)}));
+ return NextResponse.json({teams:ctx.teams,sessions,games,athletes,analytics});
  } catch(e) {
   console.error('Failed to load trainings',e);
   return fail('Não foi possível carregar os treinos. Verificar a configuração e as migrações da base de dados.',500);
