@@ -29,3 +29,29 @@
 .training-athlete-card span{color:#435d51}
 @media(max-width:700px){.training-attendance-row{grid-template-columns:1fr}.training-attendance-row>strong{grid-column:auto}.training-attendance-row label{width:100%}.training-attendance-row :is(input,select,textarea){width:100%}}
 @media(prefers-reduced-motion:reduce){.training-page *, .training-page *::before,.training-page *::after{transition:none!important;animation:none!important}}
+
+/* UX-005: prevent calendar cells and toolbar from overflowing narrow viewports. */
+.training-toolbar > *, .training-month-nav, .training-panel-heading > * { min-width:0; }
+.training-month-nav strong { text-align:center; }
+.training-day { overflow:hidden; }
+.training-event { min-width:0; }
+.training-event span, .training-event strong { overflow-wrap:anywhere; }
+@media(max-width:700px){
+ .training-toolbar label { width:100%; min-width:0; }
+ .training-toolbar select { min-width:0; width:100%; }
+ .training-month-nav { width:100%; justify-content:space-between; }
+ .training-panel-heading { flex-wrap:wrap; }
+ .training-calendar { gap:2px; }
+ .training-day { min-width:0; }
+ .training-day-number { min-width:28px; padding:2px; }
+ .training-attendance-row { grid-template-columns:minmax(0,1fr); }
+ .training-attendance-row > strong, .training-attendance-row label:nth-of-type(3), .training-attendance-row button { grid-column:auto; }
+}
+@media(max-width:380px){
+ .training-page { padding-inline:0; }
+ .training-panel { padding:8px; }
+ .training-calendar { gap:1px; }
+ .training-day { padding:1px; }
+ .training-event { padding:2px; font-size:.65rem; }
+ .training-event strong { font-size:.65rem; }
+}
