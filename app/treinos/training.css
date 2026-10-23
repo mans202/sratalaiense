@@ -90,3 +90,13 @@
 .training-athlete-card-info span{line-height:1.45}
 .training-page .training-athlete-card small{font-size:.85rem;color:#086b3b}
 @media(max-width:580px){.training-page .family-athletes-hero{padding:22px 20px}.training-page .training-athlete-card{padding:16px;min-height:0}.training-athlete-card-photo{width:70px;height:70px;flex-basis:70px}.training-athlete-card-top{gap:12px}}
+
+/* Training heading overrides the global header rule without affecting other modules. */
+.training-page .training-heading{background:transparent;color:#19382b;padding:0;max-width:none}
+.training-page .training-heading h1{color:#19382b}
+.training-page .training-heading p{color:#496659}
+.training-message.is-error{background:#fff1f0;color:#8c2020;border:1px solid #d99a9a}
+.training-message.is-success{background:#edf8f1;color:#12663b;border:1px solid #a6d6b9}
+.training-message.is-warning{background:#fff8e7;color:#694b00;border:1px solid #e2c27a}
+.training-retry{border:1px solid currentColor;background:transparent;color:inherit;border-radius:7px;padding:7px 11px;margin-left:12px;cursor:pointer}
+@media(max-width:580px){.training-page .training-heading{align-items:flex-start}}
