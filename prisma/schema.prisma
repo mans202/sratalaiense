@@ -32,6 +32,7 @@ model User {
   guardians GuardianLink[]
   coaches   CoachAssignment[]
   authored  Evaluation[]
+  trainingNotes TrainingAttendance[] @relation("AttendanceAuthor")
 }
 
 model Athlete {
@@ -47,6 +48,7 @@ model Athlete {
   memberships TeamMembership[]
   evaluations Evaluation[]
   matchStats MatchPlayerStat[]
+  trainingAttendance TrainingAttendance[]
 }
 
 model GuardianLink {
@@ -65,6 +67,7 @@ model Team {
   coaches CoachAssignment[]
   evaluations Evaluation[]
   matches Match[]
+  trainings TrainingSession[]
 }
 
 model TeamMembership {
@@ -168,5 +171,42 @@ model MatchPlayerStat {
   rating Float?
   notes String? @db.Text
   @@id([matchId,athleteId])
+  @@index([athleteId])
+}
+
+
+enum TrainingStatus {
+  PLANNED
+  COMPLETED
+  CANCELLED
+}
+
+model TrainingSession {
+  id String @id @default(cuid())
+  teamId String
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  startsAt DateTime
+  durationMinutes Int
+  location String? @db.VarChar(160)
+  objectives String? @db.Text
+  status TrainingStatus @default(PLANNED)
+  attendance TrainingAttendance[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([teamId, startsAt])
+}
+
+model TrainingAttendance {
+  trainingId String
+  athleteId String
+  training TrainingSession @relation(fields: [trainingId], references: [id], onDelete: Cascade)
+  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  present Boolean @default(false)
+  minutes Int @default(0)
+  coachNotes String? @db.Text
+  updatedById String?
+  updatedBy User? @relation("AttendanceAuthor", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt DateTime @updatedAt
+  @@id([trainingId, athleteId])
   @@index([athleteId])
 }
