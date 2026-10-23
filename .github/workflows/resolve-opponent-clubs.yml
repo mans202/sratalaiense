@@ -1,0 +1,55 @@
+name: Resolve opponent clubs migration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Mark existing migration as applied
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify database secret exists
+        shell: bash
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::DATABASE_URL is missing. Configure the production environment secret before running."
+            exit 1
+          fi
+      - name: Install dependencies
+        run: npm ci
+      - name: Confirm database schema was applied
+        run: |
+          node - <<'NODE'
+          const { PrismaClient } = require('@prisma/client');
+          const prisma = new PrismaClient();
+          (async () => {
+            const rows = await prisma.$queryRawUnsafe(`
+              SELECT to_regclass('public."OpponentClub"') IS NOT NULL AS table_exists,
+                EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema='public' AND table_name='Match'
+                    AND column_name='opponentClubId') AS column_exists
+            `);
+            if (!rows[0]?.table_exists || !rows[0]?.column_exists) {
+              throw new Error('Migration schema is not present; refusing to mark it applied.');
+            }
+            console.log('Verified: OpponentClub table and Match.opponentClubId column exist.');
+          })().catch(e => { console.error(e.message); process.exitCode = 1; })
+            .finally(() => prisma.$disconnect());
+          NODE
+      - name: Resolve migration
+        run: npx prisma migrate resolve --applied 20261023172500_opponent_clubs
+      - name: Verify migration status
+        run: npx prisma migrate status
