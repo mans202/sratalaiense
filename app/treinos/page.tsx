@@ -42,7 +42,7 @@ function AttendanceRow({athlete,previous,duration,plannedVolume,unit,busy,onSave
  const [minutes,setMinutes]=useState(previous?.minutes??0),[volumeValue,setVolumeValue]=useState(previous?.volumeValue??0),[coachNotes,setCoachNotes]=useState(previous?.coachNotes||'');
  const present=['PRESENT','CONDITIONED'].includes(participation);
  return <form className="training-attendance-row" onSubmit={e=>{e.preventDefault();void onSave({participation,minutes:present?minutes:0,volumeValue:present?volumeValue:0,coachNotes})}}>
- <strong>{athlete.jerseyNumber!=null?'#'+athlete.jerseyNumber+' · ':''}{athlete.name}</strong>
+ <strong><a href={'/atleta/'+athlete.id+'/treinos'} title="Ver estatísticas do atleta">{athlete.jerseyNumber!=null?'#'+athlete.jerseyNumber+' · ':''}{athlete.name} ↗</a></strong>
  <label>Participação<select value={participation} onChange={e=>{const s=e.target.value;setParticipation(s);if(['PRESENT','CONDITIONED'].includes(s)){setMinutes(duration);setVolumeValue(plannedVolume)}else{setMinutes(0);setVolumeValue(0)}}}>{statuses.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
  <label>Minutos<input type="number" min="0" max={duration} disabled={!present} value={minutes} onChange={e=>{const v=Number(e.target.value);setMinutes(v);if(unit==='min')setVolumeValue(v)}}/></label>
  <label>Volume ({unit})<input type="number" min="0" step="any" max={unit==='min'?duration:undefined} disabled={!present} value={volumeValue} onChange={e=>{const v=Number(e.target.value);setVolumeValue(v);if(unit==='min')setMinutes(v)}}/></label>
