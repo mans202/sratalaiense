@@ -9,7 +9,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const credentials = parseLoginCredentials(body);
   if (!credentials) return NextResponse.json({ error: 'Credenciais inválidas.' }, { status: 400 });
-  if(!await verifyRecaptcha(body?.captchaToken))return NextResponse.json({error:'Verificação de segurança inválida.'},{status:403});
+  if(!await verifyTurnstile(body?.captchaToken))return NextResponse.json({error:'Verificação de segurança inválida.'},{status:403});
   const { email, password } = credentials;
   const ip = (request.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
   const key = createHash('sha256').update(email + ':' + ip).digest('hex');
