@@ -99,6 +99,8 @@ model Evaluation {
   position String?
   technicalDirector String?
   status    EvaluationStatus @default(DRAFT)
+  deletedAt DateTime?
+  deletedById String?
   createdAt DateTime @default(now())
   athlete   Athlete @relation(fields: [athleteId], references: [id])
   author    User @relation(fields: [authorId], references: [id])
