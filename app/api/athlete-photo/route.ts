@@ -13,6 +13,6 @@ export async function GET(req:NextRequest){
  try{
   const result=await get(athlete.photoDataUrl,{access:'private'});
   if(!result||result.statusCode!==200)return new NextResponse('Fotografia inexistente',{status:404});
-  return new NextResponse(result.stream,{headers:{'Content-Type':result.blob.contentType||'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+  return new NextResponse(result.stream as ReadableStream<Uint8Array>,{headers:{'Content-Type':result.blob.contentType||'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
  }catch{return new NextResponse('Fotografia indisponível',{status:502});}
 }
