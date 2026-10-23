@@ -1,0 +1,2 @@
+import './loading.css';
+export default function Loading(){return <div className="sra-loading" role="status" aria-live="polite" aria-label="A carregar página"><div className="sra-loading-mark" aria-hidden="true"><span className="sra-loading-ball">⚽</span></div><strong>A preparar a plataforma…</strong><span>A carregar os dados desportivos</span><div className="sra-loading-progress" aria-hidden="true"><span/></div></div>}
