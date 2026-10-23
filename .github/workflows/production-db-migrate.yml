@@ -1,0 +1,51 @@
+name: Production database migration (approval required)
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_reference:
+        description: 'Verified restorable production backup/snapshot reference'
+        required: true
+        type: string
+      confirmation:
+        description: 'Type APPLY_PRODUCTION_MIGRATIONS to confirm'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-prisma-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: ${{ inputs.confirmation == 'APPLY_PRODUCTION_MIGRATIONS' && inputs.backup_reference != '' }}
+    runs-on: ubuntu-latest
+    environment: production-db
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+    steps:
+      - name: Check production connection secret
+        shell: bash
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Configure PRODUCTION_DATABASE_URL in the production-db GitHub environment."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund --no-package-lock
+      - name: Validate schema
+        run: npx prisma validate
+      - name: Check migration history
+        run: npx prisma migrate status
+      - name: Apply reviewed committed migrations only
+        run: npx prisma migrate deploy
+      - name: Verify migration status
+        run: npx prisma migrate status
