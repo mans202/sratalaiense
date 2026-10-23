@@ -3,12 +3,12 @@ import { compare } from 'bcryptjs';
 import { createHash } from 'node:crypto';
 import { prisma } from '../../../../lib/db';
 import { createSession } from '../../../../lib/session';
+import { parseLoginCredentials } from '../../../../lib/login-validation';
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
-  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
-  const password = typeof body?.password === 'string' ? body.password : '';
-  if (!email || email.length > 254 || !password || password.length > 1024)
-    return NextResponse.json({ error: 'Credenciais inválidas.' }, { status: 400 });
+  const credentials = parseLoginCredentials(body);
+  if (!credentials) return NextResponse.json({ error: 'Credenciais inválidas.' }, { status: 400 });
+  const { email, password } = credentials;
   const ip = (request.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
   const key = createHash('sha256').update(email + ':' + ip).digest('hex');
   try {
