@@ -33,6 +33,8 @@ model User {
   coaches   CoachAssignment[]
   authored  Evaluation[]
   trainingNotes TrainingAttendance[] @relation("AttendanceAuthor")
+  paymentsSubmitted Payment[] @relation("PaymentSubmitter")
+  paymentsReviewed Payment[] @relation("PaymentReviewer")
 }
 
 model Athlete {
@@ -49,6 +51,7 @@ model Athlete {
   evaluations Evaluation[]
   matchStats MatchPlayerStat[]
   trainingAttendance TrainingAttendance[]
+  payments Payment[]
 }
 
 model GuardianLink {
@@ -226,4 +229,45 @@ enum TrainingParticipation {
   INJURED
   EXCUSED
   SUSPENDED
+}
+
+enum PaymentStatus {
+  PENDING
+  UNDER_REVIEW
+  PAID
+  OVERDUE
+  EXEMPT
+}
+
+model PaymentSettings {
+  id String @id @default("club")
+  iban String @db.VarChar(34)
+  beneficiary String @db.VarChar(160)
+  paymentInstructions String? @db.Text
+  reminderDays Int @default(5)
+  updatedAt DateTime @updatedAt
+}
+
+model Payment {
+  id String @id @default(cuid())
+  athleteId String
+  athlete Athlete @relation(fields:[athleteId],references:[id],onDelete:Cascade)
+  label String @db.VarChar(140)
+  amountCents Int
+  dueDate DateTime
+  status PaymentStatus @default(PENDING)
+  notes String? @db.Text
+  receiptName String? @db.VarChar(180)
+  receiptMime String? @db.VarChar(60)
+  receiptBytes Bytes?
+  submittedAt DateTime?
+  submittedById String?
+  submittedBy User? @relation("PaymentSubmitter",fields:[submittedById],references:[id],onDelete:SetNull)
+  reviewedAt DateTime?
+  reviewedById String?
+  reviewedBy User? @relation("PaymentReviewer",fields:[reviewedById],references:[id],onDelete:SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([athleteId,dueDate])
+  @@index([status,dueDate])
 }
