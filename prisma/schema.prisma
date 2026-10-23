@@ -189,6 +189,9 @@ model TrainingSession {
   durationMinutes Int
   location String? @db.VarChar(160)
   objectives String? @db.Text
+  equipment String? @db.Text
+  volumeValue Float?
+  volumeUnit String @default("min") @db.VarChar(24)
   status TrainingStatus @default(PLANNED)
   attendance TrainingAttendance[]
   createdAt DateTime @default(now())
@@ -202,11 +205,25 @@ model TrainingAttendance {
   training TrainingSession @relation(fields: [trainingId], references: [id], onDelete: Cascade)
   athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Cascade)
   present Boolean @default(false)
+  participation TrainingParticipation @default(UNRECORDED)
   minutes Int @default(0)
+  volumeValue Float @default(0)
   coachNotes String? @db.Text
   updatedById String?
   updatedBy User? @relation("AttendanceAuthor", fields: [updatedById], references: [id], onDelete: SetNull)
   updatedAt DateTime @updatedAt
   @@id([trainingId, athleteId])
   @@index([athleteId])
+}
+
+
+enum TrainingParticipation {
+  UNRECORDED
+  PRESENT
+  JUSTIFIED_ABSENCE
+  UNJUSTIFIED_ABSENCE
+  CONDITIONED
+  INJURED
+  EXCUSED
+  SUSPENDED
 }
