@@ -45,6 +45,13 @@ jobs:
         run: npx prisma validate
       - name: Check migration history
         run: npx prisma migrate status
+      - name: Require committed migration files
+        shell: bash
+        run: |
+          if ! find prisma/migrations -mindepth 2 -maxdepth 2 -name migration.sql -print -quit | grep -q .; then
+            echo '::error::No reviewed Prisma migrations committed; refusing production execution.'
+            exit 1
+          fi
       - name: Apply reviewed committed migrations only
         run: npx prisma migrate deploy
       - name: Verify migration status
