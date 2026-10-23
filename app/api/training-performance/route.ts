@@ -1,0 +1,22 @@
+import {NextRequest,NextResponse} from 'next/server';
+import {prisma} from '../../../lib/db';
+import {currentUser} from '../../../lib/session';
+import {monthlyAttendance,technicalIndicators} from '../../../lib/training-trends';
+export async function GET(req:NextRequest){
+ const user=await currentUser();
+ if(!user||!['ADMIN','COORDINATOR','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+ const season=req.nextUrl.searchParams.get('season')||'';
+ const teamId=req.nextUrl.searchParams.get('teamId')||'';
+ const teams=await prisma.team.findMany({where:{...(user.role==='COACH'?{coaches:{some:{userId:user.id}}}:{}),...(season?{season}:{})},select:{id:true,name:true,season:true},orderBy:[{season:'desc'},{name:'asc'}]});
+ if(teamId&&!teams.some(t=>t.id===teamId))return NextResponse.json({error:'Equipa não autorizada'},{status:403});
+ const ids=teamId?[teamId]:teams.map(t=>t.id);
+ const sessions=await prisma.trainingSession.findMany({where:{teamId:{in:ids},status:'COMPLETED'},select:{startsAt:true,attendance:{select:{athleteId:true,participation:true}}},orderBy:{startsAt:'asc'},take:3000});
+ const athletes=await prisma.athlete.findMany({where:{memberships:{some:{teamId:{in:ids}}}},select:{id:true,name:true},orderBy:{name:'asc'}});
+ const evaluations=await prisma.evaluation.findMany({where:{teamId:{in:ids},status:'PUBLISHED'},select:{athleteId:true,scores:{select:{criterion:true,score:true}}},take:2000});
+ const result=athletes.map(a=>({
+  athleteId:a.id,name:a.name,
+  monthly:monthlyAttendance(sessions.flatMap(s=>s.attendance.filter(v=>v.athleteId===a.id).map(v=>({month:s.startsAt.toISOString().slice(0,7),participation:v.participation,status:'COMPLETED'})))),
+  technical:technicalIndicators(evaluations.filter(e=>e.athleteId===a.id)),
+ }));
+ return NextResponse.json({teams,season,athletes:result});
+}
