@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import './dashboard.css';
 import {useEffect,useState} from 'react';
 type Dashboard={evaluationScope:'TEAM_SEASON';selectedSeason:string;availableSeasons:string[];scope:'GLOBAL'|'ASSIGNED_TEAMS';counts:{teams:number;athletes:number;coaches:number;evaluations:number;published:number;drafts:number};average:number|null;seasons:{season:string;teams:number;athletes:number}[];recent:{id:string;athleteId:string;status:string;date:string}[]};
 export default function DashboardPage(){
