@@ -68,3 +68,10 @@
 .training-page .athlete-profile-back{color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.55);border-radius:9px;padding:11px 15px;text-decoration:none;font-weight:700;white-space:nowrap}
 .training-page .athlete-profile-back:hover{background:rgba(255,255,255,.22)}
 @media(max-width:580px){.training-page .athlete-profile-hero{padding:18px;gap:16px}.athlete-profile-identity{gap:13px;flex-basis:100%}.athlete-profile-photo{width:78px;height:78px;flex-basis:78px;border-radius:12px}.training-page .athlete-profile-back{width:100%;text-align:center}}
+
+/* Accessible athlete listing banner */
+.training-page .family-athletes-hero{background:#104b32;color:#fff;border-radius:16px;padding:28px 34px;min-height:150px;align-items:center;box-shadow:0 10px 28px rgba(9,51,32,.12)}
+.training-page .family-athletes-hero h1{color:#fff;line-height:1.12;margin:7px 0 10px}
+.training-page .family-athletes-hero .training-eyebrow{color:#c4f2d5}
+.training-page .family-athletes-hero p{color:#e0f3e7;margin:0;font-size:1rem}
+@media(max-width:580px){.training-page .family-athletes-hero{padding:22px 18px;min-height:0}}
