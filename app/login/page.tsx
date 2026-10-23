@@ -1,6 +1,7 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 export default function Login() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -34,5 +35,5 @@ export default function Login() {
     {error && <p className="sra-status" data-variant="error" role="alert">{error}</p>}
     {busy && <p className="sra-status" data-variant="loading" role="status">A validar credenciais…</p>}
     <button className="sra-button" type="submit" disabled={busy}>{busy ? 'A entrar…' : 'Entrar'}</button>
-  </form><p className="muted">O acesso é atribuído pela administração. Não existe registo público.</p></section>;
+  </form><p className="muted"><Link href="/recuperar-password">Esqueceu-se da palavra-passe?</Link></p><p className="muted">O acesso é atribuído pela administração. Não existe registo público.</p></section>;
 }
