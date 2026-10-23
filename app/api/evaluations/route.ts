@@ -17,7 +17,8 @@ export async function GET(req:NextRequest) {
   if(!user||!['ADMIN','COORDINATOR','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
   const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
   if(!athleteId||!await canAccess(athleteId,user))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
-  const evaluations=await prisma.evaluation.findMany({where:{athleteId,deletedAt:null,...(['ADMIN','COORDINATOR'].includes(user.role)?{}:{OR:[{authorId:user.id},{status:'PUBLISHED',team:{coaches:{some:{userId:user.id}}}}]})},include:{scores:true,author:{select:{name:true}},team:{select:{id:true,name:true,season:true}}},orderBy:{createdAt:'desc'}});
+  const includeDeleted=req.nextUrl.searchParams.get('deleted')==='true'&&['ADMIN','COORDINATOR'].includes(user.role);
+  const evaluations=await prisma.evaluation.findMany({where:{athleteId,deletedAt:includeDeleted?{not:null}:null,...(['ADMIN','COORDINATOR'].includes(user.role)?{}:{OR:[{authorId:user.id},{status:'PUBLISHED',team:{coaches:{some:{userId:user.id}}}}]})},include:{scores:true,author:{select:{name:true}},team:{select:{id:true,name:true,season:true}}},orderBy:{createdAt:'desc'}});
   return NextResponse.json({evaluations,canManage:['ADMIN','COORDINATOR'].includes(user.role)});
 }
 export async function POST(req:NextRequest) {
