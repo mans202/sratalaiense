@@ -18,7 +18,7 @@ export async function GET(req:NextRequest) {
   const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
   if(!athleteId||!await canAccess(athleteId,user))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
   const evaluations=await prisma.evaluation.findMany({where:{athleteId,deletedAt:null,...(['ADMIN','COORDINATOR'].includes(user.role)?{}:{OR:[{authorId:user.id},{status:'PUBLISHED',team:{coaches:{some:{userId:user.id}}}}]})},include:{scores:true,author:{select:{name:true}},team:{select:{id:true,name:true,season:true}}},orderBy:{createdAt:'desc'}});
-  return NextResponse.json({evaluations});
+  return NextResponse.json({evaluations,canManage:['ADMIN','COORDINATOR'].includes(user.role)});
 }
 export async function POST(req:NextRequest) {
   const user=await currentUser();
@@ -73,5 +73,16 @@ export async function DELETE(req:NextRequest) {
   if(!evaluation)return NextResponse.json({error:'Avaliação inexistente'},{status:404});
   if(evaluation.deletedAt)return NextResponse.json({error:'Avaliação já eliminada'},{status:409});
   await prisma.evaluation.update({where:{id},data:{deletedAt:new Date(),deletedById:user.id}});
+  return NextResponse.json({success:true});
+}
+
+export async function PUT(req:NextRequest) {
+  const user=await currentUser();
+  if(!user||!['ADMIN','COORDINATOR'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  const body=await req.json().catch(()=>null);
+  const id=typeof body?.id==='string'?body.id:'';
+  if(!id)return NextResponse.json({error:'Identificador inválido'},{status:400});
+  const result=await prisma.evaluation.updateMany({where:{id,deletedAt:{not:null}},data:{deletedAt:null,deletedById:null}});
+  if(!result.count)return NextResponse.json({error:'Avaliação eliminada não encontrada'},{status:404});
   return NextResponse.json({success:true});
 }
