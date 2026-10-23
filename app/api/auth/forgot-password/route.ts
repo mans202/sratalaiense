@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { sendPasswordSetup } from '../../../../lib/password-reset';
-import {verifyRecaptcha} from '../../../../lib/recaptcha';
+import {verifyTurnstile} from '../../../../lib/turnstile';
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
