@@ -10,10 +10,15 @@ type Training={id:string;teamId:string;startsAt:string;durationMinutes:number;lo
 const empty={startsAt:'',durationMinutes:90,location:'',objectives:'',equipment:'',volumeValue:90,volumeUnit:'min',status:'PLANNED'};
 const weekday=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
 const localDate=(iso:string)=>{const d=new Date(iso);const pad=(n:number)=>String(n).padStart(2,'0');return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
+async function readApiResponse(response:Response):Promise<any>{
+ const text=await response.text();
+ if(!text.trim())throw new Error(response.ok?'O servidor devolveu uma resposta vazia. Tenta novamente.':'O serviço de treinos está temporariamente indisponível. Contacta a administração.');
+ try{return JSON.parse(text)}catch{throw new Error('Resposta inválida do serviço de treinos. Tenta novamente mais tarde.')}
+}
 export default function TrainingsPage(){
  const [month,setMonth]=useState(()=>new Date().toISOString().slice(0,7)),[teams,setTeams]=useState<Team[]>([]),[teamId,setTeamId]=useState(''),[sessions,setSessions]=useState<Training[]>([]),[games,setGames]=useState<Game[]>([]),[athletes,setAthletes]=useState<Athlete[]>([]);
  const [selected,setSelected]=useState<string|null>(null),[form,setForm]=useState({...empty}),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
- async function load(){try{const p=new URLSearchParams({month,...(teamId?{teamId}:{})});const r=await fetch('/api/trainings?'+p,{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível carregar treinos');setTeams(d.teams);setSessions(d.sessions);setGames(d.games||[]);setAthletes(d.athletes);setTeamId(x=>x||d.teams[0]?.id||'')}catch(e){setMessage(e instanceof Error?e.message:'Erro de ligação')}}
+ async function load(){try{const p=new URLSearchParams({month,...(teamId?{teamId}:{})});const r=await fetch('/api/trainings?'+p,{cache:'no-store'});const d=await readApiResponse(r);if(!r.ok)throw Error(d.error||'Não foi possível carregar treinos');setTeams(d.teams);setSessions(d.sessions);setGames(d.games||[]);setAthletes(d.athletes);setTeamId(x=>x||d.teams[0]?.id||'')}catch(e){setMessage(e instanceof Error?e.message:'Erro de ligação')}}
  useEffect(()=>{void load()},[month,teamId]);
  const current=sessions.find(s=>s.id===selected);
  const [y,m]=month.split('-').map(Number),first=new Date(y,m-1,1),count=new Date(y,m,0).getDate(),offset=(first.getDay()+6)%7;
@@ -25,7 +30,7 @@ export default function TrainingsPage(){
  function shift(n:number){setMonth(new Date(y,m-1+n,1).toISOString().slice(0,7));setSelected(null)}
  function edit(s:Training){setSelected(s.id);setTeamId(s.teamId);setForm({startsAt:localDate(s.startsAt),durationMinutes:s.durationMinutes,location:s.location||'',objectives:s.objectives||'',equipment:s.equipment||'',volumeValue:s.volumeValue??s.durationMinutes,volumeUnit:s.volumeUnit||'min',status:s.status})}
  function newSession(day?:number){setSelected(null);setForm({...empty,startsAt:day?month+'-'+String(day).padStart(2,'0')+'T18:00':''})}
- async function send(body:object,method:'POST'|'PATCH'|'DELETE'='PATCH'){setBusy(true);setMessage('');try{const r=await fetch('/api/trainings',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Erro ao guardar');await load();setMessage('Alterações guardadas.');return true}catch(e){setMessage(e instanceof Error?e.message:'Erro');return false}finally{setBusy(false)}}
+ async function send(body:object,method:'POST'|'PATCH'|'DELETE'='PATCH'){setBusy(true);setMessage('');try{const r=await fetch('/api/trainings',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await readApiResponse(r);if(!r.ok)throw Error(d.error||'Erro ao guardar');await load();setMessage('Alterações guardadas.');return true}catch(e){setMessage(e instanceof Error?e.message:'Erro');return false}finally{setBusy(false)}}
  async function save(e:FormEvent){e.preventDefault();if(!teamId||!form.startsAt)return;const ok=await send({...form,teamId,startsAt:new Date(form.startsAt).toISOString(),...(selected?{id:selected}:{})},selected?'PATCH':'POST');if(ok&&!selected)newSession()}
  async function remove(){if(!selected||!window.confirm('Eliminar este treino e os registos de presença?'))return;const ok=await send({id:selected},'DELETE');if(ok)newSession()}
  const monthLabel=first.toLocaleDateString('pt-PT',{month:'long',year:'numeric'});
