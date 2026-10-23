@@ -8,21 +8,21 @@ import {validateEvaluationScores,validateDraftScores,parseEvaluationBirthDate,va
 
 const criteria: readonly string[] = evaluationCriteria;
 async function canAccess(athleteId:string,user:{id:string;role:string}) {
-  if(user.role==='ADMIN') return true;
+  if(['ADMIN','COORDINATOR'].includes(user.role)) return true;
   if(user.role!=='COACH') return false;
   return !!await prisma.teamMembership.findFirst({where:{athleteId,team:{coaches:{some:{userId:user.id}}}},select:{teamId:true}});
 }
 export async function GET(req:NextRequest) {
   const user=await currentUser();
-  if(!user||!['ADMIN','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(!user||!['ADMIN','COORDINATOR','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
   const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
   if(!athleteId||!await canAccess(athleteId,user))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
-  const evaluations=await prisma.evaluation.findMany({where:{athleteId,...(user.role==='ADMIN'?{}:{OR:[{authorId:user.id},{status:'PUBLISHED',team:{coaches:{some:{userId:user.id}}}}]})},include:{scores:true,author:{select:{name:true}},team:{select:{id:true,name:true,season:true}}},orderBy:{createdAt:'desc'}});
+  const evaluations=await prisma.evaluation.findMany({where:{athleteId,...(['ADMIN','COORDINATOR'].includes(user.role)?{}:{OR:[{authorId:user.id},{status:'PUBLISHED',team:{coaches:{some:{userId:user.id}}}}]})},include:{scores:true,author:{select:{name:true}},team:{select:{id:true,name:true,season:true}}},orderBy:{createdAt:'desc'}});
   return NextResponse.json({evaluations});
 }
 export async function POST(req:NextRequest) {
   const user=await currentUser();
-  if(!user||!['ADMIN','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(!user||!['ADMIN','COORDINATOR','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const athleteId=typeof b?.athleteId==='string'?b.athleteId:'';
   if(!athleteId||!await canAccess(athleteId,user))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
@@ -39,16 +39,16 @@ export async function POST(req:NextRequest) {
 }
 export async function PATCH(req:NextRequest) {
   const user=await currentUser();
-  if(!user||!['ADMIN','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(!user||!['ADMIN','COORDINATOR','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const id=typeof b?.id==='string'?b.id:'';
   const evaluation=await prisma.evaluation.findUnique({where:{id},select:{id:true,athleteId:true,authorId:true,status:true,teamId:true}});
   if(!evaluation)return NextResponse.json({error:'Avaliação inexistente'},{status:404});
   const assigned=await canAccess(evaluation.athleteId,user);
-  const assignedToEvaluationTeam=user.role==='ADMIN'||!!(evaluation.teamId&&await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId:evaluation.teamId,userId:user.id}},select:{userId:true}}));
+  const assignedToEvaluationTeam=['ADMIN','COORDINATOR'].includes(user.role)||!!(evaluation.teamId&&await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId:evaluation.teamId,userId:user.id}},select:{userId:true}}));
   if(!assignedToEvaluationTeam||!canPublishEvaluation(user,evaluation,assigned))return NextResponse.json({error:'Acesso negado ou avaliação já publicada'},{status:403});
   if(b?.status==='DRAFT'&&evaluation.status==='DRAFT'){
-    if(user.role!=='ADMIN'&&evaluation.authorId!==user.id)return NextResponse.json({error:'Só o autor pode editar o rascunho.'},{status:403});
+    if(!['ADMIN','COORDINATOR'].includes(user.role)&&evaluation.authorId!==user.id)return NextResponse.json({error:'Só o autor pode editar o rascunho.'},{status:403});
     if(!validateDraftScores(b?.scores))return NextResponse.json({error:'Classificações inválidas'},{status:400});
     const birthDate=parseEvaluationBirthDate(b?.birthDate);
     if(birthDate===undefined||!validateEvaluationNotes(b))return NextResponse.json({error:'Dados inválidos'},{status:400});
