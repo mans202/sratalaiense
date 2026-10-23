@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Recaptcha from '../components/recaptcha';
+import Turnstile from '../components/turnstile';
 export default function Login() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -35,7 +35,7 @@ export default function Login() {
   return <section className="hero"><div className="eyebrow">SR ATALAIENSE</div><h1>Entrar na área reservada</h1><form onSubmit={submit} aria-busy={busy} className="sra-form">
     <label className="sra-field">Email<input type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} disabled={busy} /></label>
     <label className="sra-field">Palavra-passe<input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} disabled={busy} /></label>
-    <Recaptcha onChange={setCaptchaToken}/>
+    <Turnstile onChange={setCaptchaToken}/>
     {error && <p className="sra-status" data-variant="error" role="alert">{error}</p>}
     {busy && <p className="sra-status" data-variant="loading" role="status">A validar credenciais…</p>}
     <button className="sra-button" type="submit" disabled={busy||!captchaToken}>{busy ? 'A entrar…' : 'Entrar'}</button>
