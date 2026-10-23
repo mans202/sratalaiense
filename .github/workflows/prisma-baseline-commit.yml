@@ -1,0 +1,40 @@
+name: Commit Prisma baseline to review branch
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder?schema=public
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: chore/prisma-baseline-20261023
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund --no-package-lock
+      - run: npx prisma validate
+      - name: Generate exact baseline migration from schema
+        shell: bash
+        run: |
+          mkdir -p prisma/migrations/20261023_baseline
+          npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > prisma/migrations/20261023_baseline/migration.sql
+          test -s prisma/migrations/20261023_baseline/migration.sql
+          grep -q 'CREATE TABLE "User"' prisma/migrations/20261023_baseline/migration.sql
+          grep -q 'CREATE TABLE "Match"' prisma/migrations/20261023_baseline/migration.sql
+          grep -q 'CREATE TABLE "TrainingSession"' prisma/migrations/20261023_baseline/migration.sql
+      - name: Commit to baseline review branch only
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add prisma/migrations/20261023_baseline/migration.sql
+          if ! git diff --cached --quiet; then
+            git commit -m 'chore(prisma): commit generated baseline migration SQL'
+            git push origin HEAD:chore/prisma-baseline-20261023
+          fi
