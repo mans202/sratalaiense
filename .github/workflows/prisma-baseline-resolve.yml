@@ -1,0 +1,54 @@
+name: Register existing Prisma baseline (production)
+on:
+  workflow_dispatch:
+    inputs:
+      backup_reference:
+        description: 'Identifier of verified restorable production backup'
+        required: true
+        type: string
+      confirmation:
+        description: 'Type REGISTER_BASELINE to mark existing schema as applied'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: production-prisma-migration
+  cancel-in-progress: false
+jobs:
+  resolve:
+    if: ${{ inputs.confirmation == 'REGISTER_BASELINE' && inputs.backup_reference != '' }}
+    runs-on: ubuntu-latest
+    environment: production-db
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify connection is configured
+        run: test -n "$DATABASE_URL"
+      - run: npm install --no-audit --no-fund --no-package-lock
+      - run: npx prisma validate
+      - name: Verify baseline SQL is versioned
+        run: |
+          test -s prisma/migrations/20261023_baseline/migration.sql
+          test -f prisma/migrations/migration_lock.toml
+      - name: Detect schema drift before resolving baseline
+        shell: bash
+        run: |
+          set +e
+          npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code > /tmp/baseline-diff.txt
+          result=$?
+          set -e
+          if [ "$result" -ne 0 ]; then
+            echo "::error::Database schema differs from Prisma schema, or comparison failed. Refusing baseline registration."
+            sed -n '1,100p' /tmp/baseline-diff.txt
+            exit 1
+          fi
+      - name: Register baseline without executing DDL
+        run: npx prisma migrate resolve --applied 20261023_baseline
+      - name: Verify migration history
+        run: npx prisma migrate status
