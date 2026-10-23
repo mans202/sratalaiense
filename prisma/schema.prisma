@@ -44,6 +44,7 @@ model Athlete {
   guardians   GuardianLink[]
   memberships TeamMembership[]
   evaluations Evaluation[]
+  matchStats MatchPlayerStat[]
 }
 
 model GuardianLink {
@@ -61,6 +62,7 @@ model Team {
   members TeamMembership[]
   coaches CoachAssignment[]
   evaluations Evaluation[]
+  matches Match[]
 }
 
 model TeamMembership {
@@ -121,4 +123,48 @@ model LoginThrottle {
   attempts    Int @default(0)
   lockedUntil DateTime?
   updatedAt   DateTime @updatedAt
+}
+
+enum MatchStatus {
+  SCHEDULED
+  COMPLETED
+  POSTPONED
+  CANCELLED
+}
+
+model Match {
+  id String @id @default(cuid())
+  teamId String
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  opponent String @db.VarChar(120)
+  competition String? @db.VarChar(120)
+  round String? @db.VarChar(80)
+  venue String? @db.VarChar(160)
+  kickoff DateTime
+  isHome Boolean @default(true)
+  status MatchStatus @default(SCHEDULED)
+  goalsFor Int?
+  goalsAgainst Int?
+  notes String? @db.Text
+  players MatchPlayerStat[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([teamId,kickoff])
+}
+
+model MatchPlayerStat {
+  matchId String
+  athleteId String
+  match Match @relation(fields:[matchId],references:[id],onDelete:Cascade)
+  athlete Athlete @relation(fields:[athleteId],references:[id],onDelete:Cascade)
+  calledUp Boolean @default(true)
+  played Boolean @default(false)
+  starter Boolean @default(false)
+  minutes Int @default(0)
+  goals Int @default(0)
+  assists Int @default(0)
+  rating Float?
+  notes String? @db.Text
+  @@id([matchId,athleteId])
+  @@index([athleteId])
 }
