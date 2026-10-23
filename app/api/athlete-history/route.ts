@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
  if(!athleteId) return NextResponse.json({error:'Atleta obrigatório'},{status:400});
  const athlete=await prisma.athlete.findUnique({
   where:{id:athleteId},
-  select:{id:true,name:true,memberships:{select:{team:{select:{id:true,name:true,season:true,coaches:{select:{userId:true}}}}}}}
+  select:{id:true,name:true,photoDataUrl:true,memberships:{select:{team:{select:{id:true,name:true,season:true,coaches:{select:{userId:true}}}}}}}
  });
  if(!athlete)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
  if(!canAccessAthlete(user,athlete.memberships.flatMap(m=>m.team.coaches.map(c=>c.userId))))
@@ -28,5 +28,5 @@ export async function GET(req: NextRequest) {
   criterion,
   history:published.flatMap(e=>e.scores.filter(s=>s.criterion===criterion).map(s=>({date:e.createdAt,score:s.score}))),
  }));
- return NextResponse.json({athlete:{id:athlete.id,name:athlete.name},seasons,evaluations,evolution});
+ return NextResponse.json({athlete:{id:athlete.id,name:athlete.name,photoDataUrl:athlete.photoDataUrl},seasons,evaluations,evolution});
 }
