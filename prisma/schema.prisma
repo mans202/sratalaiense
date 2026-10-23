@@ -103,6 +103,8 @@ model Evaluation {
   athlete   Athlete @relation(fields: [athleteId], references: [id])
   author    User @relation(fields: [authorId], references: [id])
   scores    EvaluationScore[]
+
+  @@index([teamId])
 }
 
 model EvaluationScore {
