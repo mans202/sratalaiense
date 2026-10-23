@@ -35,7 +35,7 @@ export async function GET(req:NextRequest){
  const [year,m]=month.split('-').map(Number);
  const from=new Date(Date.UTC(year,m-1,1)),to=new Date(Date.UTC(year,m,1));
  const sessions=await prisma.trainingSession.findMany({where:{teamId:teamId||{in:ctx.ids},startsAt:{gte:from,lt:to}},include:{attendance:true},orderBy:{startsAt:'asc'},take:500});
- const games=await prisma.match.findMany({where:{teamId:teamId||{in:ctx.ids},kickoff:{gte:from,lt:to}},select:{id:true,teamId:true,kickoff:true,opponent:true,status:true,isHome:true},orderBy:{kickoff:'asc'},take:500});
+ const games=await prisma.match.findMany({where:{teamId:teamId||{in:ctx.ids},kickoff:{gte:from,lt:to}},select:{id:true,teamId:true,kickoff:true,opponent:true,status:true,isHome:true},orderBy:{kickoff:'asc'},take:500}).catch((error:unknown)=>{if(error&&typeof error==='object'&&'code' in error&&error.code==='P2021')return [];throw error});
  const athletes=await prisma.athlete.findMany({where:{memberships:{some:{teamId:{in:ctx.ids}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
  return NextResponse.json({teams:ctx.teams,sessions,games,athletes});
 }
