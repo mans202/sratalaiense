@@ -14,6 +14,7 @@ const parsed = new URL(url);
 const expectedHost = process.env.QA_DATABASE_HOST;
 if (!expectedHost || parsed.hostname !== expectedHost) throw new Error('QA_DATABASE_HOST must match the isolated database host');
 if (!/qa|test|isolated/i.test(process.env.QA_PROJECT_NAME || '')) throw new Error('QA_PROJECT_NAME must identify an isolated QA project');
+if (!process.env.PRODUCTION_DATABASE_HOST) throw new Error('PRODUCTION_DATABASE_HOST is required for isolation comparison');
 if (parsed.hostname === process.env.PRODUCTION_DATABASE_HOST) throw new Error('Production database host is forbidden');
 const prisma = new PrismaClient();
 async function main(){
