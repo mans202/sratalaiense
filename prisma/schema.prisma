@@ -52,6 +52,7 @@ model Athlete {
   matchStats MatchPlayerStat[]
   trainingAttendance TrainingAttendance[]
   payments Payment[]
+  paymentRule PaymentRule?
 }
 
 model GuardianLink {
@@ -239,6 +240,17 @@ enum PaymentStatus {
   EXEMPT
 }
 
+model PaymentRule {
+  athleteId String @id
+  athlete Athlete @relation(fields:[athleteId],references:[id],onDelete:Cascade)
+  monthlyAmountCents Int
+  siblingDiscountPercent Int @default(0)
+  dueDay Int @default(8)
+  isExempt Boolean @default(false)
+  active Boolean @default(true)
+  updatedAt DateTime @updatedAt
+}
+
 model PaymentSettings {
   id String @id @default("club")
   iban String @db.VarChar(34)
@@ -254,6 +266,7 @@ model Payment {
   athlete Athlete @relation(fields:[athleteId],references:[id],onDelete:Cascade)
   label String @db.VarChar(140)
   amountCents Int
+  billingPeriod String? @db.VarChar(7)
   dueDate DateTime
   status PaymentStatus @default(PENDING)
   notes String? @db.Text
@@ -270,4 +283,5 @@ model Payment {
   updatedAt DateTime @updatedAt
   @@index([athleteId,dueDate])
   @@index([status,dueDate])
+  @@unique([athleteId,billingPeriod])
 }
