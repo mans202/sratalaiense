@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-declare global {interface Window {turnstile?:{render:(element:HTMLElement,options:{sitekey:string;callback:(token:string)=>void;'expired-callback':()=>void;'error-callback':()=>void})=>string;remove:(id:string)=>void;reset:(id:string)=>void};onSraTurnstileReady?:()=>void}}
+declare global {interface Window {turnstile?:{render:(element:HTMLElement,options:{sitekey:string;action?:string;callback:(token:string)=>void;'expired-callback':()=>void;'error-callback':()=>void})=>string;remove:(id:string)=>void;reset:(id:string)=>void};onSraTurnstileReady?:()=>void}}
 const siteKey=process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY||'';
 export default function Turnstile({onChange,resetSignal=0}:{onChange:(token:string)=>void;resetSignal?:number}){
  const holder=useRef<HTMLDivElement>(null),widget=useRef<string|null>(null),callback=useRef(onChange);
