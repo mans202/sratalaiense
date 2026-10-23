@@ -1,29 +1,25 @@
 'use client';
-import { useEffect, useState, type FormEvent } from 'react';
-type User = { id:string; email:string; name:string|null; role:string };
-export default function UsersPage() {
-  const [users,setUsers] = useState<User[]>([]);
-  const [email,setEmail] = useState('');
-  const [name,setName] = useState('');
-  const [role,setRole] = useState('COACH');
-  const [message,setMessage] = useState('');
-  const [allowed,setAllowed] = useState(false);
-  async function load() {
-    const res = await fetch('/api/admin/users', {cache:'no-store'});
-    if (res.ok) { setAllowed(true); setUsers((await res.json()).users); }
-    else setMessage('Acesso reservado ao administrador.');
-  }
-  useEffect(()=>{void load()},[]);
-  async function submit(e:FormEvent) {
-    e.preventDefault(); setMessage('');
-    const res = await fetch('/api/admin/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,name,role})});
-    if (res.ok) { setEmail('');setName('');setMessage('Convite enviado por email.');await load(); }
-    else setMessage((await res.json()).error || 'Erro ao criar conta');
-  }
-  return <section className="hero"><h1>Gestão de utilizadores</h1>{allowed && <><form onSubmit={submit} style={{display:'grid',gap:12,maxWidth:460}}>
-    <label>Nome<input required value={name} onChange={e=>setName(e.target.value)} /></label>
-    <label>Email<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} /></label>
-    <label>Perfil<select value={role} onChange={e=>setRole(e.target.value)}><option value="COACH">Treinador</option><option value="COORDINATOR">Coordenador</option><option value="GUARDIAN">Encarregado de educação</option><option value="ADMIN">Administrador</option></select></label>
-    <button type="submit">Criar utilizador e enviar convite</button>
-  </form><h2>Utilizadores</h2><ul>{users.map(u=><li key={u.id}>{u.name || u.email} — {u.email} ({u.role})</li>)}</ul></>}<p role="status">{message}</p></section>;
+import {useEffect,useMemo,useState,type FormEvent} from 'react';
+import './users-admin.css';
+type Role='ADMIN'|'COORDINATOR'|'COACH'|'GUARDIAN';
+type User={id:string;email:string;name:string|null;role:Role};
+const labels:Record<Role,string>={ADMIN:'Administrador',COORDINATOR:'Coordenador',COACH:'Treinador',GUARDIAN:'Encarregado de educação'};
+export default function UsersPage(){
+ const [users,setUsers]=useState<User[]>([]);
+ const [email,setEmail]=useState(''),[name,setName]=useState(''),[role,setRole]=useState<Role>('COACH');
+ const [message,setMessage]=useState(''),[error,setError]=useState(false),[allowed,setAllowed]=useState(false),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
+ const [query,setQuery]=useState(''),[filter,setFilter]=useState('ALL');
+ async function load(){try{const res=await fetch('/api/admin/users',{cache:'no-store'});if(!res.ok){setAllowed(false);setError(true);setMessage('Acesso reservado ao administrador.');return;}const data=await res.json();setUsers(data.users||[]);setAllowed(true);}catch{setError(true);setMessage('Não foi possível carregar os utilizadores.')}finally{setLoading(false)}}
+ useEffect(()=>{void load()},[]);
+ const filtered=useMemo(()=>users.filter(u=>(filter==='ALL'||u.role===filter)&&[u.name||'',u.email].join(' ').toLocaleLowerCase('pt-PT').includes(query.toLocaleLowerCase('pt-PT'))),[users,filter,query]);
+ async function submit(e:FormEvent){e.preventDefault();if(busy)return;setBusy(true);setMessage('');setError(false);try{const res=await fetch('/api/admin/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,name,role})});const data=await res.json();if(!res.ok)throw Error(data.error||'Erro ao criar conta.');setEmail('');setName('');setMessage('Utilizador criado. Convite enviado por email.');await load();}catch(e){setError(true);setMessage(e instanceof Error?e.message:'Erro ao criar utilizador.')}finally{setBusy(false)}}
+ return <main className="users-admin"><header className="users-header"><div><p className="users-eyebrow">ADMINISTRAÇÃO</p><h1>Gestão de utilizadores</h1><p className="users-subtitle">Gere os acessos à plataforma e convida novos membros para o clube.</p></div></header>
+ {message&&<p className={'users-alert '+(error?'users-alert-error':'users-alert-success')} role="status">{message}</p>}
+ {loading?<div className="users-panel">A carregar utilizadores…</div>:allowed&&<>
+ <div className="users-stats"><article><span>Total de utilizadores</span><strong>{users.length}</strong></article><article><span>Treinadores</span><strong>{users.filter(u=>u.role==='COACH').length}</strong></article><article><span>Coordenadores</span><strong>{users.filter(u=>u.role==='COORDINATOR').length}</strong></article><article><span>Encarregados de educação</span><strong>{users.filter(u=>u.role==='GUARDIAN').length}</strong></article></div>
+ <div className="users-grid"><section className="users-panel users-list"><div className="users-panel-heading"><div><h2>Utilizadores registados</h2><p>Consulta os membros e respetivos perfis de acesso.</p></div><span className="users-count">{filtered.length} resultados</span></div>
+ <div className="users-filters"><label><span>Pesquisar utilizador</span><input type="search" placeholder="Nome ou email…" value={query} onChange={e=>setQuery(e.target.value)}/></label><label><span>Perfil</span><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="ALL">Todos os perfis</option>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label></div>
+ <div className="users-table-scroll"><table><thead><tr><th>Utilizador</th><th>Perfil</th></tr></thead><tbody>{filtered.map(u=><tr key={u.id}><td><div className="users-person"><span className="users-avatar" aria-hidden="true">{(u.name||u.email).slice(0,1).toUpperCase()}</span><div><strong>{u.name||'Sem nome'}</strong><small>{u.email}</small></div></div></td><td><span className={'users-role users-role-'+u.role.toLowerCase()}>{labels[u.role]||u.role}</span></td></tr>)}</tbody></table>{filtered.length===0&&<p className="users-empty">Não foram encontrados utilizadores para os filtros selecionados.</p>}</div></section>
+ <section className="users-panel users-create"><div className="users-panel-heading"><div><h2>Novo utilizador</h2><p>Cria uma conta e envia o convite de acesso.</p></div></div><form onSubmit={submit}><label>Nome completo<input required maxLength={120} autoComplete="name" placeholder="Nome do utilizador" value={name} onChange={e=>setName(e.target.value)}/></label><label>Endereço de email<input required type="email" autoComplete="email" placeholder="exemplo@email.pt" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Perfil de acesso<select value={role} onChange={e=>setRole(e.target.value as Role)}>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label><p className="users-hint">O utilizador receberá um convite no endereço indicado.</p><button disabled={busy} type="submit">{busy?'A enviar convite…':'Criar utilizador e enviar convite'}</button></form></section></div></>}
+ </main>;
 }
