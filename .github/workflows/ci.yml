@@ -1,9 +1,9 @@
 name: CI — build and regression
 on:
   push:
-    branches: [main, "stabilization/**"]
+    branches: [main, "stabilization/**", "feat/v0.17-isolated-qa"]
   pull_request:
-    branches: [main]
+    branches: [main, "release/**"]
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
