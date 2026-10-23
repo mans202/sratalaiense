@@ -5,13 +5,13 @@ import { sendPasswordSetup } from '../../../../lib/password-reset';
 const roles = ['ADMIN','COORDINATOR','COACH','GUARDIAN'] as const;
 export async function GET() {
   const user = await currentUser();
-  if (user?.role !== 'ADMIN') return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  if (!['ADMIN','COORDINATOR'].includes(user?.role||'')) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const users = await prisma.user.findMany({ select: { id: true, email: true, name: true, role: true, createdAt: true }, orderBy: { createdAt: 'desc' } });
   return NextResponse.json({ users });
 }
 export async function POST(request: NextRequest) {
   const admin = await currentUser();
-  if (admin?.role !== 'ADMIN') return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  if (!['ADMIN','COORDINATOR'].includes(admin?.role||'')) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const body = await request.json().catch(() => null);
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const name = typeof body?.name === 'string' ? body.name.trim() : '';

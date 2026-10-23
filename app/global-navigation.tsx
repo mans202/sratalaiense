@@ -1,25 +1,25 @@
 import Link from 'next/link';
-import { sessionContext } from '../lib/session';
-import { prisma } from '../lib/db';
-
-export default async function GlobalNavigation() {
-  const session = await sessionContext();
-  const user = session?.user;
-  const users = user?.role === 'ADMIN' && !session?.impersonator
-    ? await prisma.user.findMany({ where: { role: { not: 'ADMIN' } }, select: { id: true, name: true, email: true, role: true }, orderBy: { email: 'asc' } })
-    : [];
-  return <><nav className="global-nav" aria-label="Navegação principal">
-    <Link href="/">Início</Link>
-    {user ? <>
-      <Link href="/area-reservada">Área reservada</Link>
-      {['ADMIN','COACH'].includes(user.role) && <Link href="/dashboard">Dashboard</Link>}
-      {user.role === 'ADMIN' && <><Link href="/admin/utilizadores">Utilizadores</Link><Link href="/admin/desporto">Gestão desportiva</Link></>}
-      {['ADMIN','COACH'].includes(user.role) && <><Link href="/avaliacoes">Avaliações</Link><Link href="/historico-atletas">Histórico dos atletas</Link></>}
-      <span className="nav-profile">{user.name || user.email} · {user.role}</span>
-      <form action="/api/auth/logout" method="post"><button type="submit">Sair</button></form>
-    </> : <Link href="/login">Entrar</Link>}
+import {sessionContext} from '../lib/session';
+import {prisma} from '../lib/db';
+const icons:{[key:string]:string}={home:'⌂',dashboard:'▦',athletes:'♙',teams:'♧',evaluations:'▤',history:'◷',users:'♙',login:'→'};
+function NavItem({href,icon,label}:{href:string;icon:string;label:string}){return <Link href={href} className="sidebar-link"><span className="sidebar-icon" aria-hidden="true">{icons[icon]}</span><span>{label}</span></Link>}
+export default async function GlobalNavigation(){
+ const session=await sessionContext(),user=session?.user;
+ const users=user?.role==='ADMIN'&&!session?.impersonator?await prisma.user.findMany({where:{role:{not:'ADMIN'}},select:{id:true,name:true,email:true,role:true},orderBy:{email:'asc'}}):[];
+ return <>
+ <aside className="app-sidebar" aria-label="Menu da plataforma">
+  <div className="sidebar-brand"><Link href="/" aria-label="SR Atalaiense — início"><img src="/logo-sra.svg?v=3" alt="" width="44" height="44"/><span><strong>SR ATALAIENSE</strong><small>Escola de Futebol</small></span></Link></div>
+  <nav className="sidebar-nav" aria-label="Navegação principal">
+   <NavItem href="/" icon="home" label="Início"/>
+   {user&&<NavItem href="/area-reservada" icon="home" label="Área reservada"/>}
+   {user&&['ADMIN','COORDINATOR','COACH'].includes(user.role)&&<><div className="sidebar-heading">GESTÃO DESPORTIVA</div><NavItem href="/dashboard" icon="dashboard" label="Dashboard"/><NavItem href="/avaliacoes" icon="evaluations" label="Avaliações"/><NavItem href="/historico-atletas" icon="history" label="Histórico dos atletas"/></>}
+   {['ADMIN','COORDINATOR'].includes(user?.role||'')&&<><div className="sidebar-heading">ADMINISTRAÇÃO</div><NavItem href="/admin/desporto" icon="teams" label="Atletas e equipas"/><NavItem href="/admin/utilizadores" icon="users" label="Utilizadores"/></>}
+   {!user&&<NavItem href="/login" icon="login" label="Entrar"/>}
   </nav>
-  {session?.impersonator && <aside className="impersonation-banner" role="status"><strong>Modo de impersonação:</strong> {user?.name || user?.email} ({user?.role}). <form action="/api/auth/stop-impersonation" method="post"><button type="submit">Voltar ao administrador</button></form></aside>}
-  {user?.role === 'ADMIN' && !session?.impersonator && users.length > 0 && <form className="impersonation-picker" action="/api/auth/impersonate" method="post"><label htmlFor="impersonate-user">Testar como outro perfil:</label><select id="impersonate-user" name="userId" required defaultValue=""><option value="" disabled>Selecionar utilizador</option>{users.map(u=><option key={u.id} value={u.id}>{u.name || u.email} — {u.role}</option>)}</select><button type="submit">Impersonar</button></form>}
-  </>;
+  <div className="sidebar-bottom"><span>Sociedade Recreativa Atalaiense</span><small>Acesso reservado</small></div>
+ </aside>
+ <div className="app-topbar"><div className="topbar-title"><strong>Plataforma desportiva</strong><span>Gestão e desenvolvimento dos atletas</span></div>{user?<div className="topbar-user"><span className="topbar-avatar" aria-hidden="true">{(user.name||user.email||'U').slice(0,1).toUpperCase()}</span><span className="topbar-user-info"><strong>{user.name||user.email}</strong><small>{user.role}</small></span><form action="/api/auth/logout" method="post"><button type="submit" className="topbar-logout">Sair</button></form></div>:<Link href="/login" className="topbar-logout">Entrar</Link>}</div>
+ {session?.impersonator&&<aside className="impersonation-banner" role="status"><strong>Modo de impersonação:</strong> {user?.name||user?.email} ({user?.role}). <form action="/api/auth/stop-impersonation" method="post"><button type="submit">Voltar ao administrador</button></form></aside>}
+ {user?.role==='ADMIN'&&!session?.impersonator&&users.length>0&&<form className="impersonation-picker" action="/api/auth/impersonate" method="post"><label htmlFor="impersonate-user">Testar como outro perfil:</label><select id="impersonate-user" name="userId" required defaultValue=""><option value="" disabled>Selecionar utilizador</option>{users.map(u=><option key={u.id} value={u.id}>{u.name||u.email} — {u.role}</option>)}</select><button type="submit">Impersonar</button></form>}
+ </>;
 }
