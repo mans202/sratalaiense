@@ -4,6 +4,9 @@ on:
     branches: [main, "stabilization/**"]
   pull_request:
     branches: [main]
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -28,5 +31,5 @@ jobs:
         run: npm test
       - name: TypeScript typecheck
         run: npx tsc --noEmit
-      - name: Next.js production build
-        run: npx next build
+      - name: Next.js production build (includes regression tests)
+        run: npm run build
