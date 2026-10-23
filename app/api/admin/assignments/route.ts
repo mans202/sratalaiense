@@ -3,7 +3,7 @@ import { prisma } from '../../../../lib/db';
 import { currentUser } from '../../../../lib/session';
 export async function GET() {
   const user=await currentUser();
-  if(!user||user.role !== 'ADMIN')return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(!user||!['ADMIN','COORDINATOR'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
   const [memberships,coaches,users]=await Promise.all([
     prisma.teamMembership.findMany(),
     prisma.coachAssignment.findMany(),
@@ -13,7 +13,7 @@ export async function GET() {
 }
 export async function POST(req:NextRequest) {
   const user=await currentUser();
-  if(user?.role!=='ADMIN')return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(!['ADMIN','COORDINATOR'].includes(user?.role||''))return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const teamId=typeof b?.teamId==='string'?b.teamId:'';
   const targetId=typeof b?.targetId==='string'?b.targetId:'';
@@ -31,7 +31,7 @@ export async function POST(req:NextRequest) {
 }
 export async function DELETE(req:NextRequest) {
   const user=await currentUser();
-  if(user?.role!=='ADMIN')return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(!['ADMIN','COORDINATOR'].includes(user?.role||''))return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const teamId=typeof b?.teamId==='string'?b.teamId:'';
   const targetId=typeof b?.targetId==='string'?b.targetId:'';
