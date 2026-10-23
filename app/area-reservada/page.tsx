@@ -7,8 +7,10 @@ const roleLabels:Record<string,string>={ADMIN:'Administrador',COORDINATOR:'Coord
 export default async function PrivateArea(){
  const user=await currentUser();
  if(!user)redirect('/login');
- const admin=user.role==='ADMIN',coach=user.role==='COACH',sport=admin||coach;
+ const admin=user.role==='ADMIN',coach=user.role==='COACH',sport=admin||coach||user.role==='COORDINATOR';
  const cards=[
+  ...(user.role==='GUARDIAN'?[{href:'/meus-atletas',icon:'♙',title:'Os meus atletas',description:'Consulta presenças, volume de treino, jogos e avaliações publicadas.',action:'Consultar perfis'}]:[]),
+  ...(sport?[{href:'/treinos',icon:'◫',title:'Calendário desportivo',description:'Treinos, jogos, presenças e volume de treino por escalão.',action:'Abrir calendário'}]:[]),
   ...(sport?[{href:'/dashboard',icon:'▦',title:'Dashboard desportivo',description:'Indicadores, equipas e acompanhamento da época.',action:'Ver dashboard'},{href:'/avaliacoes',icon:'▤',title:'Avaliações técnicas',description:'Criar, editar e consultar avaliações dos atletas.',action:'Gerir avaliações'},{href:'/historico-atletas',icon:'◷',title:'Histórico dos atletas',description:'Evolução técnica e percurso desportivo por época.',action:'Consultar histórico'}]:[]),
   ...(admin?[{href:'/admin/desporto',icon:'♧',title:'Atletas e equipas',description:'Gerir escalões, jogadores, treinadores e associações.',action:'Gestão desportiva'},{href:'/admin/utilizadores',icon:'♙',title:'Utilizadores e acessos',description:'Administrar contas e permissões da plataforma.',action:'Gerir utilizadores'}]:[])
  ];
