@@ -3,7 +3,7 @@ export type TechnicalIndicator = {criterion:string;average:number;count:number};
 export function monthlyAttendance(records:readonly {month:string;participation:string;status:string}[]):MonthlyAttendance[]{
  const result=new Map<string,{recorded:number;attended:number}>();
  for(const r of records){
-  if(r.status!=='COMPLETED'||r.participation==='UNRECORDED')continue;
+  if(r.status!=='COMPLETED'||!['PRESENT','CONDITIONED','JUSTIFIED_ABSENCE','UNJUSTIFIED_ABSENCE','INJURED','EXCUSED','SUSPENDED'].includes(r.participation))continue;
   const v=result.get(r.month)||{recorded:0,attended:0};
   v.recorded++;
   if(r.participation==='PRESENT'||r.participation==='CONDITIONED')v.attended++;
