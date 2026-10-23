@@ -10,6 +10,7 @@ export default function Login() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [captchaToken,setCaptchaToken]=useState('');
+  const [captchaReset,setCaptchaReset]=useState(0);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -29,13 +30,14 @@ export default function Login() {
     } catch {
       setError('Não foi possível estabelecer ligação. Verifique a ligação à Internet e tente novamente.');
     } finally {
+      setCaptchaReset(n=>n+1);
       setBusy(false);
     }
   }
   return <section className="hero"><div className="eyebrow">SR ATALAIENSE</div><h1>Entrar na área reservada</h1><form onSubmit={submit} aria-busy={busy} className="sra-form">
     <label className="sra-field">Email<input type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} disabled={busy} /></label>
     <label className="sra-field">Palavra-passe<input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} disabled={busy} /></label>
-    <Turnstile onChange={setCaptchaToken}/>
+    <Turnstile onChange={setCaptchaToken} resetSignal={captchaReset}/>
     {error && <p className="sra-status" data-variant="error" role="alert">{error}</p>}
     {busy && <p className="sra-status" data-variant="loading" role="status">A validar credenciais…</p>}
     <button className="sra-button" type="submit" disabled={busy||!captchaToken}>{busy ? 'A entrar…' : 'Entrar'}</button>
