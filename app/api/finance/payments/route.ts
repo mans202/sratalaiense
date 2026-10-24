@@ -28,7 +28,7 @@ export async function POST(req:NextRequest){
    await tx.financeCharge.update({where:{id:charge.id},data:{status:total===charge.amountCents?'PAID':'PARTIALLY_PAID'}});
    return {payment} as const;
   });
-  if('error' in result)return fail(result.error,result.status);
+  if('error' in result)return fail(result.error ?? 'Erro de pagamento.',result.status ?? 409);
   return NextResponse.json({payment:result.payment},{status:201});
  }catch(e){console.error('Finance payment error',e);return fail('Serviço financeiro indisponível.',503)}
 }
