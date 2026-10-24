@@ -1,9 +1,17 @@
-name: Prisma production migration (manual)
+name: Prisma production migration (manual reviewed SHA)
 on:
   workflow_dispatch:
     inputs:
+      commit_sha:
+        description: "Exact reviewed SHA on selected main or v0.20 release branch (40 hex characters)"
+        required: true
+        type: string
+      backup_reference:
+        description: "Verified restorable production backup reference"
+        required: true
+        type: string
       confirmation:
-        description: 'Type MIGRATE_PRODUCTION to authorize prisma migrate deploy'
+        description: "Type MIGRATE_PRODUCTION to authorize committed additive migrations"
         required: true
         type: string
 permissions:
@@ -13,31 +21,31 @@ concurrency:
   cancel-in-progress: false
 jobs:
   migrate:
-    if: ${{ github.event.inputs.confirmation == 'MIGRATE_PRODUCTION' }}
+    if: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/v0.20-announcements-email-public-images') && inputs.confirmation == 'MIGRATE_PRODUCTION' && inputs.backup_reference != '' }}
     runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 15
-    env:
-      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+    environment: production-db
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Verify production database secret is configured
+      - name: Verify exact reviewed release SHA
+        env:
+          EXPECTED_COMMIT: ${{ inputs.commit_sha }}
         shell: bash
         run: |
-          if [ -z "$DATABASE_URL" ]; then
-            echo "::error::PRODUCTION_DATABASE_URL is not configured"
-            exit 1
-          fi
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund --no-package-lock
-      - name: Validate Prisma schema
-        run: npx prisma validate
-      - name: Show pending migration status (informational)
-        run: npx prisma migrate status || echo 'Pending migrations may be present; migrate deploy will apply committed migrations.'
-      - name: Apply committed migrations only
-        run: npx prisma migrate deploy
-      - name: Verify final migration status
-        run: npx prisma migrate status
+          [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo '::error::Invalid reviewed SHA'; exit 1; }
+          [ "$EXPECTED_COMMIT" = "$GITHUB_SHA" ] || { echo '::error::Reviewed SHA is not the selected release SHA'; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Apply committed migrations without printing connection data
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        shell: bash
+        run: |
+          [ -n "$DATABASE_URL" ] || { echo '::error::PRODUCTION_DATABASE_URL is missing in production-db'; exit 1; }
+          node scripts/migrate-reviewed.cjs
