@@ -35,6 +35,7 @@ model User {
   trainingNotes TrainingAttendance[] @relation("AttendanceAuthor")
   sentAnnouncements Announcement[] @relation("AnnouncementAuthor")
   notifications Notification[]
+  financeRecordedPayments FinancePayment[] @relation("FinancePaymentRecorder")
   announcementRevisions AnnouncementRevision[]
 }
 
@@ -52,6 +53,7 @@ model Athlete {
   evaluations Evaluation[]
   matchStats MatchPlayerStat[]
   trainingAttendance TrainingAttendance[]
+  financeCharges FinanceCharge[]
 }
 
 model GuardianLink {
@@ -385,4 +387,51 @@ model EmailDeliveryEvent {
   occurredAt DateTime
   receivedAt DateTime @default(now())
   @@index([deliveryId,occurredAt])
+}
+
+
+enum FinanceChargeStatus {
+  OPEN
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+}
+
+model FinanceCharge {
+  id String @id @default(cuid())
+  athleteId String
+  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Restrict)
+  description String @db.VarChar(180)
+  period String? @db.VarChar(7)
+  amountCents Int
+  currency String @default("EUR") @db.VarChar(3)
+  dueAt DateTime
+  status FinanceChargeStatus @default(OPEN)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  payments FinancePayment[]
+  @@index([athleteId,dueAt])
+  @@index([status,dueAt])
+}
+
+enum FinancePaymentMethod {
+  CASH
+  BANK_TRANSFER
+  MBWAY
+  OTHER
+}
+
+model FinancePayment {
+  id String @id @default(cuid())
+  chargeId String
+  charge FinanceCharge @relation(fields: [chargeId], references: [id], onDelete: Restrict)
+  amountCents Int
+  method FinancePaymentMethod
+  paidAt DateTime
+  reference String? @db.VarChar(120)
+  receiptBlobPath String? @db.VarChar(500)
+  recordedById String
+  recordedBy User @relation("FinancePaymentRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  @@index([chargeId,paidAt])
 }
