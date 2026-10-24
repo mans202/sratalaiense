@@ -1,0 +1,43 @@
+name: Prisma production migration (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type MIGRATE_PRODUCTION to authorize prisma migrate deploy'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: sra-production-prisma-migrations
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: ${{ github.event.inputs.confirmation == 'MIGRATE_PRODUCTION' }}
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify production database secret is configured
+        shell: bash
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::PRODUCTION_DATABASE_URL is not configured"
+            exit 1
+          fi
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund --no-package-lock
+      - name: Validate Prisma schema
+        run: npx prisma validate
+      - name: Check migration status
+        run: npx prisma migrate status
+      - name: Apply committed migrations only
+        run: npx prisma migrate deploy
+      - name: Verify final migration status
+        run: npx prisma migrate status
