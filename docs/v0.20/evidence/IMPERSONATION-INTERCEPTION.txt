@@ -1,0 +1,35 @@
+Error: locator.click: Test timeout of 45000ms exceeded.
+    Call log:
+      - waiting for getByRole('button', { name: 'Criar aviso', exact: true }).first()
+        - locator resolved to <button type="button" class="notice-primary">Criar aviso</button>
+      - attempting click action
+        2 × waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <form method="post" class="impersonation-picker" action="/api/auth/impersonate">…</form> intercepts pointer events
+        - retrying click action
+        - waiting 20ms
+        2 × waiting for element to be visible, enabled and stable
+          - element is visible, enabled and stable
+          - scrolling into view if needed
+          - done scrolling
+          - <form method="post" class="impersonation-picker" action="/api/auth/impersonate">…</form> intercepts pointer events
+        - retrying click action
+          - waiting 100ms
+        86 × waiting for element to be visible, enabled and stable
+           - element is visible, enabled and stable
+           - scrolling into view if needed
+           - done scrolling
+           - <form method="post" class="impersonation-picker" action="/api/auth/impersonate">…</form> intercepts pointer events
+         - retrying click action
+           - waiting 500ms
+        - waiting for element to be visible, enabled and stable
+        - element is visible, enabled and stable
+        - scrolling into view if needed
+        - done scrolling
+
+
+       5 | async function signIn(page:import('@playwright/test').Page,role='ADMIN'){await page.goto('/__test__/session?role='+role);await expect(page.getByRole('heading',{name:role==='GUARDIAN'?'Notificações':'Gestão de avisos',exact:true})).toBeVisible()}
+       6 | test('ADMIN creates draft, publishes, edits, archives and restores with persisted recipient history',async({page},info)=>{
+    >  7 |  await signIn(page);await page.getByRole('button',{name:'Criar aviso',exact:true}).first().click();const title='Aviso E2E '+info.project.name+' '+randomUUID().slice(0,8);await page.getByRole('textbox',{name:'Título',e

@@ -3,3 +3,8 @@ node_modules
 .env*
 !.env.example
 .vercel
+
+test-results
+playwright-report
+*.tsbuildinfo
+.local-test

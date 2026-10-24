@@ -1,0 +1,51 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> sratalaiense@0.20.0 test:e2e
+> playwright test
+
+[WebServer] (node:31) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 33 tests using 1 worker
+
+(node:65) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [desktop] › tests/e2e/communications.spec.ts:20:5 › ADMIN creates draft, publishes, edits, archives and restores with persisted recipient history (2.5s)
+  ✓   2 [desktop] › tests/e2e/communications.spec.ts:94:5 › search, pagination and accessible responsive layout (1.8s)
+  ✓   3 [desktop] › tests/e2e/communications.spec.ts:133:5 › COORDINATOR can create global notices while COACH cannot target another team or globals (454ms)
+  ✓   4 [desktop] › tests/e2e/communications.spec.ts:160:5 › GUARDIAN reads and marks own notification, cannot access staff CRUD or another recipient (1.2s)
+  ✓   5 [desktop] › tests/e2e/communications.spec.ts:199:5 › invalid inputs, cross-origin writes and malformed JSON are rejected without crashing (390ms)
+  ✓   6 [desktop] › tests/e2e/communications.spec.ts:240:5 › partial API failure renders a useful retry state without a false empty state (1.1s)
+  ✓   7 [desktop] › tests/e2e/communications.spec.ts:264:5 › replayed creation is idempotent and stale edits return conflict (354ms)
+  ✓   8 [desktop] › tests/e2e/communications.spec.ts:294:5 › webhook signatures and duplicates are verified; worker endpoint is protected (407ms)
+  ✓   9 [desktop] › tests/e2e/communications.spec.ts:330:5 › public upload rejects SVG and guardian access; no real email transport was called (503ms)
+  ✓  10 [desktop] › tests/e2e/communications.spec.ts:369:5 › anonymous, expired and inactive sessions cannot read protected communications (709ms)
+  ✓  11 [desktop] › tests/e2e/communications.spec.ts:383:5 › institutional email renders responsively with accessible HTML and no scripts (550ms)
+(node:302) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  12 [tablet] › tests/e2e/communications.spec.ts:20:5 › ADMIN creates draft, publishes, edits, archives and restores with persisted recipient history (2.3s)
+  ✓  13 [tablet] › tests/e2e/communications.spec.ts:94:5 › search, pagination and accessible responsive layout (2.6s)
+  ✓  14 [tablet] › tests/e2e/communications.spec.ts:133:5 › COORDINATOR can create global notices while COACH cannot target another team or globals (396ms)
+  ✓  15 [tablet] › tests/e2e/communications.spec.ts:160:5 › GUARDIAN reads and marks own notification, cannot access staff CRUD or another recipient (932ms)
+  ✓  16 [tablet] › tests/e2e/communications.spec.ts:199:5 › invalid inputs, cross-origin writes and malformed JSON are rejected without crashing (276ms)
+  ✓  17 [tablet] › tests/e2e/communications.spec.ts:240:5 › partial API failure renders a useful retry state without a false empty state (943ms)
+  ✓  18 [tablet] › tests/e2e/communications.spec.ts:264:5 › replayed creation is idempotent and stale edits return conflict (300ms)
+  ✓  19 [tablet] › tests/e2e/communications.spec.ts:294:5 › webhook signatures and duplicates are verified; worker endpoint is protected (304ms)
+  ✓  20 [tablet] › tests/e2e/communications.spec.ts:330:5 › public upload rejects SVG and guardian access; no real email transport was called (394ms)
+  ✓  21 [tablet] › tests/e2e/communications.spec.ts:369:5 › anonymous, expired and inactive sessions cannot read protected communications (556ms)
+  ✓  22 [tablet] › tests/e2e/communications.spec.ts:383:5 › institutional email renders responsively with accessible HTML and no scripts (455ms)
+(node:533) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  23 [mobile] › tests/e2e/communications.spec.ts:20:5 › ADMIN creates draft, publishes, edits, archives and restores with persisted recipient history (2.4s)
+  ✓  24 [mobile] › tests/e2e/communications.spec.ts:94:5 › search, pagination and accessible responsive layout (2.1s)
+  ✓  25 [mobile] › tests/e2e/communications.spec.ts:133:5 › COORDINATOR can create global notices while COACH cannot target another team or globals (601ms)
+  ✓  26 [mobile] › tests/e2e/communications.spec.ts:160:5 › GUARDIAN reads and marks own notification, cannot access staff CRUD or another recipient (957ms)
+  ✓  27 [mobile] › tests/e2e/communications.spec.ts:199:5 › invalid inputs, cross-origin writes and malformed JSON are rejected without crashing (254ms)
+  ✓  28 [mobile] › tests/e2e/communications.spec.ts:240:5 › partial API failure renders a useful retry state without a false empty state (871ms)
+  ✓  29 [mobile] › tests/e2e/communications.spec.ts:264:5 › replayed creation is idempotent and stale edits return conflict (275ms)
+  ✓  30 [mobile] › tests/e2e/communications.spec.ts:294:5 › webhook signatures and duplicates are verified; worker endpoint is protected (271ms)
+  ✓  31 [mobile] › tests/e2e/communications.spec.ts:330:5 › public upload rejects SVG and guardian access; no real email transport was called (374ms)
+  ✓  32 [mobile] › tests/e2e/communications.spec.ts:369:5 › anonymous, expired and inactive sessions cannot read protected communications (559ms)
+  ✓  33 [mobile] › tests/e2e/communications.spec.ts:383:5 › institutional email renders responsively with accessible HTML and no scripts (492ms)
+
+  33 passed (33.4s)

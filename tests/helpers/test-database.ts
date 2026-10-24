@@ -1,0 +1,120 @@
+import { readFile } from "node:fs/promises";
+import pg from "pg";
+import { startLocalPostgres } from "./local-postgres.mjs";
+export async function createTestDatabase() {
+  const configured = process.env.SRA_TEST_DATABASE_URL;
+  if (configured) {
+    const url = new URL(configured);
+    if (
+      !["localhost", "127.0.0.1"].includes(url.hostname) ||
+      !url.pathname.includes("sra_v020_test")
+    )
+      throw new Error(
+        "Integration tests require an isolated loopback test database.",
+      );
+  }
+  const local = configured ? null : await startLocalPostgres();
+  const url = configured || local!.url;
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
+  await client.query(await readFile("tests/fixtures/schema-v019.sql", "utf8"));
+  await client.query(
+    `INSERT INTO "User" (id,email,name,role) VALUES ('test-admin','admin@example.invalid','QA Administração','ADMIN'); INSERT INTO "Announcement" (id,"authorId",audience,title,body,"createdAt") VALUES ('legacy-notice','test-admin','ALL','Aviso anterior','Conteúdo histórico preservado','2026-10-20T12:00:00Z'); INSERT INTO "Notification" (id,"userId","announcementId","readAt") VALUES ('legacy-notification','test-admin','legacy-notice','2026-10-21T12:00:00Z')`,
+  );
+  await client.query(
+    await readFile(
+      "prisma/migrations/20261024120000_announcements_email_outbox/migration.sql",
+      "utf8",
+    ),
+  );
+  const migrationSnapshot = await client.query(
+    `SELECT a.title,a.body,a.status,a."publishedAt",n."readAt",to_char(a."publishedAt",'YYYY-MM-DD HH24:MI') AS published_civil,to_char(n."readAt",'YYYY-MM-DD HH24:MI') AS read_civil,(SELECT count(*) FROM "EmailDelivery") AS emails FROM "Announcement" a JOIN "Notification" n ON n."announcementId"=a.id WHERE a.id='legacy-notice'`,
+  );
+  process.env.DATABASE_URL = url;
+  const { prisma } = await import("../../lib/db");
+  await prisma.user.createMany({
+    data: [
+      {
+        id: "test-coordinator",
+        email: "coord@example.invalid",
+        name: "QA Coordenação",
+        role: "COORDINATOR",
+      },
+      {
+        id: "test-coach",
+        email: "coach@example.invalid",
+        name: "QA Treinador",
+        role: "COACH",
+      },
+      {
+        id: "test-guardian",
+        email: "guardian@example.invalid",
+        name: "QA Encarregado A",
+        role: "GUARDIAN",
+      },
+      {
+        id: "test-other-guardian",
+        email: "other@example.invalid",
+        name: "QA Encarregado B",
+        role: "GUARDIAN",
+      },
+      {
+        id: "test-inactive",
+        email: "inactive@example.invalid",
+        name: "QA Inativo",
+        role: "GUARDIAN",
+        isActive: false,
+      },
+    ],
+  });
+  await prisma.team.createMany({
+    data: [
+      { id: "team-a", name: "Equipa A — Teste", season: "2026/2027" },
+      { id: "team-b", name: "Equipa B — Teste", season: "2026/2027" },
+    ],
+  });
+  await prisma.athlete.createMany({
+    data: [
+      { id: "athlete-a", name: "Atleta Sintético A" },
+      { id: "athlete-b", name: "Atleta Sintético B" },
+    ],
+  });
+  await prisma.teamMembership.createMany({
+    data: [
+      { teamId: "team-a", athleteId: "athlete-a" },
+      { teamId: "team-b", athleteId: "athlete-b" },
+    ],
+  });
+  await prisma.guardianLink.createMany({
+    data: [
+      { userId: "test-guardian", athleteId: "athlete-a" },
+      { userId: "test-other-guardian", athleteId: "athlete-b" },
+    ],
+  });
+  await prisma.coachAssignment.create({
+    data: { userId: "test-coach", teamId: "team-a" },
+  });
+  async function resetNotices() {
+    await client.query(
+      'TRUNCATE "EmailDeliveryEvent","EmailAttempt","EmailDelivery","Notification","AnnouncementRevision","Announcement" CASCADE',
+    );
+    await prisma.user.updateMany({ data: { isActive: true } });
+    await prisma.user.update({
+      where: { id: "test-inactive" },
+      data: { isActive: false },
+    });
+  }
+  return {
+    url,
+    prisma,
+    client,
+    migrationSnapshot: migrationSnapshot.rows[0],
+    resetNotices,
+    async close() {
+      await prisma.$disconnect();
+      await client.end();
+      if (local) await local.stop();
+    },
+  };
+}

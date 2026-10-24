@@ -1,0 +1,157 @@
+import { NextRequest, NextResponse, after } from "next/server";
+import { randomUUID } from "node:crypto";
+import { currentUser } from "../../../../lib/session";
+import { prisma } from "../../../../lib/db";
+import {
+  authorsNotices,
+  managesNotices,
+  NoticeError,
+  parsePage,
+} from "../../../../lib/announcement-policy";
+import { updateNotice } from "../../../../lib/announcement-service";
+import { mutationGuard, noticeFailure } from "../../../../lib/notice-http";
+import { enqueueNoticeMail } from "../../../../lib/email/queue";
+type Params = { params: Promise<{ id: string }> };
+export async function GET(req: NextRequest, { params }: Params) {
+  try {
+    const user = await currentUser();
+    if (!user)
+      throw new NoticeError("Inicia sessão para consultar o aviso.", 401);
+    if (!authorsNotices(user.role))
+      throw new NoticeError("Sem permissão para gerir avisos.", 403);
+    const { id } = await params,
+      page = parsePage(req.nextUrl.searchParams.get("page"));
+    const a = await prisma.announcement.findFirst({
+      where: {
+        id,
+        ...(user.role === "COACH"
+          ? {
+              authorId: user.id,
+              team: { coaches: { some: { userId: user.id } } },
+            }
+          : {}),
+      },
+      include: {
+        team: { select: { name: true } },
+        author: { select: { name: true } },
+        _count: { select: { notifications: true } },
+        revisions: {
+          select: { version: true, title: true, createdAt: true },
+          orderBy: { version: "desc" },
+          take: 10,
+        },
+      },
+    });
+    if (!a) throw new NoticeError("Aviso não encontrado.", 404);
+    const recipients = await prisma.notification.findMany({
+      where: { announcementId: id },
+      select: {
+        userId: true,
+        readAt: true,
+        user: { select: { name: true, email: true, role: true } },
+      },
+      orderBy: { userId: "asc" },
+      skip: (page - 1) * 25,
+      take: 25,
+    });
+    const deliveries = await prisma.emailDelivery.findMany({
+      where: {
+        announcementId: id,
+        recipientId: { in: recipients.map((r) => r.userId) },
+      },
+      select: {
+        recipientId: true,
+        status: true,
+        attempts: true,
+        acceptedAt: true,
+        deliveredAt: true,
+        lastErrorCode: true,
+        announcementVersion: true,
+      },
+    });
+    return NextResponse.json(
+      {
+        announcement: a,
+        recipients: recipients.map((r) => ({
+          userId: r.userId,
+          name: r.user.name,
+          role: r.user.role,
+          email: managesNotices(user.role) ? r.user.email : undefined,
+          readAt: r.readAt,
+          delivery: deliveries.find((d) => d.recipientId === r.userId) || null,
+        })),
+        total: a._count.notifications,
+        page,
+        pageSize: 25,
+        canManage: managesNotices(user.role),
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  } catch (error) {
+    return noticeFailure(error);
+  }
+}
+export async function PATCH(req: NextRequest, { params }: Params) {
+  try {
+    const user = await currentUser();
+    if (!user) throw new NoticeError("Inicia sessão para alterar avisos.", 401);
+    mutationGuard(req);
+    const { id } = await params;
+    const value = await req.json();
+    if (value?.action === "RETRY_EMAIL") {
+      if (!managesNotices(user.role))
+        throw new NoticeError("Sem permissão para reenviar emails.", 403);
+      const a = await prisma.announcement.findUnique({ where: { id } });
+      if (!a || a.deletedAt || a.status !== "PUBLISHED")
+        throw new NoticeError("O aviso não está publicado.", 409);
+      // Never reset accepted/delivered/ambiguous outcomes: their recipients may already have received mail.
+      const eligible = await prisma.emailDelivery.findMany({
+        where: { announcementId: id, status: { in: ["FAILED", "RETRY"] } },
+        select: { id: true, status: true, attempts: true },
+      });
+      await prisma.$transaction(
+        eligible.map((job) =>
+          prisma.emailDelivery.updateMany({
+            where: { id: job.id, status: job.status, attempts: job.attempts },
+            data: {
+              status: "PENDING",
+              nextAttemptAt: new Date(),
+              maxAttempts: { increment: 5 },
+              retryRequestedById: user.id,
+              retryRequestedAt: new Date(),
+              ...(job.status === "FAILED"
+                ? {
+                    firstAttemptAt: null,
+                    idempotencyKey:
+                      "notice-retry/" + job.id + "/" + randomUUID(),
+                  }
+                : {}),
+            },
+          }),
+        ),
+      );
+      after(() => enqueueNoticeMail(id));
+      return NextResponse.json({ id, queued: true }, { status: 202 });
+    }
+    const result = await updateNotice(user, id, value);
+    if (result.status === "PUBLISHED") after(() => enqueueNoticeMail(id));
+    return NextResponse.json(result);
+  } catch (error) {
+    return noticeFailure(error);
+  }
+}
+export async function DELETE(req: NextRequest, context: Params) {
+  try {
+    const user = await currentUser();
+    if (!user)
+      throw new NoticeError("Inicia sessão para arquivar avisos.", 401);
+    mutationGuard(req);
+    const { id } = await context.params;
+    const b = await req.json();
+    return NextResponse.json(
+      await updateNotice(user, id, { action: "ARCHIVE", version: b.version }),
+    );
+  } catch (error) {
+    return noticeFailure(error);
+  }
+}

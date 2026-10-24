@@ -1,0 +1,119 @@
+import { NextRequest, NextResponse, after } from "next/server";
+import { currentUser } from "../../../lib/session";
+import { prisma } from "../../../lib/db";
+import {
+  authorsNotices,
+  NoticeError,
+  parsePage,
+  requestKey,
+} from "../../../lib/announcement-policy";
+import { createNotice } from "../../../lib/announcement-service";
+import { mutationGuard, noticeFailure } from "../../../lib/notice-http";
+import { enqueueNoticeMail } from "../../../lib/email/queue";
+export async function GET(req: NextRequest) {
+  try {
+    const user = await currentUser();
+    if (!user)
+      throw new NoticeError("Inicia sessão para consultar os avisos.", 401);
+    if (!authorsNotices(user.role))
+      throw new NoticeError("Sem permissão para gerir avisos.", 403);
+    const q = req.nextUrl.searchParams;
+    const page = parsePage(q.get("page"));
+    const search = (q.get("q") || "").trim().slice(0, 160),
+      status = q.get("status") || "ACTIVE",
+      teamId = q.get("teamId") || "";
+    if (!["ACTIVE", "DRAFT", "PUBLISHED", "ARCHIVED", "ALL"].includes(status))
+      throw new NoticeError("Filtro de estado inválido.");
+    const where = {
+      ...(user.role === "COACH"
+        ? {
+            authorId: user.id,
+            team: { coaches: { some: { userId: user.id } } },
+          }
+        : {}),
+      ...(status === "ACTIVE"
+        ? { deletedAt: null }
+        : status === "ALL"
+          ? {}
+          : { status: status as "DRAFT" | "PUBLISHED" | "ARCHIVED" }),
+      ...(teamId ? { teamId } : {}),
+      ...(search
+        ? {
+            OR: [
+              { title: { contains: search, mode: "insensitive" as const } },
+              { body: { contains: search, mode: "insensitive" as const } },
+            ],
+          }
+        : {}),
+    };
+    const [total, items] = await prisma.$transaction([
+      prisma.announcement.count({ where }),
+      prisma.announcement.findMany({
+        where,
+        select: {
+          id: true,
+          title: true,
+          body: true,
+          audience: true,
+          status: true,
+          version: true,
+          authorId: true,
+          createdAt: true,
+          updatedAt: true,
+          publishedAt: true,
+          deletedAt: true,
+          teamId: true,
+          team: { select: { name: true } },
+          author: { select: { name: true } },
+          _count: { select: { notifications: true } },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (page - 1) * 20,
+        take: 20,
+      }),
+    ]);
+    const counts = await prisma.emailDelivery.groupBy({
+      by: ["announcementId", "status"],
+      where: { announcementId: { in: items.map((x) => x.id) } },
+      _count: { _all: true },
+    });
+    return NextResponse.json(
+      {
+        items: items.map((x) => ({
+          ...x,
+          emailCounts: Object.fromEntries(
+            counts
+              .filter((c) => c.announcementId === x.id)
+              .map((c) => [c.status, c._count._all]),
+          ),
+        })),
+        total,
+        page,
+        pageSize: 20,
+        role: user.role,
+        emailDispatchEnabled: process.env.EMAIL_DELIVERY_ENABLED === "true",
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  } catch (error) {
+    return noticeFailure(error);
+  }
+}
+export async function POST(req: NextRequest) {
+  try {
+    const user = await currentUser();
+    if (!user)
+      throw new NoticeError("Inicia sessão para publicar avisos.", 401);
+    mutationGuard(req);
+    const result = await createNotice(
+      user,
+      await req.json(),
+      requestKey(req.headers.get("idempotency-key")),
+    );
+    if (result.status === "PUBLISHED")
+      after(() => enqueueNoticeMail(result.id));
+    return NextResponse.json(result, { status: result.replayed ? 200 : 201 });
+  } catch (error) {
+    return noticeFailure(error);
+  }
+}

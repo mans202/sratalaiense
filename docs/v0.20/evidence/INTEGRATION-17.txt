@@ -1,0 +1,30 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> sratalaiense@0.20.0 test:integration
+> node --import tsx --test tests/integration/*.test.ts
+
+✔ additive migration preserves legacy content/read time and never enqueues legacy mail (1660.590673ms)
+✔ draft creates one revision and sends nothing (34.100218ms)
+✔ team publication snapshots only active authorized recipients and creates atomic outbox (40.214526ms)
+✔ creation replay returns same id and payload reuse is rejected (46.364092ms)
+✔ publishing a draft once creates recipients; repeated/stale version is rejected (61.121495ms)
+✔ published edit preserves original email payload, audience and delivery identities (52.263947ms)
+✔ coordinator has global CRUD authorization requested for v0.20 (34.760461ms)
+✔ coach cannot publish globally or to unassigned team; guardian cannot author (36.54224ms)
+✔ coach cannot change a published notice or another author draft (53.857883ms)
+✔ archive preserves data and cancels pending work; restore never resends (44.558974ms)
+✔ outbox failure rolls back the announcement, recipients and revision atomically (49.509436ms)
+✔ worker acceptance is idempotent and records an attempt, not a false delivery (50.176895ms)
+✔ temporary failure schedules retry, then succeeds with the same provider key and payload (76.143549ms)
+✔ ambiguous transport failure is not automatically resent (47.368152ms)
+✔ expired in-flight SMTP lease is marked ambiguous without sending twice (42.106776ms)
+✔ recipient deactivation cancels an unsent delivery (55.381955ms)
+✔ v0.19 inserts during rollout retain publication time without retroactive email (19.846759ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2877.871043
