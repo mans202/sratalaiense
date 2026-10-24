@@ -47,14 +47,14 @@ export async function GET(req:NextRequest){
  }
 }
 export async function POST(req:NextRequest){
- const ctx=await context();if(!ctx)return fail('Acesso negado',403);
- try{const b=await req.json();const data=fields(b);if(!ctx.ids.includes(data.teamId))return fail('Equipa não autorizada',403);
+ try{
+ const ctx=await context();if(!ctx)return fail('Acesso negado',403);const b=await req.json();const data=fields(b);if(!ctx.ids.includes(data.teamId))return fail('Equipa não autorizada',403);
  const session=await prisma.trainingSession.create({data});return NextResponse.json({session},{status:201});
  }catch(e){return fail(e instanceof Error?e.message:'Dados inválidos',400)}
 }
 export async function PATCH(req:NextRequest){
- const ctx=await context();if(!ctx)return fail('Acesso negado',403);
  try{
+ const ctx=await context();if(!ctx)return fail('Acesso negado',403);
  const b=await req.json(),id=typeof b?.id==='string'?b.id:'';
  const old=id?await prisma.trainingSession.findUnique({where:{id}}):null;
  if(!old)return fail('Treino não encontrado',404);
@@ -79,6 +79,7 @@ export async function PATCH(req:NextRequest){
  }catch(e){return fail(e instanceof Error?e.message:'Dados inválidos',400)}
 }
 export async function DELETE(req:NextRequest){
+ try {
  const ctx=await context();if(!ctx)return fail('Acesso negado',403);
  const b=await req.json().catch(()=>null),id=typeof b?.id==='string'?b.id:'';
  const old=id?await prisma.trainingSession.findUnique({where:{id}}):null;
@@ -86,4 +87,5 @@ export async function DELETE(req:NextRequest){
  if(!ctx.ids.includes(old.teamId))return fail('Equipa não autorizada',403);
  await prisma.trainingSession.delete({where:{id}});
  return NextResponse.json({ok:true});
+ } catch(e) { console.error('Failed to delete training',e); return fail('Não foi possível eliminar o treino.',500); }
 }
