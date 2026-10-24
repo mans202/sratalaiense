@@ -26,9 +26,9 @@ export function isPublicBlobImage(
     return false;
   }
 }
-const logo = process.env.NEXT_PUBLIC_SRA_LOGO_URL || generated.logo || "",
-  sponsor = process.env.NEXT_PUBLIC_SRA_SPONSOR_URL || generated.sponsor || "";
+// The club-approved originals were uploaded to /public on 2026-10-24.
+// Prefer these immutable local assets over the previous v0.20 Blob manifest.
 export const publicAssets = {
-  logo: isPublicBlobImage(logo) ? logo : "/logo-sra.svg",
-  sponsor: isPublicBlobImage(sponsor) ? sponsor : "",
+  logo: "/logo-sra.JPG",
+  sponsor: "/sponsor-new-game.JPG",
 };
