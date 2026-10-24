@@ -12,7 +12,7 @@ Data: 24-10-2026. Base auditada: `57bb0748225dc90c88071bc15371b0beabc3ba6d` (mai
 |---|---|---|
 | Produção, `https://sratalaiense.vercel.app/` | Auditoria visual autenticada; ADMIN e impersonação COORDINATOR/COACH/GUARDIAN, apenas leitura/navegação | Executa v0.19; não valida funcionalidades da v0.20 |
 | Local, `http://127.0.0.1:3101` | Next de produção compilado, APIs reais, Prisma e PostgreSQL PGlite por TCP; contas e dados sintéticos | PGlite usa multiplexagem; não substitui o PostgreSQL 16 da CI |
-| CI | PostgreSQL 16 independente, build e 3 formatos Playwright | Resultado remoto deve ser consultado no PR |
+| CI | PostgreSQL 16 independente, build e 3 formatos Playwright | CI no commit efee0eeb30196d3230929fc6e7eaef3e1427d8bf: PASS com PostgreSQL 16; conferir novamente os checks do SHA final no PR |
 | Preview v0.20 | Branding público e diagnóstico do build | DATABASE_URL deliberadamente inválida/loopback e AUTH_SECRET independente; sem acesso herdado à base de produção. Não é QA autenticado com base persistente |
 
 O browser de produção foi utilizado efetivamente. Em `/avisos`, o treinador mostrou apenas a equipa atribuída; o encarregado não teve acesso à publicação e viu apenas a caixa de entrada. O administrador foi reposto no final. Nenhum aviso real foi criado e nenhuma notificação real foi marcada como lida.
@@ -70,10 +70,10 @@ Evidências e causas: `app/design-system.css`, `app/avisos/workspace.tsx`, `lib/
 
 ## Backlog restante, ordenado
 
-1. **P1 / release gate:** CI PostgreSQL 16 aprovada no SHA final; confirmar secret `PRODUCTION_DATABASE_URL` e proteção/revisores do environment `production-db`. O conector GitHub não permite consultar secrets nem administração de environments; não estão certificados por inferência.
+1. **P1 / release gate:** manter CI verde no SHA final (primeira execução remota aprovada); confirmar secret `PRODUCTION_DATABASE_URL` e proteção/revisores do environment `production-db`. O conector GitHub não permite consultar secrets nem administração de environments; não estão certificados por inferência.
 2. **P1 / release gate:** aprovação explícita; backup restaurável; migração do SHA revisto antes da promoção; confirmação do deployment/commit efetivo e smoke autenticado dos quatro perfis.
 3. **P1 / ativação de email:** escolher SMTP/Resend, validar domínio/remetente e configuração, fila/cron e webhook se Resend. Manter o envio desligado até decisão do responsável e revisão de quaisquer pendentes. Não realizar teste com destinatários reais sem autorização específica.
-4. **P2 / imagens:** obter original válido do parceiro; manter atribuição textual até validação. Confirmar o manifesto público do preview e persistir URLs públicas na branch.
+4. **P2 / imagens:** obter original válido do parceiro; manter atribuição textual até validação. Emblema publicado no store correto, PNG 400×400, HTTP 200 anónimo; manifesto público persistido na branch. O partner continua pendente de original válido.
 5. **P2 / QA:** base QA persistente independente, Turnstile do domínio QA e contas sintéticas com passwordHash. O preview atual fica fechado a dados reais e não substitui essa base.
 6. **P2 / compatibilidade:** teste de HTML em Outlook/Gmail/Apple Mail reais, incluindo modo escuro; teste assistivo manual com leitor de ecrã. Axe sem violações nas áreas testadas não equivale a certificação integral WCAG AA.
 
@@ -82,3 +82,15 @@ Evidências e causas: `app/design-system.css`, `app/avisos/workspace.tsx`, `lib/
 Os ficheiros em `evidence/` são capturas reais de dados sintéticos do build local v0.20 e capturas sem informação pessoal da auditoria v0.19. Não são mockups. `avisos-desktop.png`, `avisos-tablet.png`, `avisos-mobile.png`, `notificacoes-mobile.png` e `email-mobile.png`.
 
 A aprovação deste PR aprova código para integração; não implica autorização automática para migração, envio de emails ou publicação em produção.
+
+## Evidência remota adicional
+
+Preview inicial READY: `dpl_71fqVM4mx2Evj4dZXsUk3exWvvx9`, commit `efee0eeb30196d3230929fc6e7eaef3e1427d8bf`. Home HTTP 200 via acesso autorizado do conector. O browser cloud encontra proteção Vercel, que não foi desativada; a validação autenticada v0.20 permanece local/CI. CI de PR `40083396947`, job `120841358053`: PASS, incluindo PostgreSQL 16 e E2E. Verificar os checks da atualização final do manifesto no PR.
+
+Emblema público verificado sem cookies: https://lrvz03a7jwqdvgwa.public.blob.vercel-storage.com/brand/v020/logo-c74dcf395592b15a3ae4eecd50538aa4220010222aba30cf5393768db77ff710.png, HTTP 200 e PNG 400×400 descodificado. O token do store não foi extraído. O flag de publicação de branding da branch foi reposto em false após o upload; próximos builds usam o manifesto versionado. Nenhum original foi eliminado.
+
+A tentativa de verificar settings/secrets na interface GitHub ficou bloqueada por proteção de credenciais; não foram lidos nem alterados secrets do GitHub. A configuração production-db requer confirmação administrativa antes de publicar.
+
+### Síntese quantitativa dos controlos de publicação
+
+Separadamente dos 175 casos automatizados (todos PASS), a matriz inclui 7 controlos de publicação: 2 PASS, 4 BLOCKED e 1 NOT RUN. Os bloqueios são confirmação de secrets/proteções, operações e smoke de produção sujeitos a aprovação, entrega real de email proibida durante testes e QA remoto persistente ainda indisponível. O controlo não executado é compatibilidade em clientes de email reais. Não são apresentados como defeitos funcionais resolvidos por build/HTTP.
