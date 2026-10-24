@@ -13,7 +13,7 @@ export default async function GlobalNavigation(){
    <NavItem href="/" icon="home" label="Início"/>
    {user&&<><NavItem href="/area-reservada" icon="home" label="Área reservada"/><NavItem href="/notificacoes" icon="notifications" label="Notificações"/></>}
    {user&&['GUARDIAN','ADMIN','COORDINATOR'].includes(user.role)&&<NavItem href="/meus-atletas" icon="athletes" label={user.role==='GUARDIAN'?'Os meus atletas':'Perfis desportivos'}/>}
-   {user&&['ADMIN','COORDINATOR','COACH'].includes(user.role)&&<><div className="sidebar-heading">GESTÃO DESPORTIVA</div><NavItem href="/dashboard" icon="dashboard" label="Dashboard"/><NavItem href="/jogos" icon="matches" label="Jogos e resultados"/><NavItem href="/treinos" icon="trainings" label="Treinos"/><NavItem href="/avaliacoes" icon="evaluations" label="Avaliações"/><NavItem href="/historico-atletas" icon="history" label="Histórico dos atletas"/></>}
+   {user&&['ADMIN','COORDINATOR','COACH'].includes(user.role)&&<><div className="sidebar-heading">GESTÃO DESPORTIVA</div><NavItem href="/dashboard" icon="dashboard" label="Dashboard"/><NavItem href="/jogos" icon="matches" label="Jogos e resultados"/><NavItem href="/treinos" icon="trainings" label="Treinos"/><NavItem href="/avaliacoes" icon="evaluations" label="Avaliações"/><NavItem href="/avisos" icon="notifications" label="Publicar avisos"/><NavItem href="/historico-atletas" icon="history" label="Histórico dos atletas"/></>}
    {['ADMIN','COORDINATOR'].includes(user?.role||'')&&<><div className="sidebar-heading">ADMINISTRAÇÃO</div><NavItem href="/admin/desporto" icon="teams" label="Atletas e equipas"/><NavItem href="/admin/utilizadores" icon="users" label="Utilizadores"/></>}
    {!user&&<NavItem href="/login" icon="login" label="Entrar"/>}
   </nav>
