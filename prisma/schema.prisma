@@ -33,6 +33,8 @@ model User {
   coaches   CoachAssignment[]
   authored  Evaluation[]
   trainingNotes TrainingAttendance[] @relation("AttendanceAuthor")
+  sentAnnouncements Announcement[] @relation("AnnouncementAuthor")
+  notifications Notification[]
 }
 
 model Athlete {
@@ -68,6 +70,7 @@ model Team {
   evaluations Evaluation[]
   matches Match[]
   trainings TrainingSession[]
+  announcements Announcement[]
 }
 
 model TeamMembership {
@@ -244,4 +247,36 @@ enum TrainingParticipation {
   INJURED
   EXCUSED
   SUSPENDED
+}
+
+
+enum AnnouncementAudience {
+  TEAM
+  ALL
+}
+
+model Announcement {
+  id String @id @default(cuid())
+  authorId String
+  author User @relation("AnnouncementAuthor", fields: [authorId], references: [id])
+  teamId String?
+  team Team? @relation(fields: [teamId], references: [id])
+  audience AnnouncementAudience @default(TEAM)
+  title String @db.VarChar(160)
+  body String @db.Text
+  createdAt DateTime @default(now())
+  notifications Notification[]
+  @@index([teamId, createdAt])
+}
+
+model Notification {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  announcementId String
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  readAt DateTime?
+  createdAt DateTime @default(now())
+  @@unique([userId, announcementId])
+  @@index([userId, readAt, createdAt])
 }
