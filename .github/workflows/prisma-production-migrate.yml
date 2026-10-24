@@ -35,8 +35,8 @@ jobs:
         run: npm install --no-audit --no-fund --no-package-lock
       - name: Validate Prisma schema
         run: npx prisma validate
-      - name: Check migration status
-        run: npx prisma migrate status
+      - name: Show pending migration status (informational)
+        run: npx prisma migrate status || echo 'Pending migrations may be present; migrate deploy will apply committed migrations.'
       - name: Apply committed migrations only
         run: npx prisma migrate deploy
       - name: Verify final migration status
