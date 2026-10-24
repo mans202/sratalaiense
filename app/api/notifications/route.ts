@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '../../../../lib/session';
-import { prisma } from '../../../../lib/db';
+import { currentUser } from '../../../lib/session';
+import { prisma } from '../../../lib/db';
 import { randomUUID } from 'node:crypto';
 
 export async function GET() {
