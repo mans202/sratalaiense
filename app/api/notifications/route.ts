@@ -1,40 +1,137 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '../../../lib/session';
-import { prisma } from '../../../lib/db';
-import { randomUUID } from 'node:crypto';
-import {canPublishAnnouncement,validAnnouncement} from '../../../lib/notification-policy';
-
-export async function GET() {
- const user=await currentUser();
- if(!user)return NextResponse.json({error:'Autenticação necessária.'},{status:401});
- const notifications=await prisma.notification.findMany({where:{userId:user.id},include:{announcement:{select:{title:true,body:true,createdAt:true,team:{select:{name:true}}}}},orderBy:{createdAt:'desc'},take:100});
- return NextResponse.json({notifications});
+import { NextRequest, NextResponse, after } from "next/server";
+import { createHash } from "node:crypto";
+import { createNotice } from "../../../lib/announcement-service";
+import { enqueueNoticeMail } from "../../../lib/email/queue";
+import { requestKey } from "../../../lib/announcement-policy";
+import { currentUser } from "../../../lib/session";
+import { prisma } from "../../../lib/db";
+import { NoticeError, parsePage } from "../../../lib/announcement-policy";
+import { mutationGuard, noticeFailure } from "../../../lib/notice-http";
+// Compatibility for cached v0.19 clients: publish immediately; deduplicate identical
+// legacy submissions per actor/day when the old client has no request key.
+export async function POST(req: NextRequest) {
+  try {
+    const user = await currentUser();
+    if (!user)
+      throw new NoticeError("Inicia sessão para publicar avisos.", 401);
+    mutationGuard(req);
+    const input = await req.json();
+    const legacyKey =
+      req.headers.get("idempotency-key") ||
+      createHash("sha256")
+        .update(JSON.stringify(input) + new Date().toISOString().slice(0, 10))
+        .digest("hex");
+    const result = await createNotice(
+      user,
+      { ...input, intent: "PUBLISH" },
+      requestKey(legacyKey),
+    );
+    if (result.status === "PUBLISHED")
+      after(() => enqueueNoticeMail(result.id));
+    const recipientCount = await prisma.notification.count({
+      where: { announcementId: result.id },
+    });
+    return NextResponse.json(
+      { ...result, recipientCount },
+      { status: result.replayed ? 200 : 201 },
+    );
+  } catch (error) {
+    return noticeFailure(error);
+  }
 }
-
-export async function POST(req:NextRequest) {
- const user=await currentUser();
- if(!user)return NextResponse.json({error:'Autenticação necessária.'},{status:401});
- if(!['ADMIN','COORDINATOR','COACH'].includes(user.role))return NextResponse.json({error:'Sem permissão para publicar avisos.'},{status:403});
- let data:unknown;try{data=await req.json()}catch{return NextResponse.json({error:'Pedido inválido.'},{status:400})}
- if(!data||typeof data!=='object')return NextResponse.json({error:'Pedido inválido.'},{status:400});
- const input=data as Record<string,unknown>;
- const title=typeof input.title==='string'?input.title.trim():'';
- const body=typeof input.body==='string'?input.body.trim():'';
- const teamId=typeof input.teamId==='string'?input.teamId:'';
- const all=input.audience==='ALL';
- if(!validAnnouncement(title,body)||(!all&&!teamId))return NextResponse.json({error:'Título, mensagem e equipa são obrigatórios.'},{status:400});
- if(all&&!canPublishAnnouncement(user.role,'ALL',false))return NextResponse.json({error:'Apenas administradores podem enviar avisos globais.'},{status:403});
- if(!all){const team=await prisma.team.findUnique({where:{id:teamId},select:{id:true}});if(!team)return NextResponse.json({error:'Equipa inválida.'},{status:400});if(user.role==='COACH'){const assigned=await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId,userId:user.id}}});if(!canPublishAnnouncement(user.role,'TEAM',Boolean(assigned)))return NextResponse.json({error:'Equipa não atribuída.'},{status:403})}}
- const recipients=await prisma.user.findMany({where:{isActive:true,...(all?{}:{OR:[{role:{in:['ADMIN','COORDINATOR']}},{coaches:{some:{teamId}}},{guardians:{some:{athlete:{memberships:{some:{teamId}}}}}}]})},select:{id:true}});
- const announcement=await prisma.announcement.create({data:{id:randomUUID(),title,body,authorId:user.id,teamId:all?null:teamId,audience:all?'ALL':'TEAM',notifications:{create:recipients.map(u=>({id:randomUUID(),userId:u.id}))}}});
- return NextResponse.json({id:announcement.id,recipientCount:recipients.length},{status:201});
+export async function GET(req: NextRequest) {
+  try {
+    const user = await currentUser();
+    if (!user)
+      throw new NoticeError("Inicia sessão para consultar notificações.", 401);
+    const page = parsePage(req.nextUrl.searchParams.get("page")),
+      filter = req.nextUrl.searchParams.get("filter") || "ALL",
+      q = (req.nextUrl.searchParams.get("q") || "").trim().slice(0, 160);
+    if (!["ALL", "UNREAD", "READ"].includes(filter))
+      throw new NoticeError("Filtro inválido.");
+    const base = {
+      userId: user.id,
+      announcement: { deletedAt: null, status: "PUBLISHED" as const },
+    };
+    const where = {
+      ...base,
+      ...(filter === "UNREAD"
+        ? { readAt: null }
+        : filter === "READ"
+          ? { readAt: { not: null } }
+          : {}),
+      announcement: {
+        ...base.announcement,
+        ...(q
+          ? {
+              OR: [
+                { title: { contains: q, mode: "insensitive" as const } },
+                { body: { contains: q, mode: "insensitive" as const } },
+              ],
+            }
+          : {}),
+      },
+    };
+    const [total, unread, notifications] = await prisma.$transaction([
+      prisma.notification.count({ where }),
+      prisma.notification.count({ where: { ...base, readAt: null } }),
+      prisma.notification.findMany({
+        where,
+        select: {
+          id: true,
+          readAt: true,
+          announcement: {
+            select: {
+              id: true,
+              title: true,
+              body: true,
+              createdAt: true,
+              publishedAt: true,
+              updatedAt: true,
+              version: true,
+              team: { select: { name: true } },
+            },
+          },
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (page - 1) * 20,
+        take: 20,
+      }),
+    ]);
+    return NextResponse.json(
+      { notifications, total, unread, page, pageSize: 20 },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  } catch (error) {
+    return noticeFailure(error);
+  }
 }
-
-export async function PATCH(req:NextRequest){
- const user=await currentUser();if(!user)return NextResponse.json({error:'Autenticação necessária.'},{status:401});
- let data:unknown;try{data=await req.json()}catch{return NextResponse.json({error:'Pedido inválido.'},{status:400})}
- const id=data&&typeof data==='object'&&'id'in data&&(data as {id?:unknown}).id;
- if(typeof id!=='string'||!id)return NextResponse.json({error:'Notificação inválida.'},{status:400});
- const result=await prisma.notification.updateMany({where:{id,userId:user.id},data:{readAt:new Date()}});
- return result.count?NextResponse.json({ok:true}):NextResponse.json({error:'Notificação não encontrada.'},{status:404});
+export async function PATCH(req: NextRequest) {
+  try {
+    const user = await currentUser();
+    if (!user)
+      throw new NoticeError("Inicia sessão para alterar notificações.", 401);
+    mutationGuard(req);
+    const data = await req.json();
+    if (typeof data?.id !== "string" || !data.id || data.id.length > 100)
+      throw new NoticeError("Notificação inválida.");
+    const where = {
+      id: data.id,
+      userId: user.id,
+      announcement: { deletedAt: null, status: "PUBLISHED" as const },
+    };
+    const item = await prisma.notification.findFirst({
+      where,
+      select: { id: true, readAt: true },
+    });
+    if (!item) throw new NoticeError("Notificação não encontrada.", 404);
+    if (!item.readAt)
+      await prisma.notification.updateMany({
+        where: { ...where, readAt: null },
+        data: { readAt: new Date() },
+      });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return noticeFailure(error);
+  }
 }

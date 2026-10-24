@@ -1,0 +1,192 @@
+// Test-only loopback fixture, never imported by the production application.
+import { createServer, request as proxyRequest } from "node:http";
+import { spawn } from "node:child_process";
+import { SignJWT } from "jose";
+import { createTestDatabase } from "./test-database";
+import { createWriteStream, mkdirSync } from "node:fs";
+async function main() {
+  const db = await createTestDatabase();
+  await db.resetNotices();
+  const { createNotice } = await import("../../lib/announcement-service");
+  for (let i = 1; i <= 24; i++)
+    await createNotice(
+      { id: "test-admin", role: "ADMIN" },
+      {
+        title: "Aviso sintético " + String(i).padStart(2, "0"),
+        body: "Comunicação de teste. Não foram enviados emails reais.",
+        audience: "TEAM",
+        teamId: "team-a",
+        intent: "PUBLISH",
+      },
+      "fixture_notice_" + i,
+    );
+  const secret =
+    "sra-v020-only-local-synthetic-auth-secret-DO-NOT-USE-IN-PRODUCTION";
+  const webhook = "whsec_" + Buffer.alloc(32, 7).toString("base64");
+  mkdirSync(".local-test", { recursive: true });
+  const output = createWriteStream(".local-test/next.log");
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    DATABASE_URL: db.url,
+    AUTH_SECRET: secret,
+    EMAIL_DELIVERY_ENABLED: "false",
+    RESEND_WEBHOOK_SECRET: webhook,
+    APP_URL: "https://sratalaiense.vercel.app",
+    BLOB_STORE_ID: "store_LRvz03A7JwQDvGWA",
+    NODE_ENV: "production",
+  };
+  for (const key of [
+    "SMTP_HOST",
+    "SMTP_USER",
+    "SMTP_PASSWORD",
+    "SMTP_FROM",
+    "RESEND_API_KEY",
+    "BLOB_READ_WRITE_TOKEN",
+    "VERCEL_OIDC_TOKEN",
+  ])
+    delete env[key];
+  const next = spawn(
+    process.execPath,
+    [
+      "node_modules/next/dist/bin/next",
+      "start",
+      "--hostname",
+      "127.0.0.1",
+      "--port",
+      "3100",
+    ],
+    { env, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  next.stdout.pipe(output);
+  next.stderr.pipe(output);
+  process.once("exit", () => next.kill("SIGTERM"));
+  await new Promise<void>((resolve, reject) => {
+    next.stdout.on("data", (b) => {
+      if (b.toString().includes("Ready in")) resolve();
+    });
+    next.on("exit", () =>
+      reject(
+        new Error("Next test server failed; inspect .local-test/next.log"),
+      ),
+    );
+  });
+  const roles: Record<string, string> = {
+    ADMIN: "test-admin",
+    COORDINATOR: "test-coordinator",
+    COACH: "test-coach",
+    GUARDIAN: "test-guardian",
+    INACTIVE: "test-inactive",
+  };
+  const server = createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url || "/", "http://127.0.0.1:3101");
+      if (url.pathname === "/__test__/session") {
+        const role = url.searchParams.get("role") || "ADMIN";
+        if (!roles[role]) {
+          res.writeHead(400);
+          res.end();
+          return;
+        }
+        const token = await new SignJWT({})
+          .setProtectedHeader({ alg: "HS256" })
+          .setSubject(roles[role])
+          .setIssuedAt()
+          .setExpirationTime(
+            url.searchParams.get("expired") === "1"
+              ? Math.floor(Date.now() / 1000) - 60
+              : "1h",
+          )
+          .sign(new TextEncoder().encode(secret));
+        res.writeHead(302, {
+          "Set-Cookie":
+            "sra_session=" + token + "; Path=/; HttpOnly; SameSite=Lax",
+          Location: role === "GUARDIAN" ? "/notificacoes" : "/avisos",
+        });
+        res.end();
+        return;
+      }
+      if (url.pathname === "/__test__/email-preview") {
+        const { institutionalEmail } = await import("../../lib/email/template");
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.end(
+          institutionalEmail({
+            title: "Informações do próximo treino",
+            body: "Olá! O treino está marcado para sábado, às 10h00.\nLeva o equipamento e uma garrafa de água.",
+            recipientName: "Família SRA",
+            action: {
+              label: "Consultar notificações",
+              url: "https://sratalaiense.vercel.app/notificacoes",
+            },
+          }).html,
+        );
+        return;
+      }
+      if (url.pathname === "/__test__/state") {
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            attempts: await db.prisma.emailAttempt.count(),
+            jobs: await db.prisma.emailDelivery.count(),
+            announcements: await db.prisma.announcement.count(),
+          }),
+        );
+        return;
+      }
+      if (
+        url.pathname === "/__test__/prepare-webhook" &&
+        req.method === "POST"
+      ) {
+        const job = await db.prisma.emailDelivery.findFirstOrThrow();
+        await db.prisma.emailDelivery.update({
+          where: { id: job.id },
+          data: {
+            status: "ACCEPTED",
+            provider: "resend",
+            providerMessageId: "synthetic-provider-id",
+          },
+        });
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ id: job.id }));
+        return;
+      }
+      const proxy = proxyRequest(
+        {
+          hostname: "127.0.0.1",
+          port: 3100,
+          path: req.url,
+          method: req.method,
+          headers: req.headers,
+        },
+        (upstream) => {
+          res.writeHead(upstream.statusCode || 502, upstream.headers);
+          upstream.pipe(res);
+        },
+      );
+      proxy.on("error", () => {
+        res.writeHead(502);
+        res.end("Test proxy unavailable");
+      });
+      req.pipe(proxy);
+    } catch {
+      res.writeHead(500);
+      res.end("Synthetic fixture failed");
+    }
+  });
+  await new Promise<void>((r) => server.listen(3101, "0.0.0.0", r));
+  console.log("SRA_V020_FIXTURE_READY");
+  let stopping = false;
+  async function stop() {
+    if (stopping) return;
+    stopping = true;
+    server.close();
+    next.kill("SIGTERM");
+    await db.close();
+    process.exit();
+  }
+  process.on("SIGTERM", stop);
+  process.on("SIGINT", stop);
+}
+main().catch((error) => {
+  console.error("Synthetic fixture failed", error);
+  process.exit(1);
+});

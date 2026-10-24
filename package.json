@@ -1,33 +1,47 @@
 {
   "name": "sratalaiense",
-  "version": "0.2.0",
+  "version": "0.20.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npm test && next build",
-    "test": "tsx --test tests/*.test.ts",
+    "build": "npm test && next build --webpack",
+    "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
     "start": "next start",
     "postinstall": "prisma generate",
     "db:push": "prisma db push",
-    "admin:bootstrap": "tsx scripts/bootstrap-admin.ts"
+    "admin:bootstrap": "tsx scripts/bootstrap-admin.ts",
+    "test:integration": "node --import tsx --test tests/integration/*.test.ts",
+    "test:e2e": "playwright test",
+    "prebuild": "node --import tsx scripts/prepare-public-branding.ts"
   },
   "dependencies": {
-    "next": "^16.1.0",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
     "@prisma/client": "^6.19.0",
+    "@vercel/blob": "^2.8.2",
+    "@vercel/queue": "^0.10.0",
     "bcryptjs": "^3.0.2",
     "jose": "^6.1.0",
-    "nodemailer": "^7.0.0"
+    "next": "^16.1.0",
+    "nodemailer": "^7.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "resend": "^6.34.1",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
+    "@axe-core/playwright": "^4.14.0",
+    "@electric-sql/pglite": "^0.5.11",
+    "@electric-sql/pglite-socket": "^0.2.14",
+    "@playwright/test": "^1.64.1",
+    "@sparticuz/chromium": "^153.0.0",
+    "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.0.0",
+    "@types/nodemailer": "^7.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "pg": "^8.23.1",
     "prisma": "^6.19.0",
-    "@types/bcryptjs": "^2.4.6",
-    "@types/nodemailer": "^7.0.0",
-    "tsx": "^4.20.0"
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3"
   }
 }

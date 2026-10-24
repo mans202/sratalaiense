@@ -1,0 +1,14 @@
+{
+  "functions": {
+    "app/api/queues/email/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "sra-notice-email",
+          "retryAfterSeconds": 60
+        }
+      ]
+    }
+  },
+  "crons": [{ "path": "/api/email/worker", "schedule": "0 7 * * *" }]
+}

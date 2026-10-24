@@ -1,0 +1,218 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> sratalaiense@0.20.0 prebuild
+> node --import tsx scripts/prepare-public-branding.ts
+
+[branding] Public upload disabled; using the checked-in safe fallback.
+
+> sratalaiense@0.20.0 build
+> npm test && next build --webpack
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> sratalaiense@0.20.0 test
+> node --import tsx --test --test-concurrency=1 tests/*.test.ts
+
+✔ empty scores return five groups without averages (0.939503ms)
+✔ group averages use only answered criteria (0.218579ms)
+✔ comparison calculates change and handles missing previous data (0.18638ms)
+✔ player evaluation matches five groups and 24 criteria in PDF (1.720356ms)
+✔ all PDF evaluation criteria are named and readable (0.201994ms)
+✔ empty and incomplete drafts can be saved (0.821956ms)
+✔ duplicate and invalid draft scores are rejected (0.137938ms)
+✔ encarregados não consultam nem publicam avaliações nesta API (0.762737ms)
+✔ treinador só consulta rascunho próprio e avaliações publicadas quando associado (0.147412ms)
+✔ publicação exige rascunho e autoria para treinadores (0.193081ms)
+✔ administradores e coordenadores podem publicar rascunhos, não publicados (0.21236ms)
+✔ criação de avaliação respeita equipa associada (0.543287ms)
+✔ admin can see and publish drafts (0.702216ms)
+✔ coordinator can see and publish any draft (0.110216ms)
+✔ assigned coach sees own draft and published evaluation (0.122063ms)
+✔ assigned coach cannot see or publish other coach draft (0.118388ms)
+✔ unassigned coach cannot see or publish evaluations (0.100151ms)
+✔ guardian cannot see or publish (0.110937ms)
+✔ published evaluation cannot be published twice (0.082534ms)
+✔ admin may select any athlete team (0.693583ms)
+✔ coordinator may select any athlete team (0.12633ms)
+✔ coach may only select assigned team (0.576607ms)
+✔ guardian cannot assign evaluation team (0.131558ms)
+✔ accepts exactly the 24 unique criteria (0.99765ms)
+✔ rejects duplicate, missing and unknown criteria (0.143917ms)
+✔ rejects out of range and fractional scores (0.129224ms)
+✔ validates birth dates and rejects impossible and future dates (0.677098ms)
+✔ validates notes, position and field length (0.200261ms)
+✔ anonymous users cannot access guardian profiles (0.776808ms)
+✔ guardians can read their linked profiles (0.09957ms)
+✔ ADMIN cannot use guardian-only API (0.113941ms)
+✔ COORDINATOR cannot use guardian-only API (0.077807ms)
+✔ COACH cannot use guardian-only API (0.063746ms)
+✔ linked guardian can read athlete (0.124207ms)
+✔ unlinked guardian cannot read athlete (0.077416ms)
+✔ empty user id cannot read athlete (0.070086ms)
+✔ normaliza email e preserva a palavra-passe (1.154196ms)
+✔ rejeita corpos e tipos inválidos (0.148574ms)
+✔ rejeita credenciais vazias e acima dos limites (0.137907ms)
+✔ jogo agendado sem resultado (0.799132ms)
+✔ jogo terminado exige ambos resultados (0.300992ms)
+✔ jogo terminado aceita resultado (0.137877ms)
+✔ jogo não terminado rejeita resultado (0.193961ms)
+✔ nota entre zero e dez (0.234553ms)
+✔ não participante não pode marcar golos (0.123265ms)
+✔ atleta participante tem de ser convocado (0.100451ms)
+✔ ADMIN may publish global and team announcements (0.702937ms)
+✔ COORDINATOR may manage global and team announcements (0.137968ms)
+✔ COACH requires assignment and cannot publish global announcements (0.13933ms)
+✔ GUARDIAN cannot publish announcements (0.140021ms)
+✔ notice content requires nonempty bounded title and body (0.136806ms)
+✔ no published scores yields no average (0.721995ms)
+✔ latest scores determine mean and improvements (0.669557ms)
+✔ single assessment is not counted as improvement (0.130647ms)
+✔ administradores e coordenadores consultam atletas (0.720614ms)
+✔ treinador precisa de associação (0.165178ms)
+✔ encarregado precisa de associação (0.134342ms)
+✔ avaliações não publicadas são ocultadas aos encarregados (0.142374ms)
+✔ admin can view any athlete and dashboard (0.687794ms)
+✔ coach can view assigned athlete only (0.115113ms)
+✔ guardian has no sports management access (0.086149ms)
+✔ coordinator has full sports management access (0.149966ms)
+✔ coach sees own drafts but not another coach drafts (0.110526ms)
+✔ counts only completed sessions with recorded attendance (0.973204ms)
+✔ does not report a rate when no attendance is recorded (0.131327ms)
+✔ counts conditioned attendance and justified absences separately (0.143927ms)
+✔ does not add incompatible volume units (0.172429ms)
+✔ ADMIN and COORDINATOR can manage team dashboards (0.761375ms)
+✔ COACH can manage only assigned teams (0.109665ms)
+✔ GUARDIAN and unknown roles cannot manage team dashboards (0.117547ms)
+✔ team management restricted to admin coordinator or assigned coach (0.84463ms)
+✔ present and conditioned athletes may register actual minutes (0.156275ms)
+✔ absence and injury must not register training volume (0.172189ms)
+✔ invalid state and impossible training volume are rejected (0.162334ms)
+✔ non-minute volume may exceed duration but stays bounded (0.1064ms)
+✔ monthly attendance ignores planned and unrecorded sessions (7.54115ms)
+✔ technical indicators average published scores by criterion (0.289185ms)
+✔ empty input has no invented rates or scores (0.115704ms)
+✔ unknown attendance states never affect the denominator (0.163807ms)
+✔ notice publication ADMIN ALL assigned=false (1.178301ms)
+✔ notice publication ADMIN ALL assigned=true (0.098358ms)
+✔ notice publication ADMIN TEAM assigned=false (0.125569ms)
+✔ notice publication ADMIN TEAM assigned=true (0.068343ms)
+✔ notice publication COORDINATOR ALL assigned=false (0.137216ms)
+✔ notice publication COORDINATOR ALL assigned=true (0.110296ms)
+✔ notice publication COORDINATOR TEAM assigned=false (0.096896ms)
+✔ notice publication COORDINATOR TEAM assigned=true (0.108303ms)
+✔ notice publication COACH ALL assigned=false (0.1661ms)
+✔ notice publication COACH ALL assigned=true (0.248474ms)
+✔ notice publication COACH TEAM assigned=false (0.116245ms)
+✔ notice publication COACH TEAM assigned=true (0.099821ms)
+✔ notice publication GUARDIAN ALL assigned=false (0.049104ms)
+✔ notice publication GUARDIAN ALL assigned=true (0.035022ms)
+✔ notice publication GUARDIAN TEAM assigned=false (0.029544ms)
+✔ notice publication GUARDIAN TEAM assigned=true (0.031197ms)
+✔ notice publication UNKNOWN ALL assigned=false (0.072188ms)
+✔ notice publication UNKNOWN ALL assigned=true (0.034222ms)
+✔ notice publication UNKNOWN TEAM assigned=false (0.027882ms)
+✔ notice publication UNKNOWN TEAM assigned=true (0.026951ms)
+✔ notice parser trims and discards global team id (0.6517ms)
+✔ notice parser rejects null (0.357558ms)
+✔ notice parser rejects [] (0.05997ms)
+✔ notice parser rejects {} (0.04694ms)
+✔ notice parser rejects {"title":" ","body":"Mensagem","audience":"TEAM","teamId":"A","intent" (0.042143ms)
+✔ notice parser rejects {"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (0.044136ms)
+✔ notice parser rejects {"title":"Aviso","body":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (0.041272ms)
+✔ notice parser rejects {"title":"Aviso","body":"Mensagem","audience":"TEAM","teamId":"","inte (0.041142ms)
+✔ notice parser rejects {"title":"Aviso","body":"Mensagem","audience":"OTHER","teamId":"A","in (0.03989ms)
+✔ notice parser rejects {"title":"Aviso","body":"Mensagem","audience":"TEAM","teamId":"A","int (0.068953ms)
+✔ coach edits only own assigned drafts; managers may edit any notice (0.149836ms)
+✔ pagination and request keys reject invalid boundaries (0.330537ms)
+✔ institutional email escapes content, provides text and table presentation semantics (0.450347ms)
+✔ email action URLs cannot use javascript or foreign origins (0.202264ms)
+✔ mail is fail-closed outside production and does not access a provider when disabled (0.521164ms)
+✔ worker distinguishes temporary rejection from ambiguous send and exhausted retries (0.260602ms)
+✔ public image policy allows only named branding assets and raster signatures (0.249035ms)
+✔ public URLs require the exact public blob host and raster extension (0.195174ms)
+✔ return path never redirects to another origin (0.173972ms)
+✔ response reader controls invalid or failed payload 200  (1.92187ms)
+✔ response reader controls invalid or failed payload 200 <html> (0.765881ms)
+✔ response reader controls invalid or failed payload 500  (0.277277ms)
+✔ response reader controls invalid or failed payload 403 {"error":"Sem permissão"} (0.286681ms)
+✔ response reader accepts JSON data (0.372961ms)
+✔ JSON mutations validate the browser origin against the incoming host behind a proxy (28.169186ms)
+✔ public branding publication rejects credentials for another store (0.873964ms)
+ℹ tests 125
+ℹ suites 0
+ℹ pass 125
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2306.368498
+▲ Next.js 16.4.3 (webpack)
+✓ Running next.config took 13ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 3.2s
+  Running TypeScript ...
+  Finished TypeScript in 2.8s ...
+  Collecting page data using 8 workers ...
+[QueueClient] Region not detected — defaulting to "iad1". On Vercel this is set automatically via VERCEL_REGION. To silence this warning, pass region explicitly: new QueueClient({ region: "iad1" })
+  Generating static pages using 8 workers (0/29) ...
+  Generating static pages using 8 workers (7/29) 
+  Generating static pages using 8 workers (14/29) 
+  Generating static pages using 8 workers (21/29) 
+[QueueClient] Region not detected — defaulting to "iad1". On Vercel this is set automatically via VERCEL_REGION. To silence this warning, pass region explicitly: new QueueClient({ region: "iad1" })
+✓ Generating static pages using 8 workers (29/29) in 237ms
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ƒ /
+├ ƒ /_not-found
+├ ƒ /admin/desporto
+├ ƒ /admin/utilizadores
+├ ƒ /api/admin/access
+├ ƒ /api/admin/assignments
+├ ƒ /api/admin/athletes
+├ ƒ /api/admin/public-images
+├ ƒ /api/admin/teams
+├ ƒ /api/admin/users
+├ ƒ /api/announcements
+├ ƒ /api/announcements/[id]
+├ ƒ /api/athlete-history
+├ ƒ /api/athletes/[id]/training-summary
+├ ƒ /api/auth/forgot-password
+├ ƒ /api/auth/impersonate
+├ ƒ /api/auth/login
+├ ƒ /api/auth/logout
+├ ƒ /api/auth/me
+├ ƒ /api/auth/reset-password
+├ ƒ /api/auth/stop-impersonation
+├ ƒ /api/dashboard
+├ ƒ /api/email/webhook
+├ ƒ /api/email/worker
+├ ƒ /api/evaluation-athletes
+├ ƒ /api/evaluations
+├ ƒ /api/match-stats
+├ ƒ /api/matches
+├ ƒ /api/notifications
+├ ƒ /api/opponent-clubs
+├ ƒ /api/queues/email
+├ ƒ /api/teams
+├ ƒ /api/training-performance
+├ ƒ /api/trainings
+├ ƒ /area-reservada
+├ ƒ /atleta/[id]/treinos
+├ ƒ /avaliacoes
+├ ƒ /avisos
+├ ƒ /dashboard
+├ ƒ /definir-password
+├ ƒ /historico-atletas
+├ ƒ /jogos
+├ ƒ /login
+├ ƒ /meus-atletas
+├ ƒ /notificacoes
+├ ƒ /recuperar-password
+└ ƒ /treinos
+
+
+ƒ  (Dynamic)  server-rendered on demand
+
