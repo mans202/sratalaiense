@@ -13,11 +13,11 @@ export async function POST(req:NextRequest){
   if(!body||typeof body.chargeId!=='string'||!validAmountCents(body.amountCents)||!['CASH','BANK_TRANSFER','MBWAY','OTHER'].includes(body.method))return fail('Dados de pagamento inválidos.',400);
   const reference=typeof body.reference==='string'?body.reference.trim():null;
   if(reference&&reference.length>120)return fail('Referência demasiado longa.',400);
-  const paidAt=body.paidAt===undefined?new Date():new Date(body.paidAt);
+  const paidAt=body.paidAt===undefined?new Date():typeof body.paidAt==='string'?new Date(body.paidAt):new Date(NaN);
   if(Number.isNaN(paidAt.getTime()))return fail('Data de pagamento inválida.',400);
   const result=await prisma.$transaction(async tx=>{
    // Serialize payment writes for a charge to prevent concurrent overpayment.
-   await tx.$queryRaw`SELECT id FROM "FinanceCharge" WHERE id = ${body.chargeId} FOR UPDATE`;
+   await tx.$queryRaw`SELECT "id" FROM "FinanceCharge" WHERE "id" = ${body.chargeId} FOR UPDATE`;
    const charge=await tx.financeCharge.findUnique({where:{id:body.chargeId},include:{payments:{select:{amountCents:true}}}});
    if(!charge)return {error:'Cobrança não encontrada.',status:404} as const;
    if(charge.status==='CANCELLED')return {error:'Cobrança anulada.',status:409} as const;
