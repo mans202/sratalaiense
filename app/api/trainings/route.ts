@@ -11,19 +11,25 @@ async function context(){
  return {user,teams,ids:teams.map(t=>t.id)};
 }
 function fail(error:string,status:number){return NextResponse.json({error},{status})}
-function parseDate(value:unknown){if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value))throw Error('Data e hora inválidas');const d=new Date(value);if(Number.isNaN(d.getTime()))throw Error('Data inválida');return d}
+class TrainingInputError extends Error {}
+function mutationError(error:unknown){
+ if(error instanceof TrainingInputError || error instanceof SyntaxError)return fail(error instanceof TrainingInputError?error.message:'Pedido JSON inválido.',400);
+ console.error('Training mutation failed',error);
+ return fail('Serviço de treinos temporariamente indisponível.',503);
+}
+function parseDate(value:unknown){if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value))throw new TrainingInputError('Data e hora inválidas');const d=new Date(value);if(Number.isNaN(d.getTime()))throw new TrainingInputError('Data inválida');return d}
 function fields(b:any){
  const teamId=typeof b?.teamId==='string'?b.teamId:'';
  const startsAt=parseDate(b?.startsAt);
  const durationMinutes=Number(b?.durationMinutes);
- if(!teamId||!Number.isInteger(durationMinutes)||durationMinutes<1||durationMinutes>360)throw Error('Equipa ou duração inválida');
+ if(!teamId||!Number.isInteger(durationMinutes)||durationMinutes<1||durationMinutes>360)throw new TrainingInputError('Equipa ou duração inválida');
  const location=typeof b.location==='string'?b.location.trim():'';
  const objectives=typeof b.objectives==='string'?b.objectives.trim():'';
- if(location.length>160||objectives.length>3000)throw Error('Texto demasiado longo');
+ if(location.length>160||objectives.length>3000)throw new TrainingInputError('Texto demasiado longo');
  const equipment=typeof b.equipment==='string'?b.equipment.trim():'';
  const volumeUnit=typeof b.volumeUnit==='string'?b.volumeUnit.trim(): 'min';
  const volumeValue=b.volumeValue===null||b.volumeValue===''||b.volumeValue===undefined?null:Number(b.volumeValue);
- if(equipment.length>3000||!['min','km','m','repetições','unidades'].includes(volumeUnit)||volumeValue!==null&&(!Number.isFinite(volumeValue)||volumeValue<0||volumeValue>100000))throw Error('Material ou volume inválido');
+ if(equipment.length>3000||!['min','km','m','repetições','unidades'].includes(volumeUnit)||volumeValue!==null&&(!Number.isFinite(volumeValue)||volumeValue<0||volumeValue>100000))throw new TrainingInputError('Material ou volume inválido');
  const status=['PLANNED','COMPLETED','CANCELLED'].includes(b.status)?b.status:'PLANNED';
  return {teamId,startsAt,durationMinutes,location:location||null,objectives:objectives||null,equipment:equipment||null,volumeUnit,volumeValue,status};
 }
@@ -47,14 +53,14 @@ export async function GET(req:NextRequest){
  }
 }
 export async function POST(req:NextRequest){
- const ctx=await context();if(!ctx)return fail('Acesso negado',403);
- try{const b=await req.json();const data=fields(b);if(!ctx.ids.includes(data.teamId))return fail('Equipa não autorizada',403);
+ try{
+ const ctx=await context();if(!ctx)return fail('Acesso negado',403);const b=await req.json();const data=fields(b);if(!ctx.ids.includes(data.teamId))return fail('Equipa não autorizada',403);
  const session=await prisma.trainingSession.create({data});return NextResponse.json({session},{status:201});
- }catch(e){return fail(e instanceof Error?e.message:'Dados inválidos',400)}
+ }catch(e){return mutationError(e)}
 }
 export async function PATCH(req:NextRequest){
- const ctx=await context();if(!ctx)return fail('Acesso negado',403);
  try{
+ const ctx=await context();if(!ctx)return fail('Acesso negado',403);
  const b=await req.json(),id=typeof b?.id==='string'?b.id:'';
  const old=id?await prisma.trainingSession.findUnique({where:{id}}):null;
  if(!old)return fail('Treino não encontrado',404);
@@ -76,9 +82,10 @@ export async function PATCH(req:NextRequest){
  }
  const data=fields({...b,teamId:old.teamId});
  const session=await prisma.trainingSession.update({where:{id},data});return NextResponse.json({session});
- }catch(e){return fail(e instanceof Error?e.message:'Dados inválidos',400)}
+ }catch(e){return mutationError(e)}
 }
 export async function DELETE(req:NextRequest){
+ try {
  const ctx=await context();if(!ctx)return fail('Acesso negado',403);
  const b=await req.json().catch(()=>null),id=typeof b?.id==='string'?b.id:'';
  const old=id?await prisma.trainingSession.findUnique({where:{id}}):null;
@@ -86,4 +93,5 @@ export async function DELETE(req:NextRequest){
  if(!ctx.ids.includes(old.teamId))return fail('Equipa não autorizada',403);
  await prisma.trainingSession.delete({where:{id}});
  return NextResponse.json({ok:true});
+ } catch(e) { console.error('Failed to delete training',e); return fail('Não foi possível eliminar o treino.',500); }
 }

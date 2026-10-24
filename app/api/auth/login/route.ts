@@ -9,7 +9,11 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const credentials = parseLoginCredentials(body);
   if (!credentials) return NextResponse.json({ error: 'Credenciais inválidas.' }, { status: 400 });
-  if(!await verifyTurnstile(body?.captchaToken, 'login'))return NextResponse.json({error:'Verificação de segurança inválida.'},{status:403});
+  try {
+    if(!await verifyTurnstile(body?.captchaToken, 'login'))return NextResponse.json({error:'Verificação de segurança inválida.'},{status:403});
+  } catch {
+    return NextResponse.json({error:'Verificação de segurança temporariamente indisponível.'},{status:503});
+  }
   const { email, password } = credentials;
   const ip = (request.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
   const key = createHash('sha256').update(email + ':' + ip).digest('hex');
