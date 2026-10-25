@@ -37,10 +37,11 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ pa
     if (!result || result.statusCode !== 200) return fail('Comprovativo não encontrado.', 404);
     const contentType = ['application/pdf','image/png','image/jpeg','image/webp'].includes(result.blob.contentType)
       ? result.blob.contentType : 'application/octet-stream';
+    const extension = contentType === 'application/pdf' ? 'pdf' : contentType === 'image/png' ? 'png' : contentType === 'image/jpeg' ? 'jpg' : contentType === 'image/webp' ? 'webp' : 'bin';
     return new NextResponse(result.stream, {
       headers: {
         'Content-Type': contentType,
-        'Content-Disposition': 'attachment; filename="comprovativo"',
+        'Content-Disposition': 'attachment; filename="comprovativo.' + extension + '"',
         'X-Content-Type-Options': 'nosniff',
         'Cache-Control': 'private, no-store',
         'Content-Security-Policy': 'sandbox',
