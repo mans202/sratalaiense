@@ -608,7 +608,7 @@ body {
 }
 .sra-form {
   display: grid;
-  gap: var(--sra-space-4);
+  gap: 16px;
   width: 100%;
   max-width: 420px;
 }
@@ -624,7 +624,7 @@ body {
   border: 1px solid var(--sra-line);
   border-radius: var(--sra-control-radius);
   padding: 10px 12px;
-  background: var(--sra-surface);
+  background: #fff;
   color: var(--sra-ink);
   font: inherit;
 }
@@ -756,17 +756,17 @@ body {
 
 /* v0.25 — bank statement preview uses SRA form, surface and spacing tokens */
 .sra-bank-preview {
-  margin-block: var(--sra-space-6);
-  padding: var(--sra-space-6);
+  margin-block: 24px;
+  padding: 24px;
   border: 1px solid var(--sra-line);
   border-radius: var(--sra-radius);
-  background: var(--sra-surface);
+  background: #fff;
   box-shadow: var(--sra-shadow);
 }
 .sra-bank-preview-scroll { overflow-x: auto; max-width: 100%; }
 .sra-bank-preview table { width: 100%; border-collapse: collapse; }
 .sra-bank-preview th, .sra-bank-preview td {
-  text-align: left; padding: var(--sra-space-3);
+  text-align: left; padding: 12px;
   border-bottom: 1px solid var(--sra-line);
 }
-@media (max-width: 700px) { .sra-bank-preview { padding: var(--sra-space-4); } }
+@media (max-width: 700px) { .sra-bank-preview { padding: 16px; } }
