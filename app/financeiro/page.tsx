@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
+type StatementRow = { date: string; reference: string; amountCents: number; duplicate?: boolean; suggestions?: { paymentId: string; athlete: string; description: string; confidence: 'reference' | 'amount' }[] };
 type Athlete = { id: string; name: string };
 type Payment = { id: string; amountCents: number; paidAt: string; method: string; hasReceipt: boolean; validationStatus: string; rejectionReason?: string | null };
 type Charge = { id: string; description: string; amountCents: number; paidCents: number; dueAt: string; status: string; payments: Payment[] };
@@ -24,6 +25,11 @@ async function responseJson(response: Response) {
 }
 
 export default function FinancePage() {
+  const [statementBusy, setStatementBusy] = useState(false);
+  const [statement, setStatement] = useState<StatementRow[]>([]);
+  const [statementRejected, setStatementRejected] = useState(0);
+  const [statementLoading, setStatementLoading] = useState(false);
+  const [statementError, setStatementError] = useState('');
   const [role, setRole] = useState('');
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [athleteId, setAthleteId] = useState('');
@@ -168,6 +174,39 @@ export default function FinancePage() {
     finally { setBusy(false); }
   }
 
+  async function previewStatement(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const file = (form.elements.namedItem('statement') as HTMLInputElement | null)?.files?.[0];
+    setStatement([]); setStatementRejected(0); setStatementError('');
+    if (!file || file.size > 512_000) { setStatementError('Seleciona um CSV com um máximo de 512 KB.'); return; }
+    setStatementLoading(true);
+    try {
+      const response = await fetch('/api/finance/bank-statement', {
+        method: 'POST', headers: { 'Content-Type': 'text/csv; charset=utf-8' }, body: await file.text(),
+      });
+      const result = await responseJson(response);
+      setStatement(result.rows); setStatementRejected(result.rejected);
+    } catch (error) {
+      setStatementError(error instanceof Error ? error.message : 'Não foi possível ler o extrato.');
+    } finally { setStatementLoading(false); }
+  }
+
+  async function confirmStatementMatch(row: StatementRow, paymentId: string) {
+    if (row.duplicate || statementBusy || !window.confirm('Confirmar esta transferência bancária? Esta ação altera o estado do pagamento.')) return;
+    setStatementBusy(true); setStatementError('');
+    try {
+      await responseJson(await fetch('/api/finance/reconciliation', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentId, bankReference: row.reference, amountCents: row.amountCents }),
+      }));
+      setStatement(rows => rows.map(item => item === row ? { ...item, suggestions: [] } : item));
+      await load(athleteId);
+      setNotice('Transferência confirmada e validada.');
+    } catch (error) { setStatementError(error instanceof Error ? error.message : 'Não foi possível reconciliar.'); }
+    finally { setStatementBusy(false); }
+  }
+
   const unpaid = charges.filter(c => c.status !== 'PAID' && c.status !== 'CANCELLED' && c.amountCents > c.paidCents);
   const withoutReceipt = charges.flatMap(c => c.payments.filter(p => !p.hasReceipt).map(p => ({ ...p, charge: c.description })));
   const field: React.CSSProperties = { display: 'grid', gap: 6 };
@@ -210,6 +249,25 @@ export default function FinancePage() {
         <label style={field}>Comprovativo<input style={input} type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e => setGuardianFile(e.target.files?.[0] || null)} /></label>
         <button type="submit" disabled={busy || !guardianChargeId || !guardianFile}>Enviar para validação</button>
       </form>
+    </section>}
+    {manager && <section className="sra-bank-preview" aria-label="Pré-visualização de extrato bancário">
+      <h2>Extrato bancário — pré-visualização</h2>
+      <p>Importa um CSV com as colunas data;referencia;valor. A leitura não confirma nem altera pagamentos.</p>
+      <form className="sra-form" onSubmit={previewStatement}>
+        <label className="sra-field" htmlFor="finance-bank-statement">Ficheiro CSV (máximo 512 KB)
+          <input id="finance-bank-statement" name="statement" type="file" accept=".csv,text/csv" required />
+        </label>
+        <button className="sra-button" type="submit" disabled={statementLoading}>{statementLoading ? 'A analisar…' : 'Pré-visualizar extrato'}</button>
+      </form>
+      {statementError && <p className="sra-status" data-variant="error" role="alert">{statementError}</p>}
+      {(statement.length > 0 || statementRejected > 0) && <div role="status" aria-live="polite">
+        <p>{statement.length} movimentos válidos; {statementRejected} rejeitados. Nenhum pagamento foi alterado.</p>
+        <div className="sra-bank-preview-scroll"><table>
+          <thead><tr><th>Data</th><th>Referência</th><th>Valor</th><th>Correspondência</th></tr></thead>
+          <tbody>{statement.slice(0, 100).map((row, index) => <tr key={index}><td>{row.date}</td><td>{row.reference}</td><td>{euro(row.amountCents)}</td><td>{row.duplicate ? 'Possível duplicado — bloqueado' : row.suggestions?.length ? row.suggestions.map(suggestion => <div key={suggestion.paymentId}><span>{suggestion.athlete} — {suggestion.description} ({suggestion.confidence === 'reference' ? 'referência exata' : 'apenas valor'})</span> <button type="button" disabled={statementBusy} onClick={() => void confirmStatementMatch(row, suggestion.paymentId)}>Confirmar individualmente</button></div>) : 'Sem correspondência'}</td></tr>)}</tbody>
+        </table></div>
+        {statement.length > 100 && <p>Apresentados os primeiros 100 movimentos de {statement.length}.</p>}
+      </div>}
     </section>}
     {manager && athleteId && <section aria-label="Gestão financeira">
       <form onSubmit={createCharge} style={form} aria-label="Criar cobrança">

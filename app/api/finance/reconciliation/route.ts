@@ -52,6 +52,10 @@ export async function POST(request: NextRequest) {
         where: { id: target.id },
         data: { validationStatus: 'CONFIRMED', reference: bankReference, validatedById: user.id, validatedAt: new Date(), rejectionReason: null },
       });
+      await tx.financeReconciliationEvent.create({ data: {
+        paymentId: target.id, actorId: user.id, bankReference,
+        amountCents: target.amountCents, action: 'CONFIRMED',
+      } });
       const paid = confirmed + target.amountCents;
       await tx.financeCharge.update({
         where: { id: charge.id },

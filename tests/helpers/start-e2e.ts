@@ -123,6 +123,18 @@ async function main() {
         res.end(JSON.stringify({ paymentId: payment.id, chargeId: charge.id, reference, amountCents: 2500 }));
         return;
       }
+      if (url.pathname === "/__test__/reconciliation-audit" && req.method === "GET") {
+        const paymentId = url.searchParams.get("paymentId") || "";
+        const events = await db.prisma.financeReconciliationEvent.findMany({
+          where: { paymentId }, select: { action: true, actorId: true, amountCents: true, bankReference: true },
+        });
+        const payment = await db.prisma.financePayment.findUnique({
+          where: { id: paymentId }, select: { validationStatus: true },
+        });
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ events, payment }));
+        return;
+      }
       if (url.pathname === "/__test__/email-preview") {
         const { institutionalEmail } = await import("../../lib/email/template");
         res.setHeader("Content-Type", "text/html; charset=utf-8");

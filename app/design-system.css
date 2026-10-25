@@ -608,7 +608,7 @@ body {
 }
 .sra-form {
   display: grid;
-  gap: var(--sra-space-4);
+  gap: 16px;
   width: 100%;
   max-width: 420px;
 }
@@ -624,7 +624,7 @@ body {
   border: 1px solid var(--sra-line);
   border-radius: var(--sra-control-radius);
   padding: 10px 12px;
-  background: var(--sra-surface);
+  background: #fff;
   color: var(--sra-ink);
   font: inherit;
 }
@@ -716,3 +716,57 @@ body {
   .app-sidebar .sidebar-link { width: 100%; }
   .app-topbar { min-height: 60px; }
 }
+
+/* v0.25 — mobile off-canvas sidebar, using the existing SRA design tokens */
+.mobile-nav-backdrop { display: none; }
+@media (max-width: 700px) {
+  .mobile-nav-bar { position: sticky; top: 0; z-index: 102; }
+  .mobile-nav-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 100;
+    width: 100%; height: 100dvh; padding: 0; border: 0;
+    background: rgba(8, 29, 22, .62); cursor: pointer;
+  }
+  .app-sidebar {
+    display: flex; position: fixed; top: 0; bottom: 0; left: 0;
+    width: min(320px, 86vw); height: 100dvh; max-height: 100dvh;
+    z-index: 101; overflow: hidden;
+    transform: translateX(-105%);
+    visibility: hidden; pointer-events: none;
+    transition: transform .22s ease, visibility .22s ease;
+    box-shadow: 8px 0 32px rgba(0,0,0,.18);
+  }
+  .app-sidebar.mobile-nav-open {
+    display: flex; transform: translateX(0);
+    visibility: visible; pointer-events: auto;
+  }
+  .app-sidebar .sidebar-brand { padding: 20px 16px; }
+  .app-sidebar .sidebar-nav {
+    flex: 1 1 auto; min-height: 0; max-height: none;
+    flex-direction: column; overflow-y: auto; overflow-x: hidden;
+    overscroll-behavior: contain; padding: 12px;
+  }
+  .app-sidebar .sidebar-heading, .app-sidebar .sidebar-bottom { display: block; }
+  .app-sidebar .sidebar-link { flex: none; width: 100%; white-space: normal; }
+  .app-sidebar .sidebar-icon { width: 22px; font-size: 1.2rem; }
+  .app-sidebar .sidebar-bottom { flex: 0 0 auto; }
+}
+@media (max-width: 700px) and (prefers-reduced-motion: reduce) {
+  .app-sidebar { transition: none; }
+}
+
+/* v0.25 — bank statement preview uses SRA form, surface and spacing tokens */
+.sra-bank-preview {
+  margin-block: 24px;
+  padding: 24px;
+  border: 1px solid var(--sra-line);
+  border-radius: var(--sra-radius);
+  background: #fff;
+  box-shadow: var(--sra-shadow);
+}
+.sra-bank-preview-scroll { overflow-x: auto; max-width: 100%; }
+.sra-bank-preview table { width: 100%; border-collapse: collapse; }
+.sra-bank-preview th, .sra-bank-preview td {
+  text-align: left; padding: 12px;
+  border-bottom: 1px solid var(--sra-line);
+}
+@media (max-width: 700px) { .sra-bank-preview { padding: 16px; } }

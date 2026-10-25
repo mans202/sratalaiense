@@ -39,6 +39,7 @@ model User {
   financeRecordedPayments FinancePayment[] @relation("FinancePaymentRecorder")
   submittedFinancePayments FinancePayment[] @relation("FinancePaymentSubmitter")
   validatedFinancePayments FinancePayment[] @relation("FinancePaymentValidator")
+  financeReconciliationEvents FinanceReconciliationEvent[]
   announcementRevisions AnnouncementRevision[]
 }
 
@@ -458,6 +459,7 @@ model FinancePayment {
   createdAt DateTime @default(now())
   @@index([chargeId,paidAt])
   @@index([validationStatus,createdAt])
+  reconciliationEvents FinanceReconciliationEvent[]
   @@unique([recordedById,idempotencyKey])
 }
 
@@ -478,4 +480,20 @@ model FinanceRecurrence {
   updatedAt DateTime @updatedAt
   charges FinanceCharge[]
   @@index([athleteId,startsOn,endsOn])
+}
+
+model FinanceReconciliationEvent {
+  id String @id @default(cuid())
+  paymentId String
+  payment FinancePayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  actorId String
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  bankReference String @db.VarChar(120)
+  amountCents Int
+  action String @db.VarChar(30)
+  createdAt DateTime @default(now())
+
+  @@index([paymentId,createdAt])
+  @@index([actorId,createdAt])
+  @@index([bankReference])
 }
