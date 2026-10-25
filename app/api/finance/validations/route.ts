@@ -10,13 +10,14 @@ export async function GET() {
   if (!canValidateFinancePayment(user.role)) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
   const payments = await prisma.financePayment.findMany({
     where: { validationStatus: 'PENDING' },
-    select: { id: true, amountCents: true, paidAt: true, method: true,
-      charge: { select: { id: true, description: true, athlete: { select: { id: true, name: true } } } },
+    select: { id: true, amountCents: true, paidAt: true, method: true, reference: true,
+      charge: { select: { id: true, description: true, period: true, athlete: { select: { id: true, name: true } } } },
       submittedBy: { select: { name: true, email: true } },
       receiptBlobPath: true },
     orderBy: { createdAt: 'asc' }, take: 200,
   });
-  return NextResponse.json({ payments: payments.map(({ receiptBlobPath, ...p }) => ({ ...p, hasReceipt: !!receiptBlobPath })) });
+  const monthLabel = (period: string) => new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(period + '-01T00:00:00Z'));
+  return NextResponse.json({ payments: payments.map(({ receiptBlobPath, ...p }) => ({ ...p, charge: { ...p.charge, description: p.charge.period && !p.charge.description.toLocaleLowerCase('pt-PT').includes(monthLabel(p.charge.period)) ? `${p.charge.description} — ${monthLabel(p.charge.period)}` : p.charge.description }, hasReceipt: !!receiptBlobPath })) });
 }
 
 export async function POST(request: NextRequest) {

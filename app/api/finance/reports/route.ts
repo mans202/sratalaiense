@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { currentUser } from '../../../../lib/session';
 import { canManageFinance } from '../../../../lib/finance-policy';
+import { financeReportRows } from '../../../../lib/finance-report';
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,28 +18,22 @@ export async function GET(request: NextRequest) {
         id: true, athleteId: true, description: true, period: true, amountCents: true,
         dueAt: true, status: true, recurrenceId: true,
         athlete: { select: { name: true } },
+        recurrence: { select: { season: true } },
         payments: { select: { amountCents: true, validationStatus: true } },
       },
       orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
       take: 5000,
     });
-    const today = new Date();
-    const rows = charges.map(({ athlete, payments, ...charge }) => {
-      const paidCents = payments.filter(p => p.validationStatus === 'CONFIRMED').reduce((sum, p) => sum + p.amountCents, 0);
-      const pendingCents = payments.filter(p => p.validationStatus === 'PENDING').reduce((sum, p) => sum + p.amountCents, 0);
-      const outstandingCents = charge.status === 'CANCELLED' ? 0 : Math.max(0, charge.amountCents - paidCents);
-      return {
-        ...charge, athleteName: athlete.name, paidCents, pendingCents, outstandingCents,
-        overdue: charge.status !== 'CANCELLED' && charge.dueAt < today && outstandingCents > 0,
-      };
-    });
+    const rows = financeReportRows(charges.map(({ athlete, recurrence, ...charge }) => ({ ...charge, season: recurrence?.season || null, athleteName: athlete.name })));
     const totals = rows.reduce((t, row) => ({
       billedCents: t.billedCents + (row.status === 'CANCELLED' ? 0 : row.amountCents),
       paidCents: t.paidCents + row.paidCents,
       pendingCents: t.pendingCents + row.pendingCents,
       outstandingCents: t.outstandingCents + row.outstandingCents,
+      dueCents: t.dueCents + row.dueCents,
+      futureCents: t.futureCents + row.futureCents,
       overdueCents: t.overdueCents + (row.overdue ? row.outstandingCents : 0),
-    }), { billedCents: 0, paidCents: 0, pendingCents: 0, outstandingCents: 0, overdueCents: 0 });
+    }), { billedCents: 0, paidCents: 0, pendingCents: 0, outstandingCents: 0, dueCents: 0, futureCents: 0, overdueCents: 0 });
     return NextResponse.json({ totals, rows, truncated: charges.length === 5000 }, {
       headers: { 'Cache-Control': 'private, no-store' },
     });

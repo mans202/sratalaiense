@@ -2,6 +2,7 @@
 import { createServer, request as proxyRequest } from "node:http";
 import { spawn } from "node:child_process";
 import { SignJWT } from "jose";
+import { randomUUID } from "node:crypto";
 import { createTestDatabase } from "./test-database";
 import { createWriteStream, mkdirSync } from "node:fs";
 async function main() {
@@ -105,6 +106,21 @@ async function main() {
           Location: role === "GUARDIAN" ? "/notificacoes" : "/avisos",
         });
         res.end();
+        return;
+      }
+      if (url.pathname === "/__test__/pending-bank-transfer" && req.method === "POST") {
+        const reference = "BANK-" + randomUUID().slice(0, 12);
+        const charge = await db.prisma.financeCharge.create({
+          data: { athleteId: "athlete-a", description: "Transferência QA " + reference,
+            amountCents: 2500, dueAt: new Date("2026-10-08T12:00:00Z"), status: "OPEN" },
+        });
+        const payment = await db.prisma.financePayment.create({
+          data: { chargeId: charge.id, amountCents: 2500, method: "BANK_TRANSFER",
+            paidAt: new Date(), reference: null, validationStatus: "PENDING",
+            recordedById: "test-admin", submittedById: "test-guardian" },
+        });
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ paymentId: payment.id, chargeId: charge.id, reference, amountCents: 2500 }));
         return;
       }
       if (url.pathname === "/__test__/email-preview") {
