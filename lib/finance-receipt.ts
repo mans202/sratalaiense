@@ -1,4 +1,4 @@
-export const MAX_FINANCE_RECEIPT_BYTES = 5 * 1024 * 1024;
+export const MAX_FINANCE_RECEIPT_BYTES = 4 * 1024 * 1024;
 
 export type ReceiptMime = 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp';
 
