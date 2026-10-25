@@ -1,10 +1,10 @@
 import test, { before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestDatabase } from '../helpers/test-database';
-import { recordFinancePayment } from '../../lib/finance-payment';
+let recordFinancePayment: typeof import('../../lib/finance-payment').recordFinancePayment;
 
 let db: Awaited<ReturnType<typeof createTestDatabase>>;
-before(async () => { db = await createTestDatabase(); });
+before(async () => { db = await createTestDatabase(); recordFinancePayment = (await import('../../lib/finance-payment')).recordFinancePayment; });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
   await db.prisma.financePayment.deleteMany();
