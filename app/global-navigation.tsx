@@ -1,4 +1,5 @@
 import Link from "next/link";
+import MobileNavigation from "./mobile-navigation";
 import PublicBrandImage from "./components/public-brand-image";
 import { publicAssets } from "../lib/public-assets";
 import { sessionContext } from "../lib/session";
@@ -15,6 +16,7 @@ const icons: { [key: string]: string } = {
   users: "♙",
   notifications: "◉",
   login: "→",
+  finance: "€",
 };
 function NavItem({
   href,
@@ -47,7 +49,8 @@ export default async function GlobalNavigation() {
       : [];
   return (
     <>
-      <aside className="app-sidebar" aria-label="Menu da plataforma">
+      <MobileNavigation />
+      <aside className="app-sidebar" id="sra-mobile-navigation" aria-label="Menu da plataforma">
         <div className="sidebar-brand">
           <Link href="/" aria-label="SR Atalaiense — início">
             <PublicBrandImage
@@ -115,6 +118,12 @@ export default async function GlobalNavigation() {
                 icon="history"
                 label="Histórico dos atletas"
               />
+            </>
+          )}
+          {user && ["ADMIN", "COORDINATOR", "GUARDIAN"].includes(user.role) && (
+            <>
+              <div className="sidebar-heading">FINANCEIRO</div>
+              <NavItem href="/financeiro" icon="finance" label={user.role === "GUARDIAN" ? "Os meus pagamentos" : "Cobranças e pagamentos"} />
             </>
           )}
           {["ADMIN", "COORDINATOR"].includes(user?.role || "") && (

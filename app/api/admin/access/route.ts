@@ -10,6 +10,7 @@ export async function PATCH(req:NextRequest){
   const target=await prisma.user.findUnique({where:{id:b.id},select:{id:true,role:true,isActive:true}});
   if(!target)return NextResponse.json({error:'Utilizador não encontrado'},{status:404});
   if(target.role!=='GUARDIAN')return NextResponse.json({error:'Esta ação está disponível apenas para encarregados de educação'},{status:403});
+  if(target.id===admin.id)return NextResponse.json({error:'Não podes alterar o teu próprio acesso'},{status:403});
   const user=await prisma.user.update({where:{id:b.id},data:{isActive:b.isActive},select:{id:true,isActive:true}});
   return NextResponse.json({user});
  }
