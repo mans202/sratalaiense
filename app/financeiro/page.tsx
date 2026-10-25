@@ -188,6 +188,13 @@ export default function FinancePage() {
     </section>}
     {!loading && athletes.length === 0 && !error && <p>Não existem atletas disponíveis para consulta.</p>}
 
+    {role === 'GUARDIAN' && <aside aria-label="Instruções de pagamento">
+      <h2>Pagamento de mensalidades</h2>
+      <p>Beneficiário: <strong>TALENT IS BACK UNIP LDA</strong></p>
+      <p>IBAN: <strong>PT50 0033 0000 4584 1202 5505</strong></p>
+      <p>Pagamento até ao dia 8 de cada mês. Identifica o nome do atleta na transferência.</p>
+      <p>Comprovativos: <a href="mailto:sociedaderecreativaatalaiense@gmail.com">sociedaderecreativaatalaiense@gmail.com</a></p>
+    </aside>}
     {role === 'GUARDIAN' && athleteId && <section aria-label="Enviar comprovativo">
       <form onSubmit={submitGuardianPayment} style={form}>
         <h2>Submeter pagamento para validação</h2>
