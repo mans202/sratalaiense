@@ -216,7 +216,7 @@ export default function FinancePage() {
       <form onSubmit={createSeason} style={form} aria-label="Criar mensalidades da época">
         <h2>Mensalidades recorrentes da época</h2>
         <label style={field}>Época<input style={input} required value={season} onChange={e => setSeason(e.target.value)} /></label>
-        <label style={field}>Descrição<input style={input} required value={description} onChange={e => setDescription(e.target.value)} /></label>
+        <label style={field}>Descrição da mensalidade<input style={input} required value={description} onChange={e => setDescription(e.target.value)} /></label>
         <label style={field}>Mensalidade (€)<input style={input} required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>
         <label style={field}>Primeiro mês<input style={input} type="month" required value={seasonStart} onChange={e => setSeasonStart(e.target.value)} /></label>
         <label style={field}>Último mês<input style={input} type="month" required value={seasonEnd} onChange={e => setSeasonEnd(e.target.value)} /></label>
