@@ -14,8 +14,8 @@ export async function GET(request:NextRequest) {
    ? await prisma.guardianLink.findMany({where:{userId:user.id},select:{athleteId:true}})
    : [];
   if(!canViewAthleteFinance(user.role,linked.map(x=>x.athleteId),athleteId))return fail('Acesso negado.',403);
-  const charges=await prisma.financeCharge.findMany({where:{athleteId},include:{payments:{select:{id:true,amountCents:true,paidAt:true,method:true}}},orderBy:{dueAt:'desc'},take:100});
-  return NextResponse.json({charges:charges.map(({payments,...charge})=>({...charge,paidCents:payments.reduce((sum,p)=>sum+p.amountCents,0),payments}))});
+  const charges=await prisma.financeCharge.findMany({where:{athleteId},include:{payments:{select:{id:true,amountCents:true,paidAt:true,method:true,receiptBlobPath:true}}},orderBy:{dueAt:'desc'},take:100});
+  return NextResponse.json({charges:charges.map(({payments,...charge})=>({...charge,paidCents:payments.reduce((sum,p)=>sum+p.amountCents,0),payments:payments.map(({receiptBlobPath,...payment})=>({...payment,hasReceipt:!!receiptBlobPath}))}))});
  }catch(e){console.error('Finance list error',e);return fail('Serviço financeiro indisponível.',503)}
 }
 export async function POST(request:NextRequest) {
