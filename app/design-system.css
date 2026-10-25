@@ -693,3 +693,26 @@ body {
 .impersonation-banner button {
   min-height: 44px;
 }
+
+
+/* v0.22: mobile hamburger navigation, accessible by keyboard and touch */
+.mobile-nav-bar { display: none; }
+@media (max-width: 700px) {
+  .mobile-nav-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #06452e; color: white; padding: 10px 16px; min-height: 60px;
+    position: relative; z-index: 12;
+  }
+  .mobile-nav-title { font-weight: 800; letter-spacing: .02em; }
+  .mobile-nav-toggle {
+    min-width: 92px; min-height: 44px; display: inline-flex;
+    align-items: center; justify-content: center; gap: 9px;
+    border: 1px solid #91c4a6; border-radius: 10px;
+    color: #fff; background: #075e3c; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .app-sidebar { display: none; position: relative; height: auto; width: 100%; z-index: 11; }
+  .app-sidebar.mobile-nav-open { display: flex; }
+  .app-sidebar .sidebar-nav { max-height: min(68vh, 650px); overflow-y: auto; }
+  .app-sidebar .sidebar-link { width: 100%; }
+  .app-topbar { min-height: 60px; }
+}
