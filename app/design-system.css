@@ -753,3 +753,20 @@ body {
 @media (max-width: 700px) and (prefers-reduced-motion: reduce) {
   .app-sidebar { transition: none; }
 }
+
+/* v0.25 — bank statement preview uses SRA form, surface and spacing tokens */
+.sra-bank-preview {
+  margin-block: var(--sra-space-6);
+  padding: var(--sra-space-6);
+  border: 1px solid var(--sra-line);
+  border-radius: var(--sra-radius);
+  background: var(--sra-surface);
+  box-shadow: var(--sra-shadow);
+}
+.sra-bank-preview-scroll { overflow-x: auto; max-width: 100%; }
+.sra-bank-preview table { width: 100%; border-collapse: collapse; }
+.sra-bank-preview th, .sra-bank-preview td {
+  text-align: left; padding: var(--sra-space-3);
+  border-bottom: 1px solid var(--sra-line);
+}
+@media (max-width: 700px) { .sra-bank-preview { padding: var(--sra-space-4); } }
