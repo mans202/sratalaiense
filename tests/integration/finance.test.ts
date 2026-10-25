@@ -7,6 +7,7 @@ let db: Awaited<ReturnType<typeof createTestDatabase>>;
 before(async () => { db = await createTestDatabase(); recordFinancePayment = (await import('../../lib/finance-payment')).recordFinancePayment; });
 after(async () => { await db?.close(); });
 beforeEach(async () => {
+  await db.client.query('TRUNCATE "FinanceReconciliationEvent"');
   await db.prisma.financePayment.deleteMany();
   await db.prisma.financeCharge.deleteMany();
 });
