@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { put, head } from "@vercel/blob";
 import sharp from "sharp";
+import { z } from "zod";
 import { createHash } from "node:crypto";
 import { currentUser } from "../../../../lib/session";
 import {
@@ -45,8 +46,9 @@ export async function POST(req: NextRequest) {
     const form = await req.formData(),
       file = form.get("file"),
       kind = form.get("kind");
+    const parsedKind = z.enum(["logo", "sponsor"]).safeParse(kind);
     if (
-      !validPublicImageKind(kind) ||
+      !parsedKind.success ||
       !(file instanceof File) ||
       file.size < 1 ||
       file.size > 5 * 1024 * 1024
@@ -73,14 +75,16 @@ export async function POST(req: NextRequest) {
       .png()
       .toBuffer();
     const digest = createHash("sha256").update(body).digest("hex");
-    const path = "brand/v020/" + kind + "-" + digest + ".png";
-    if (!approvedPublicStoreToken(process.env.BLOB_READ_WRITE_TOKEN))
+    const path = "brand/v020/" + parsedKind.data + "-" + digest + ".png";
+    const token = process.env.BLOB_READ_WRITE_TOKEN;
+    if (!approvedPublicStoreToken(token))
       throw new Error("Approved public store token is not configured.");
     let url: string;
     try {
       url = (
         await put(path, body, {
           access: "public",
+          token,
           addRandomSuffix: false,
           allowOverwrite: false,
           contentType: "image/png",
@@ -88,7 +92,7 @@ export async function POST(req: NextRequest) {
       ).url;
     } catch (error) {
       try {
-        url = (await head(path)).url;
+        url = (await head(path, { token })).url;
       } catch {
         throw error;
       }
