@@ -29,7 +29,7 @@ function parseCents(raw: string): number | null {
   return Number.isSafeInteger(cents) && cents > 0 && cents <= 100_000_000 ? cents : null;
 }
 function validCalendarDate(date: string): boolean {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return false;
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date)) return false;
   const parsed = new Date(date + 'T00:00:00Z');
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 }
