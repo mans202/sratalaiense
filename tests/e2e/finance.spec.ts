@@ -52,7 +52,7 @@ test('guardian access is scoped, coach is denied and private upload fails closed
 
 test('finance rejects duplicate requests, cross-origin writes and unsafe receipts', async ({ page }) => {
   await login(page, 'ADMIN');
-  const chargeResponse = await page.request.post('/api/finance', { data: { athleteId: 'athlete-a', description: 'Quota segura ' + randomUUID(), amountCents: 1000, dueAt: '2026-11-15' } });
+  const chargeResponse = await page.request.post('/api/finance', { headers: { 'Idempotency-Key': randomUUID() }, data: { athleteId: 'athlete-a', description: 'Quota segura ' + randomUUID(), amountCents: 1000, dueAt: '2026-11-15' } });
   expect(chargeResponse.status()).toBe(201);
   const { charge } = await chargeResponse.json();
   const key = randomUUID();
