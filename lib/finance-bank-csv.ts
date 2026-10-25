@@ -28,6 +28,11 @@ function parseCents(raw: string): number | null {
   const cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
   return Number.isSafeInteger(cents) && cents > 0 && cents <= 100_000_000 ? cents : null;
 }
+function validCalendarDate(date: string): boolean {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return false;
+  const parsed = new Date(date + 'T00:00:00Z');
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
 export function previewBankStatementCsv(input: string): BankStatementPreview {
   if (new TextEncoder().encode(input).byteLength > MAX_BYTES) throw new Error('CSV_TOO_LARGE');
   const lines = input.replace(/^\uFEFF/, '').split(/\r?\n/).filter(line => line.trim());
@@ -44,7 +49,7 @@ export function previewBankStatementCsv(input: string): BankStatementPreview {
     if (!cells || cells.length !== headers.length) { rejected++; continue; }
     const date = cells[dateIndex], reference = cells[refIndex].toUpperCase().replace(/\s+/g, ' ').trim();
     const amountCents = parseCents(cells[amountIndex]);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) !== date ||
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !validCalendarDate(date) ||
         !/^[A-Z0-9 ._/-]{6,120}$/.test(reference) || amountCents === null) { rejected++; continue; }
     rows.push({ date, reference, amountCents });
   }
