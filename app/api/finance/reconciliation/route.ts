@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
       });
       if (!payment) return 'NOT_FOUND';
       // Serialise attempts using the same reference even across different charges.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${bankReference})::bigint)`;
+      await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtext(${bankReference})::bigint)) AS lock_result`;
       await tx.$queryRaw`SELECT "id" FROM "FinanceCharge" WHERE "id" = ${payment.chargeId} FOR UPDATE`;
       const charge = await tx.financeCharge.findUnique({
         where: { id: payment.chargeId },
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
       // Preserve guardian-submitted references; never silently overwrite them.
       if (target.reference && normalizeBankReference(target.reference) !== bankReference) return 'REFERENCE';
       const alreadyMatched = await tx.financePayment.findFirst({
-        where: { id: { not: target.id }, method: 'BANK_TRANSFER', validationStatus: 'CONFIRMED', reference: bankReference },
+        where: { id: { not: target.id }, method: 'BANK_TRANSFER', validationStatus: 'CONFIRMED', reference: { equals: bankReference, mode: 'insensitive' } },
         select: { id: true },
       });
       if (alreadyMatched) return 'DUPLICATE';
