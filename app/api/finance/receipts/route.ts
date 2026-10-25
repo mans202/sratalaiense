@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     if (typeof paymentId !== 'string' || !paymentId.trim() || !(file instanceof File))
       return fail('Pagamento e ficheiro obrigatórios.', 400);
     if (file.size < 1 || file.size > MAX_FINANCE_RECEIPT_BYTES)
-      return fail('Ficheiro inválido ou superior a 5 MB.', 400);
+      return fail('Ficheiro inválido ou superior a 4 MB.', 400);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const mime = detectReceiptMime(bytes);
     if (!mime || mime !== file.type)
