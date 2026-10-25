@@ -18,12 +18,13 @@ export async function GET(request: NextRequest) {
         id: true, athleteId: true, description: true, period: true, amountCents: true,
         dueAt: true, status: true, recurrenceId: true,
         athlete: { select: { name: true } },
+        recurrence: { select: { season: true } },
         payments: { select: { amountCents: true, validationStatus: true } },
       },
       orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
       take: 5000,
     });
-    const rows = financeReportRows(charges.map(({ athlete, ...charge }) => ({ ...charge, athleteName: athlete.name })));
+    const rows = financeReportRows(charges.map(({ athlete, recurrence, ...charge }) => ({ ...charge, season: recurrence?.season || null, athleteName: athlete.name })));
     const totals = rows.reduce((t, row) => ({
       billedCents: t.billedCents + (row.status === 'CANCELLED' ? 0 : row.amountCents),
       paidCents: t.paidCents + row.paidCents,
