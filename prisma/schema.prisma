@@ -402,6 +402,7 @@ model FinanceCharge {
   athleteId String
   athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Restrict)
   description String @db.VarChar(180)
+  idempotencyKey String? @unique @db.VarChar(100)
   period String? @db.VarChar(7)
   amountCents Int
   currency String @default("EUR") @db.VarChar(3)
