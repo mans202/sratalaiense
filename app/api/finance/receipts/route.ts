@@ -1,3 +1,4 @@
+import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { NextRequest, NextResponse } from 'next/server';
 import { put, del } from '@vercel/blob';
 import { randomUUID } from 'node:crypto';
@@ -14,8 +15,7 @@ export async function POST(request: NextRequest) {
     const user = await currentUser();
     if (!user) return fail('Não autenticado.', 401);
     if (!canManageFinance(user.role)) return fail('Acesso negado.', 403);
-    const origin = request.headers.get('origin');
-    if (origin && origin !== new URL(request.url).origin) return fail('Origem não autorizada.', 403);
+    if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
     if (request.headers.get('x-sra-finance-upload') !== '1') return fail('Pedido não autorizado.', 403);
     if (Number(request.headers.get('content-length') || 0) > MAX_FINANCE_RECEIPT_BYTES + 1024 * 1024)
       return fail('Ficheiro demasiado grande.', 413);
