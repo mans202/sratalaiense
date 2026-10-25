@@ -1,0 +1,53 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { get } from '@vercel/blob';
+import { prisma } from '../../../../../lib/db';
+import { currentUser } from '../../../../../lib/session';
+import { canManageFinance } from '../../../../../lib/finance-policy';
+
+export const runtime = 'nodejs';
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { 'Cache-Control': 'private, no-store' } });
+
+export async function GET(_request: NextRequest, context: { params: Promise<{ paymentId: string }> }) {
+  try {
+    const user = await currentUser();
+    if (!user) return fail('Não autenticado.', 401);
+    const { paymentId } = await context.params;
+    if (!paymentId || user.role === 'COACH') return fail('Comprovativo não encontrado.', 404);
+
+    const payment = await prisma.financePayment.findUnique({
+      where: { id: paymentId },
+      select: { receiptBlobPath: true, charge: { select: { athleteId: true } } },
+    });
+    if (!payment || !payment.receiptBlobPath) return fail('Comprovativo não encontrado.', 404);
+    if (!canManageFinance(user.role)) {
+      if (user.role !== 'GUARDIAN') return fail('Comprovativo não encontrado.', 404);
+      const link = await prisma.guardianLink.findUnique({
+        where: { userId_athleteId: { userId: user.id, athleteId: payment.charge.athleteId } },
+        select: { athleteId: true },
+      });
+      if (!link) return fail('Comprovativo não encontrado.', 404);
+    }
+    if (!payment.receiptBlobPath.startsWith('finance/receipts/' + paymentId + '/'))
+      return fail('Comprovativo não encontrado.', 404);
+    const token = process.env.FINANCE_PRIVATE_BLOB_READ_WRITE_TOKEN;
+    if (!token || token === process.env.BLOB_READ_WRITE_TOKEN)
+      return fail('Armazenamento privado não configurado.', 503);
+
+    const result = await get(payment.receiptBlobPath, { access: 'private', token });
+    if (!result || result.statusCode !== 200) return fail('Comprovativo não encontrado.', 404);
+    const contentType = ['application/pdf','image/png','image/jpeg','image/webp'].includes(result.blob.contentType)
+      ? result.blob.contentType : 'application/octet-stream';
+    return new NextResponse(result.stream, {
+      headers: {
+        'Content-Type': contentType,
+        'Content-Disposition': 'attachment; filename="comprovativo"',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'private, no-store',
+        'Content-Security-Policy': 'sandbox',
+      },
+    });
+  } catch (error) {
+    console.error('[finance-receipt] download_failed', { type: error instanceof Error ? error.name : 'UnknownError' });
+    return fail('Não foi possível obter o comprovativo.', 503);
+  }
+}
