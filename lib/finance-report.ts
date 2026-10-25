@@ -9,7 +9,9 @@ export function financeReportRows<T extends FinanceReportCharge>(charges: T[], t
     const paidCents = payments.filter(p => p.validationStatus === 'CONFIRMED').reduce((sum, p) => sum + p.amountCents, 0);
     const pendingCents = payments.filter(p => p.validationStatus === 'PENDING').reduce((sum, p) => sum + p.amountCents, 0);
     const outstandingCents = charge.status === 'CANCELLED' ? 0 : Math.max(0, charge.amountCents - paidCents);
-    return { ...charge, description: charge.period && !charge.description.toLocaleLowerCase('pt-PT').includes(monthLabel(charge.period)) ? `${charge.description} — ${monthLabel(charge.period)}` : charge.description, paidCents, pendingCents, outstandingCents,
-      overdue: charge.status !== 'CANCELLED' && charge.dueAt < today && outstandingCents > 0 };
+    const futureCents = charge.status === 'PENDING' && charge.period && charge.period > today.toISOString().slice(0, 7) ? outstandingCents : 0;
+    const dueCents = outstandingCents - futureCents;
+    return { ...charge, description: charge.period && !charge.description.toLocaleLowerCase('pt-PT').includes(monthLabel(charge.period)) ? `${charge.description} — ${monthLabel(charge.period)}` : charge.description, paidCents, pendingCents, outstandingCents, dueCents, futureCents,
+      overdue: charge.status !== 'CANCELLED' && charge.dueAt < today && dueCents > 0 };
   });
 }
