@@ -10,5 +10,5 @@
       ]
     }
   },
-  "crons": [{ "path": "/api/email/worker", "schedule": "0 7 * * *" }]
+  "crons": [{ "path": "/api/email/worker", "schedule": "0 7 * * *" }, { "path": "/api/finance/monthly-worker", "schedule": "0 1 1 * *" }]
 }

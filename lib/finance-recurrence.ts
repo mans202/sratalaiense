@@ -29,3 +29,10 @@ export function seasonMonths(start: string, end: string): string[] {
   if (months[months.length - 1] !== end) throw new Error('Season exceeds 24 months');
   return months;
 }
+
+/** UTC calendar-month cutoff: only unpaid pending charges can become due. */
+export function duePeriods(now = new Date()): string {
+  const current = now.toISOString().slice(0, 7);
+  if (Number.isNaN(now.getTime())) throw new Error('Invalid date');
+  return current;
+}

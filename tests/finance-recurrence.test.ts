@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monthState, seasonMonths, PAYMENT_DETAILS } from '../lib/finance-recurrence';
+import { monthState, seasonMonths, duePeriods, PAYMENT_DETAILS } from '../lib/finance-recurrence';
 import { canManageFinance, canSubmitFinanceReceipt, canValidateFinancePayment, countsTowardsPaidBalance } from '../lib/finance-policy';
 
 test('future months are pending, current and past months are open', () => {
@@ -31,4 +31,10 @@ test('administrative has coordinator-equivalent finance permissions', () => {
   assert.equal(countsTowardsPaidBalance('REJECTED'), false);
   assert.equal(countsTowardsPaidBalance('CONFIRMED'), true);
   assert.equal(PAYMENT_DETAILS.dueDay, 8);
+});
+
+test('activation cutoff advances at the UTC month boundary', () => {
+  assert.equal(duePeriods(new Date('2026-10-31T23:59:59Z')), '2026-10');
+  assert.equal(duePeriods(new Date('2026-11-01T00:00:00Z')), '2026-11');
+  assert.throws(() => duePeriods(new Date(NaN)));
 });
