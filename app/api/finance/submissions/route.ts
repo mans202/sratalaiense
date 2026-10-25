@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     const result = await prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT "id" FROM "FinanceCharge" WHERE "id" = ${chargeId} FOR UPDATE`;
       const charge = await tx.financeCharge.findUnique({ where: { id: chargeId }, include: { payments: { select: { amountCents: true, validationStatus: true } } } });
-      if (!charge || charge.status === 'CANCELLED') throw new Error('INVALID_CHARGE');
+      if (!charge || charge.status === 'CANCELLED' || (charge.recurrenceId && charge.period && charge.period > new Date().toISOString().slice(0, 7))) throw new Error('INVALID_CHARGE');
       const committed = charge.payments.filter(p => p.validationStatus !== 'REJECTED').reduce((sum, p) => sum + p.amountCents, 0);
       if (amount > charge.amountCents - committed) throw new Error('INVALID_BALANCE');
       return tx.financePayment.create({ data: {
