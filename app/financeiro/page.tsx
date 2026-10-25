@@ -102,6 +102,16 @@ export default function FinancePage() {
     finally { setBusy(false); }
   }
 
+  async function activateDueMonths() {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const result = await responseJson(await fetch('/api/finance/activate-month', { method: 'POST' }));
+      await load(athleteId);
+      setNotice(result.updated ? `${result.updated} mensalidade(s) passaram a «Por pagar».` : 'Mensalidades atualizadas. Não existem novos meses a ativar.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível atualizar mensalidades.'); }
+    finally { setBusy(false); }
+  }
+
   async function createSeason(e: FormEvent) {
     e.preventDefault();
     const amountCents = cents(amount);
@@ -278,6 +288,11 @@ export default function FinancePage() {
         <label style={field}>Período (opcional)<input style={input} type="month" value={period} onChange={e => setPeriod(e.target.value)} /></label>
         <button style={{ minHeight: 44 }} type="submit" disabled={busy}> {busy ? 'A guardar…' : 'Criar cobrança'}</button>
       </form>
+      <div className="sra-form" aria-label="Ativação mensal de cobranças">
+        <h2>Atualização mensal</h2>
+        <p>Ativa apenas as mensalidades vencidas do mês corrente ou anteriores. Os meses futuros continuam pendentes; os pagamentos existentes não são alterados.</p>
+        <button className="sra-button" type="button" disabled={busy} onClick={() => void activateDueMonths()}>{busy ? 'A atualizar…' : 'Atualizar mensalidades do mês'}</button>
+      </div>
       <form onSubmit={createSeason} style={form} aria-label="Criar mensalidades da época">
         <h2>Mensalidades recorrentes da época</h2>
         <label style={field}>Época<input style={input} required value={season} onChange={e => setSeason(e.target.value)} /></label>
