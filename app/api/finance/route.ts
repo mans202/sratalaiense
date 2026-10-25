@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
       select: {
         id: true, athleteId: true, description: true, period: true, amountCents: true,
         currency: true, dueAt: true, status: true, createdAt: true, updatedAt: true,
-        payments: { select: { id: true, amountCents: true, paidAt: true, method: true, receiptBlobPath: true } },
+        payments: { select: { id: true, amountCents: true, paidAt: true, method: true, receiptBlobPath: true, validationStatus: true, rejectionReason: true } },
       },
       orderBy: { dueAt: 'desc' },
       take: 100,
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       charges: charges.map(({ payments, ...charge }) => ({
         ...charge,
-        paidCents: payments.reduce((sum, p) => sum + p.amountCents, 0),
+        paidCents: payments.reduce((sum, p) => sum + (p.validationStatus === 'CONFIRMED' ? p.amountCents : 0), 0),
         payments: payments.map(({ receiptBlobPath, ...payment }) => ({ ...payment, hasReceipt: !!receiptBlobPath })),
       })),
     });
