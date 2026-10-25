@@ -61,7 +61,7 @@ export default function FinanceReportClient() {
       </section>
       {data.truncated && <p role="alert">O relatório atingiu o limite de 5000 cobranças. A exportação foi desativada para evitar dados incompletos.</p>}
       <p>{rows.length} cobranças apresentadas</p>
-      <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
+      <div role="region" aria-label="Tabela de cobranças financeiras com deslocamento horizontal" tabIndex={0} style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
         <thead><tr>{['Atleta','Descrição','Vencimento','Cobrado','Recebido','Por validar','Em dívida','Meses futuros','Estado'].map(h => <th key={h} scope="col" style={{ padding: 10, textAlign: 'left' }}>{h}</th>)}</tr></thead>
         <tbody>{rows.map(r => <tr key={r.id}>
           <td style={{ padding: 10 }}>{r.athleteName}</td><td style={{ padding: 10 }}>{r.description}</td>
