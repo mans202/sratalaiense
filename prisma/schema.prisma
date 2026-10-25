@@ -57,6 +57,7 @@ model Athlete {
   matchStats MatchPlayerStat[]
   trainingAttendance TrainingAttendance[]
   financeCharges FinanceCharge[]
+  financeRecurrences FinanceRecurrence[]
 }
 
 model GuardianLink {
