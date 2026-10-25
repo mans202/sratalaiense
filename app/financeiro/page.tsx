@@ -39,6 +39,9 @@ export default function FinancePage() {
   const [paymentChargeId, setPaymentChargeId] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('BANK_TRANSFER');
+  const [season, setSeason] = useState('2026/2027');
+  const [seasonStart, setSeasonStart] = useState('2026-09');
+  const [seasonEnd, setSeasonEnd] = useState('2027-06');
   const [receiptPaymentId, setReceiptPaymentId] = useState('');
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const manager = role === 'ADMIN' || role === 'COORDINATOR' || role === 'ADMINISTRATIVE';
@@ -85,6 +88,22 @@ export default function FinancePage() {
       }));
       setDescription(''); setAmount(''); setDueAt(''); setPeriod('');
       await load(athleteId); setNotice('Cobrança criada com sucesso.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro de comunicação.'); }
+    finally { setBusy(false); }
+  }
+
+  async function createSeason(e: FormEvent) {
+    e.preventDefault();
+    const amountCents = cents(amount);
+    if (!amountCents || !athleteId || !description.trim()) { setError('Preenche descrição e valor mensal.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await responseJson(await fetch('/api/finance/recurrences', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ athleteId, description, amountCents, season, startsOn: seasonStart, endsOn: seasonEnd }),
+      }));
+      await load(athleteId);
+      setNotice('Mensalidades da época criadas.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro de comunicação.'); }
     finally { setBusy(false); }
   }
@@ -153,6 +172,16 @@ export default function FinancePage() {
         <label style={field}>Data de vencimento<input style={input} required type="date" value={dueAt} onChange={e => setDueAt(e.target.value)} /></label>
         <label style={field}>Período (opcional)<input style={input} type="month" value={period} onChange={e => setPeriod(e.target.value)} /></label>
         <button style={{ minHeight: 44 }} type="submit" disabled={busy}> {busy ? 'A guardar…' : 'Criar cobrança'}</button>
+      </form>
+      <form onSubmit={createSeason} style={form} aria-label="Criar mensalidades da época">
+        <h2>Mensalidades recorrentes da época</h2>
+        <label style={field}>Época<input style={input} required value={season} onChange={e => setSeason(e.target.value)} /></label>
+        <label style={field}>Descrição<input style={input} required value={description} onChange={e => setDescription(e.target.value)} /></label>
+        <label style={field}>Mensalidade (€)<input style={input} required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+        <label style={field}>Primeiro mês<input style={input} type="month" required value={seasonStart} onChange={e => setSeasonStart(e.target.value)} /></label>
+        <label style={field}>Último mês<input style={input} type="month" required value={seasonEnd} onChange={e => setSeasonEnd(e.target.value)} /></label>
+        <p>Vencimento no dia 8. Meses futuros ficam pendentes.</p>
+        <button type="submit" disabled={busy}>Criar mensalidades</button>
       </form>
       {unpaid.length > 0 && <form onSubmit={registerPayment} style={form} aria-label="Registar pagamento">
         <h2>Registar pagamento</h2>
