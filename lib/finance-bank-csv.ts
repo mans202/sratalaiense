@@ -1,5 +1,5 @@
 /** Safe, read-only CSV statement preview. No payments are confirmed by importing a file. */
-export type BankStatementRow = { date: string; reference: string; amountCents: number };
+export type BankStatementRow = { date: string; reference: string; amountCents: number; duplicate?: boolean };
 export type BankStatementPreview = { rows: BankStatementRow[]; rejected: number };
 const MAX_ROWS = 2000;
 const MAX_BYTES = 512_000;
@@ -44,6 +44,7 @@ export function previewBankStatementCsv(input: string): BankStatementPreview {
   if ([dateIndex, refIndex, amountIndex].some(i => i < 0) || new Set(headers).size !== headers.length) throw new Error('INVALID_CSV_HEADER');
   const rows: BankStatementRow[] = [];
   let rejected = 0;
+  const seen = new Set<string>();
   for (const line of lines.slice(1)) {
     const cells = parseCsvLine(line, delimiter);
     if (!cells || cells.length !== headers.length) { rejected++; continue; }
@@ -51,7 +52,10 @@ export function previewBankStatementCsv(input: string): BankStatementPreview {
     const amountCents = parseCents(cells[amountIndex]);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !validCalendarDate(date) ||
         !/^[A-Z0-9 ._/-]{6,120}$/.test(reference) || amountCents === null) { rejected++; continue; }
-    rows.push({ date, reference, amountCents });
+    const fingerprint = `${date}|${reference}|${amountCents}`;
+    const duplicate = seen.has(fingerprint);
+    seen.add(fingerprint);
+    rows.push({ date, reference, amountCents, ...(duplicate ? { duplicate: true } : {}) });
   }
   return { rows, rejected };
 }
