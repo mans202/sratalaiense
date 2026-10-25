@@ -10,6 +10,7 @@ datasource db {
 enum Role {
   ADMIN
   COORDINATOR
+  ADMINISTRATIVE
   COACH
   GUARDIAN
 }
@@ -36,6 +37,8 @@ model User {
   sentAnnouncements Announcement[] @relation("AnnouncementAuthor")
   notifications Notification[]
   financeRecordedPayments FinancePayment[] @relation("FinancePaymentRecorder")
+  submittedFinancePayments FinancePayment[] @relation("FinancePaymentSubmitter")
+  validatedFinancePayments FinancePayment[] @relation("FinancePaymentValidator")
   announcementRevisions AnnouncementRevision[]
 }
 
@@ -415,6 +418,12 @@ model FinanceCharge {
   @@index([status,dueAt])
 }
 
+enum FinancePaymentValidationStatus {
+  CONFIRMED
+  PENDING
+  REJECTED
+}
+
 enum FinancePaymentMethod {
   CASH
   BANK_TRANSFER
@@ -432,9 +441,17 @@ model FinancePayment {
   reference String? @db.VarChar(120)
   idempotencyKey String? @db.VarChar(100)
   receiptBlobPath String? @db.VarChar(500)
+  validationStatus FinancePaymentValidationStatus @default(CONFIRMED)
+  submittedById String?
+  submittedBy User? @relation("FinancePaymentSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+  validatedById String?
+  validatedBy User? @relation("FinancePaymentValidator", fields: [validatedById], references: [id], onDelete: Restrict)
+  validatedAt DateTime?
+  rejectionReason String? @db.VarChar(500)
   recordedById String
   recordedBy User @relation("FinancePaymentRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
   createdAt DateTime @default(now())
   @@index([chargeId,paidAt])
+  @@index([validationStatus,createdAt])
   @@unique([recordedById,idempotencyKey])
 }
