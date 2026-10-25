@@ -28,12 +28,13 @@ export async function recordFinancePayment(input: PaymentInput) {
       }
       const charge = await tx.financeCharge.findUnique({
         where: { id: input.chargeId },
-        include: { payments: { where: { validationStatus: { in: ['CONFIRMED', 'PENDING'] } }, select: { amountCents: true } } },
+        include: { payments: { where: { validationStatus: { in: ['CONFIRMED', 'PENDING'] } }, select: { amountCents: true, validationStatus: true } } },
       });
       if (!charge) return { error: 'Cobrança não encontrada.', status: 404 } as const;
       if (charge.status === 'CANCELLED') return { error: 'Cobrança anulada.', status: 409 } as const;
-      const paid = charge.payments.reduce((sum, p) => sum + p.amountCents, 0);
-      if (!paymentWithinBalance(input.amountCents, charge.amountCents, paid))
+      const reserved = charge.payments.reduce((sum, p) => sum + p.amountCents, 0);
+      const paid = charge.payments.filter(p => p.validationStatus === 'CONFIRMED').reduce((sum, p) => sum + p.amountCents, 0);
+      if (!paymentWithinBalance(input.amountCents, charge.amountCents, reserved))
         return { error: 'O pagamento excede o saldo em dívida.', status: 409 } as const;
       const payment = await tx.financePayment.create({ data: input });
       await tx.financeCharge.update({
