@@ -42,6 +42,10 @@ export default function FinancePage() {
   const [season, setSeason] = useState('2026/2027');
   const [seasonStart, setSeasonStart] = useState('2026-09');
   const [seasonEnd, setSeasonEnd] = useState('2027-06');
+  const [guardianChargeId, setGuardianChargeId] = useState('');
+  const [guardianAmount, setGuardianAmount] = useState('');
+  const [guardianMethod, setGuardianMethod] = useState('BANK_TRANSFER');
+  const [guardianFile, setGuardianFile] = useState<File | null>(null);
   const [receiptPaymentId, setReceiptPaymentId] = useState('');
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const manager = role === 'ADMIN' || role === 'COORDINATOR' || role === 'ADMINISTRATIVE';
@@ -120,6 +124,26 @@ export default function FinancePage() {
       }));
       setPaymentAmount(''); setPaymentChargeId('');
       await load(athleteId); setNotice('Pagamento registado com sucesso.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro de comunicação.'); }
+    finally { setBusy(false); }
+  }
+
+  async function submitGuardianPayment(e: FormEvent) {
+    e.preventDefault();
+    const amountCents = cents(guardianAmount);
+    if (!amountCents || !guardianFile || !guardianChargeId) { setError('Preenche o pagamento e anexa o comprovativo.'); return; }
+    if (guardianFile.size > 4 * 1024 * 1024) { setError('Ficheiro superior a 4 MB.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const body = new FormData();
+      body.set('chargeId', guardianChargeId);
+      body.set('amountCents', String(amountCents));
+      body.set('method', guardianMethod);
+      body.set('file', guardianFile);
+      await responseJson(await fetch('/api/finance/submissions', { method: 'POST', headers: { 'x-sra-finance-upload': '1' }, body }));
+      setGuardianFile(null); setGuardianAmount(''); setGuardianChargeId('');
+      await load(athleteId);
+      setNotice('Comprovativo submetido. Pagamento a aguardar validação.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro de comunicação.'); }
     finally { setBusy(false); }
   }
