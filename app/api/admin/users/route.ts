@@ -8,7 +8,7 @@ export async function GET() {
   const user = await currentUser();
   if (!['ADMIN','COORDINATOR'].includes(user?.role||'')) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const users = await prisma.user.findMany({ select: { id: true, email: true, name: true, role: true, isActive: true, createdAt: true }, orderBy: { createdAt: 'desc' } });
-  return NextResponse.json({ users });
+  return NextResponse.json({ users, viewerRole: user.role, viewerId: user.id });
 }
 export async function POST(request: NextRequest) {
   const admin = await currentUser();
