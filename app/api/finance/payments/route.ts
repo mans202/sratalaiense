@@ -1,3 +1,4 @@
+import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { NextRequest, NextResponse } from 'next/server';
 import { currentUser } from '../../../../lib/session';
 import { canManageFinance, validAmountCents } from '../../../../lib/finance-policy';
@@ -12,8 +13,7 @@ export async function POST(request: NextRequest) {
     const user = await currentUser();
     if (!user) return fail('Não autenticado.', 401);
     if (!canManageFinance(user.role)) return fail('Acesso negado.', 403);
-    const origin = request.headers.get('origin');
-    if (origin && origin !== new URL(request.url).origin) return fail('Origem não autorizada.', 403);
+    if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
     const key = request.headers.get('idempotency-key');
     if (!key || !/^[A-Za-z0-9_-]{8,100}$/.test(key)) return fail('Chave de pagamento obrigatória.', 400);
     const body = await request.json().catch(() => null);
