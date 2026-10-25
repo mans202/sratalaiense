@@ -429,9 +429,11 @@ model FinancePayment {
   method FinancePaymentMethod
   paidAt DateTime
   reference String? @db.VarChar(120)
+  idempotencyKey String? @db.VarChar(100)
   receiptBlobPath String? @db.VarChar(500)
   recordedById String
   recordedBy User @relation("FinancePaymentRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
   createdAt DateTime @default(now())
   @@index([chargeId,paidAt])
+  @@unique([recordedById,idempotencyKey])
 }
