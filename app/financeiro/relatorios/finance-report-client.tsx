@@ -47,7 +47,7 @@ export default function FinanceReportClient() {
     {error && <p role="alert">{error}</p>}
     {data && <>
       <section aria-label="Indicadores financeiros" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 20 }}>
-        {([['Faturado', filteredTotals.billedCents], ['Recebido', data.totals.paidCents], ['Por validar', data.totals.pendingCents], ['Em dívida', data.totals.outstandingCents], ['Vencido', data.totals.overdueCents]] as const).map(([name, value]) =>
+        {([['Faturado', filteredTotals.billedCents], ['Recebido', filteredTotals.paidCents], ['Por validar', filteredTotals.pendingCents], ['Em dívida', filteredTotals.outstandingCents], ['Vencido', filteredTotals.overdueCents]] as const).map(([name, value]) =>
           <div key={name} style={{ padding: 16, border: '1px solid #d1d5db', borderRadius: 12 }}><strong>{name}</strong><p style={{ fontSize: 22, marginBottom: 0 }}>{euro(value)}</p></div>)}
       </section>
       <section aria-label="Filtros financeiros" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
