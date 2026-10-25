@@ -70,13 +70,17 @@ jobs:
             --output "$work_dir/restored.dump" --decrypt backup/sra.dump.gpg
           cmp "$work_dir/source.dump" "$work_dir/restored.dump"
           # This fixed Docker-service target is isolated; never accept a production restore URL.
-          pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+          # Prisma's provider-only extension is unavailable in stock PostgreSQL.
+          # Keep it in the recovery archive; omit only its CREATE/COMMENT entries for this isolated test.
+          pg_restore --list "$work_dir/restored.dump" | \
+            awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work_dir/restore.list"
+          pg_restore --exit-on-error --single-transaction --no-owner --no-acl --use-list="$work_dir/restore.list" \
             --dbname="postgresql://restore_test:isolated_runner_only@restore:5432/restore_test" "$work_dir/restored.dump"
           psql "postgresql://restore_test:isolated_runner_only@restore:5432/restore_test" \
             --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only \
             --command="SELECT count(*) AS restored_tables FROM pg_tables WHERE schemaname='public';"
           (cd backup && sha256sum sra.dump.gpg > SHA256SUMS)
-          printf 'Source commit: %s\nRun: %s\nEncrypted artifact decrypted byte-for-byte and restored successfully to isolated PostgreSQL 17.\n' \
+          printf 'Source commit: %s\nRun: %s\nEncrypted artifact decrypted byte-for-byte and restored successfully to isolated PostgreSQL 17 (provider-only prisma_postgres extension omitted from rehearsal, retained in archive).\n' \
             "$GITHUB_SHA" "$GITHUB_RUN_ID" > backup/RESTORE_VERIFIED.txt
       - name: Rehearse reviewed v0.23 migrations on isolated restore only
         if: inputs.rehearse_v023 == true
