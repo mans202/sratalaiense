@@ -1,0 +1,75 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '../../../../lib/db';
+import { currentUser } from '../../../../lib/session';
+import { financeOriginAllowed } from '../../../../lib/finance-origin';
+import { canManageFinance } from '../../../../lib/finance-policy';
+import { normalizeBankReference, reconciliationInputValid } from '../../../../lib/finance-reconciliation';
+
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+
+/**
+ * Manual bank-statement reconciliation. Only an authorised finance manager
+ * may confirm a pending bank transfer after matching its bank reference and
+ * exact amount against the bank statement. This does not import bank feeds.
+ */
+export async function POST(request: NextRequest) {
+  try {
+    const user = await currentUser();
+    if (!user) return fail('Não autenticado.', 401);
+    if (!canManageFinance(user.role) || !financeOriginAllowed(request))
+      return fail('Acesso negado.', 403);
+    const body = await request.json().catch(() => null);
+    if (!reconciliationInputValid(body)) return fail('Dados de reconciliação inválidos.', 400);
+    const bankReference = normalizeBankReference(body.bankReference);
+    const result = await prisma.$transaction(async tx => {
+      const payment = await tx.financePayment.findUnique({
+        where: { id: body.paymentId },
+        select: { id: true, chargeId: true },
+      });
+      if (!payment) return 'NOT_FOUND';
+      // Serialise attempts using the same reference even across different charges.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${bankReference})::bigint)`;
+      await tx.$queryRaw`SELECT "id" FROM "FinanceCharge" WHERE "id" = ${payment.chargeId} FOR UPDATE`;
+      const charge = await tx.financeCharge.findUnique({
+        where: { id: payment.chargeId },
+        include: { payments: { select: { id: true, amountCents: true, method: true, reference: true, validationStatus: true } } },
+      });
+      if (!charge || charge.status === 'CANCELLED') return 'INVALID';
+      const target = charge.payments.find(p => p.id === payment.id);
+      if (!target || target.method !== 'BANK_TRANSFER' || target.validationStatus !== 'PENDING')
+        return 'INVALID';
+      if (target.amountCents !== body.amountCents) return 'AMOUNT';
+      // Preserve guardian-submitted references; never silently overwrite them.
+      if (target.reference && normalizeBankReference(target.reference) !== bankReference) return 'REFERENCE';
+      const alreadyMatched = await tx.financePayment.findFirst({
+        where: { id: { not: target.id }, method: 'BANK_TRANSFER', validationStatus: 'CONFIRMED', reference: bankReference },
+        select: { id: true },
+      });
+      if (alreadyMatched) return 'DUPLICATE';
+      const confirmed = charge.payments.filter(p => p.validationStatus === 'CONFIRMED').reduce((sum, p) => sum + p.amountCents, 0);
+      if (confirmed + target.amountCents > charge.amountCents) return 'AMOUNT';
+      await tx.financePayment.update({
+        where: { id: target.id },
+        data: { validationStatus: 'CONFIRMED', reference: bankReference, validatedById: user.id, validatedAt: new Date(), rejectionReason: null },
+      });
+      const paid = confirmed + target.amountCents;
+      await tx.financeCharge.update({
+        where: { id: charge.id },
+        data: { status: paid >= charge.amountCents ? 'PAID' : 'PARTIALLY_PAID' },
+      });
+      return 'OK';
+    });
+    if (result === 'OK') return NextResponse.json({ reconciled: true });
+    const messages: Record<string, string> = {
+      NOT_FOUND: 'Pagamento não encontrado.',
+      INVALID: 'A transferência já foi processada ou não pode ser reconciliada.',
+      AMOUNT: 'O valor não coincide com a transferência ou excede o saldo.',
+      REFERENCE: 'A referência indicada não coincide com a referência submetida. Valida manualmente antes de confirmar.',
+      DUPLICATE: 'Esta referência bancária já está associada a um pagamento confirmado.',
+    };
+    return fail(messages[result] || 'Reconciliação não permitida.', result === 'NOT_FOUND' ? 404 : 409);
+  } catch (error) {
+    console.error('[finance-reconciliation] failed', { type: error instanceof Error ? error.name : 'UnknownError' });
+    return fail('Serviço de reconciliação indisponível.', 503);
+  }
+}
