@@ -79,7 +79,7 @@ export default function FinancePage() {
     setBusy(true); setError(''); setNotice('');
     try {
       await responseJson(await fetch('/api/finance', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({ athleteId, description, amountCents, dueAt, ...(period ? { period } : {}) }),
       }));
       setDescription(''); setAmount(''); setDueAt(''); setPeriod('');
