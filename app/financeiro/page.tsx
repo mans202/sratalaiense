@@ -1,0 +1,208 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+
+type Athlete = { id: string; name: string };
+type Payment = { id: string; amountCents: number; paidAt: string; method: string; hasReceipt: boolean };
+type Charge = { id: string; description: string; amountCents: number; paidCents: number; dueAt: string; status: string; payments: Payment[] };
+const euro = (c: number) => (c / 100).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
+const statusLabels: Record<string, string> = { OPEN: 'Por pagar', PARTIALLY_PAID: 'Parcialmente paga', PAID: 'Paga', CANCELLED: 'Anulada' };
+const methodLabels: Record<string, string> = { CASH: 'Numerário', BANK_TRANSFER: 'Transferência', MBWAY: 'MB WAY', OTHER: 'Outro' };
+const date = (value: string) => new Date(value).toLocaleDateString('pt-PT', { timeZone: 'UTC' });
+function cents(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d{1,7}([,.]\d{1,2})?$/.test(trimmed)) return null;
+  const amount = Math.round(Number(trimmed.replace(',', '.')) * 100);
+  return amount > 0 && amount <= 100000000 ? amount : null;
+}
+async function responseJson(response: Response) {
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw Error(body.error || 'O pedido não foi concluído. Tenta novamente.');
+  return body;
+}
+
+export default function FinancePage() {
+  const [role, setRole] = useState('');
+  const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [athleteId, setAthleteId] = useState('');
+  const [charges, setCharges] = useState<Charge[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [description, setDescription] = useState('');
+  const [amount, setAmount] = useState('');
+  const [dueAt, setDueAt] = useState('');
+  const [period, setPeriod] = useState('');
+  const [paymentChargeId, setPaymentChargeId] = useState('');
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('BANK_TRANSFER');
+  const [receiptPaymentId, setReceiptPaymentId] = useState('');
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const manager = role === 'ADMIN' || role === 'COORDINATOR';
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetch('/api/auth/me'), fetch('/api/finance/athletes')])
+      .then(async ([session, listing]) => {
+        const me = await responseJson(session);
+        const data = await responseJson(listing);
+        if (active) {
+          setRole(me.user.role);
+          setAthletes(data.athletes);
+          setAthleteId(data.athletes[0]?.id || '');
+          if (!data.athletes.length) setLoading(false);
+        }
+      })
+      .catch(e => { if (active) { setError(e instanceof Error ? e.message : 'Erro de comunicação.'); setLoading(false); } });
+    return () => { active = false; };
+  }, []);
+
+  async function load(id: string) {
+    if (!id) { setCharges([]); setLoading(false); return; }
+    setLoading(true);
+    try {
+      const data = await responseJson(await fetch('/api/finance?athleteId=' + encodeURIComponent(id), { cache: 'no-store' }));
+      setCharges(data.charges || []);
+    } catch (e) {
+      setCharges([]);
+      setError(e instanceof Error ? e.message : 'Erro de comunicação.');
+    } finally { setLoading(false); }
+  }
+  useEffect(() => { if (athleteId) void load(athleteId); }, [athleteId]);
+
+  async function createCharge(e: FormEvent) {
+    e.preventDefault();
+    const amountCents = cents(amount);
+    if (!amountCents) { setError('Introduz um valor válido em euros.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await responseJson(await fetch('/api/finance', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({ athleteId, description, amountCents, dueAt, ...(period ? { period } : {}) }),
+      }));
+      setDescription(''); setAmount(''); setDueAt(''); setPeriod('');
+      await load(athleteId); setNotice('Cobrança criada com sucesso.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro de comunicação.'); }
+    finally { setBusy(false); }
+  }
+
+  async function registerPayment(e: FormEvent) {
+    e.preventDefault();
+    const amountCents = cents(paymentAmount);
+    if (!amountCents) { setError('Introduz um pagamento válido.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await responseJson(await fetch('/api/finance/payments', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({ chargeId: paymentChargeId, amountCents, method: paymentMethod }),
+      }));
+      setPaymentAmount(''); setPaymentChargeId('');
+      await load(athleteId); setNotice('Pagamento registado com sucesso.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro de comunicação.'); }
+    finally { setBusy(false); }
+  }
+
+  async function uploadReceipt(e: FormEvent) {
+    e.preventDefault();
+    if (!receiptFile || !receiptPaymentId) { setError('Seleciona o pagamento e o comprovativo.'); return; }
+    if (receiptFile.size > 4 * 1024 * 1024) { setError('O comprovativo não pode ultrapassar 4 MB.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const form = new FormData();
+      form.set('paymentId', receiptPaymentId);
+      form.set('file', receiptFile);
+      await responseJson(await fetch('/api/finance/receipts', {
+        method: 'POST', headers: { 'x-sra-finance-upload': '1' }, body: form,
+      }));
+      setReceiptPaymentId(''); setReceiptFile(null);
+      const input = document.getElementById('finance-receipt-file') as HTMLInputElement | null;
+      if (input) input.value = '';
+      await load(athleteId); setNotice('Comprovativo guardado em armazenamento privado.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro de comunicação.'); }
+    finally { setBusy(false); }
+  }
+
+  const unpaid = charges.filter(c => c.status !== 'PAID' && c.status !== 'CANCELLED' && c.amountCents > c.paidCents);
+  const withoutReceipt = charges.flatMap(c => c.payments.filter(p => !p.hasReceipt).map(p => ({ ...p, charge: c.description })));
+  const field: React.CSSProperties = { display: 'grid', gap: 6 };
+  const input: React.CSSProperties = { minHeight: 44, width: '100%', maxWidth: 500, padding: 8, boxSizing: 'border-box' };
+  const form: React.CSSProperties = { display: 'grid', gap: 14, padding: 20, border: '1px solid #ccd5dc', borderRadius: 12, marginBlock: 20 };
+  return <main className="finance-page" style={{ maxWidth: 1050, margin: '2rem auto', padding: '1rem' }}>
+    <h1>Financeiro</h1>
+    <p>Consulte cobranças, pagamentos e comprovativos dos atletas autorizados.</p>
+    {error && <p role="alert" style={{ color: '#a11b1b' }}>{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    {athletes.length > 0 && <section aria-label="Selecionar atleta">
+      <label htmlFor="finance-athlete" style={field}>Atleta
+        <select id="finance-athlete" style={input} value={athleteId} onChange={e => { setError(''); setNotice(''); setAthleteId(e.target.value); }}>
+          {athletes.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+      </label>
+      <button type="button" style={{ minHeight: 44, marginTop: 8 }} disabled={loading} onClick={() => void load(athleteId)}>Atualizar</button>
+    </section>}
+    {!loading && athletes.length === 0 && !error && <p>Não existem atletas disponíveis para consulta.</p>}
+
+    {manager && athleteId && <section aria-label="Gestão financeira">
+      <form onSubmit={createCharge} style={form} aria-label="Criar cobrança">
+        <h2>Nova cobrança</h2>
+        <label style={field}>Descrição<input style={input} required maxLength={180} value={description} onChange={e => setDescription(e.target.value)} /></label>
+        <label style={field}>Valor (€)<input style={input} required inputMode="decimal" placeholder="25,00" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+        <label style={field}>Data de vencimento<input style={input} required type="date" value={dueAt} onChange={e => setDueAt(e.target.value)} /></label>
+        <label style={field}>Período (opcional)<input style={input} type="month" value={period} onChange={e => setPeriod(e.target.value)} /></label>
+        <button style={{ minHeight: 44 }} type="submit" disabled={busy}> {busy ? 'A guardar…' : 'Criar cobrança'}</button>
+      </form>
+      {unpaid.length > 0 && <form onSubmit={registerPayment} style={form} aria-label="Registar pagamento">
+        <h2>Registar pagamento</h2>
+        <label style={field}>Cobrança
+          <select style={input} required value={paymentChargeId} onChange={e => setPaymentChargeId(e.target.value)}>
+            <option value="">Seleciona uma cobrança</option>
+            {unpaid.map(c => <option key={c.id} value={c.id}>{c.description} — {euro(c.amountCents - c.paidCents)}</option>)}
+          </select>
+        </label>
+        <label style={field}>Valor (€)<input style={input} required inputMode="decimal" placeholder="10,00" value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} /></label>
+        <label style={field}>Método
+          <select style={input} value={paymentMethod} onChange={e => setPaymentMethod(e.target.value)}>
+            {Object.entries(methodLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <button style={{ minHeight: 44 }} type="submit" disabled={busy || !paymentChargeId}>{busy ? 'A registar…' : 'Registar pagamento'}</button>
+      </form>}
+      {withoutReceipt.length > 0 && <form onSubmit={uploadReceipt} style={form} aria-label="Adicionar comprovativo">
+        <h2>Adicionar comprovativo privado</h2>
+        <label style={field}>Pagamento
+          <select style={input} required value={receiptPaymentId} onChange={e => setReceiptPaymentId(e.target.value)}>
+            <option value="">Seleciona um pagamento</option>
+            {withoutReceipt.map(p => <option key={p.id} value={p.id}>{p.charge} — {euro(p.amountCents)} ({date(p.paidAt)})</option>)}
+          </select>
+        </label>
+        <label style={field} htmlFor="finance-receipt-file">Ficheiro (PDF, JPG, PNG ou WebP; máximo 5 MB)</label>
+        <input id="finance-receipt-file" style={input} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required onChange={e => setReceiptFile(e.target.files?.[0] || null)} />
+        <button style={{ minHeight: 44 }} type="submit" disabled={busy || !receiptPaymentId || !receiptFile}>{busy ? 'A enviar…' : 'Guardar comprovativo'}</button>
+      </form>}
+    </section>}
+
+    <section aria-label="Conta-corrente">
+      <h2>Conta-corrente</h2>
+      {loading ? <p role="status">A carregar cobranças…</p> :
+        charges.length === 0 ? <p>Não existem cobranças para este atleta.</p> :
+        <div style={{ display: 'grid', gap: 16 }}>
+          {charges.map(c => <article key={c.id} style={{ padding: 20, border: '1px solid #ccd5dc', borderRadius: 12, minWidth: 0 }}>
+            <h3 style={{ marginTop: 0, overflowWrap: 'anywhere' }}>{c.description}</h3>
+            <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: 12 }}>
+              {([['Vencimento', date(c.dueAt)], ['Total', euro(c.amountCents)], ['Pago', euro(c.paidCents)], ['Em dívida', euro(c.amountCents - c.paidCents)], ['Estado', statusLabels[c.status] || c.status]] as const)
+                .map(([label, value]) => <div key={label}><dt>{label}</dt><dd style={{ margin: 0, fontWeight: 600 }}>{value}</dd></div>)}
+            </dl>
+            {c.payments.length > 0 && <div>
+              <h4>Pagamentos</h4>
+              <ul>{c.payments.map(p => <li key={p.id} style={{ marginBottom: 10 }}>
+                {date(p.paidAt)} — {euro(p.amountCents)} ({methodLabels[p.method] || p.method})
+                {p.hasReceipt && <> — <a href={'/api/finance/receipts/' + encodeURIComponent(p.id)}>Descarregar comprovativo</a></>}
+              </li>)}</ul>
+            </div>}
+          </article>)}
+        </div>}
+    </section>
+  </main>;
+}
