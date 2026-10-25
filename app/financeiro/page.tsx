@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
-type StatementRow = { date: string; reference: string; amountCents: number };
+type StatementRow = { date: string; reference: string; amountCents: number; duplicate?: boolean; suggestions?: { paymentId: string; athlete: string; description: string; confidence: 'reference' | 'amount' }[] };
 type Athlete = { id: string; name: string };
 type Payment = { id: string; amountCents: number; paidAt: string; method: string; hasReceipt: boolean; validationStatus: string; rejectionReason?: string | null };
 type Charge = { id: string; description: string; amountCents: number; paidCents: number; dueAt: string; status: string; payments: Payment[] };
@@ -25,6 +25,7 @@ async function responseJson(response: Response) {
 }
 
 export default function FinancePage() {
+  const [statementBusy, setStatementBusy] = useState(false);
   const [statement, setStatement] = useState<StatementRow[]>([]);
   const [statementRejected, setStatementRejected] = useState(0);
   const [statementLoading, setStatementLoading] = useState(false);
@@ -191,6 +192,21 @@ export default function FinancePage() {
     } finally { setStatementLoading(false); }
   }
 
+  async function confirmStatementMatch(row: StatementRow, paymentId: string) {
+    if (row.duplicate || statementBusy || !window.confirm('Confirmar esta transferência bancária? Esta ação altera o estado do pagamento.')) return;
+    setStatementBusy(true); setStatementError('');
+    try {
+      await responseJson(await fetch('/api/finance/reconciliation', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentId, bankReference: row.reference, amountCents: row.amountCents }),
+      }));
+      setStatement(rows => rows.map(item => item === row ? { ...item, suggestions: [] } : item));
+      await load(athleteId);
+      setNotice('Transferência confirmada e validada.');
+    } catch (error) { setStatementError(error instanceof Error ? error.message : 'Não foi possível reconciliar.'); }
+    finally { setStatementBusy(false); }
+  }
+
   const unpaid = charges.filter(c => c.status !== 'PAID' && c.status !== 'CANCELLED' && c.amountCents > c.paidCents);
   const withoutReceipt = charges.flatMap(c => c.payments.filter(p => !p.hasReceipt).map(p => ({ ...p, charge: c.description })));
   const field: React.CSSProperties = { display: 'grid', gap: 6 };
@@ -247,8 +263,8 @@ export default function FinancePage() {
       {(statement.length > 0 || statementRejected > 0) && <div role="status" aria-live="polite">
         <p>{statement.length} movimentos válidos; {statementRejected} rejeitados. Nenhum pagamento foi alterado.</p>
         <div className="sra-bank-preview-scroll"><table>
-          <thead><tr><th>Data</th><th>Referência</th><th>Valor</th></tr></thead>
-          <tbody>{statement.slice(0, 100).map((row, index) => <tr key={index}><td>{row.date}</td><td>{row.reference}</td><td>{euro(row.amountCents)}</td></tr>)}</tbody>
+          <thead><tr><th>Data</th><th>Referência</th><th>Valor</th><th>Correspondência</th></tr></thead>
+          <tbody>{statement.slice(0, 100).map((row, index) => <tr key={index}><td>{row.date}</td><td>{row.reference}</td><td>{euro(row.amountCents)}</td><td>{row.duplicate ? 'Possível duplicado — bloqueado' : row.suggestions?.length ? row.suggestions.map(suggestion => <div key={suggestion.paymentId}><span>{suggestion.athlete} — {suggestion.description} ({suggestion.confidence === 'reference' ? 'referência exata' : 'apenas valor'})</span> <button type="button" disabled={statementBusy} onClick={() => void confirmStatementMatch(row, suggestion.paymentId)}>Confirmar individualmente</button></div>) : 'Sem correspondência'}</td></tr>)}</tbody>
         </table></div>
         {statement.length > 100 && <p>Apresentados os primeiros 100 movimentos de {statement.length}.</p>}
       </div>}
