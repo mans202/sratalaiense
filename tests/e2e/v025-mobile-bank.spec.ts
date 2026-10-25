@@ -86,7 +86,7 @@ test('manager confirms one synthetic bank transfer, audits it and cannot confirm
   const audit = await auditResponse.json();
   expect(audit.payment.validationStatus).toBe('CONFIRMED');
   expect(audit.events).toHaveLength(1);
-  expect(audit.events[0]).toMatchObject({ actorId: 'test-admin', action: 'CONFIRMED', bankReference: reference, amountCents });
+  expect(audit.events[0]).toMatchObject({ actorId: 'test-admin', action: 'CONFIRMED', bankReference: reference.toUpperCase(), amountCents });
   const second = await page.request.post('/api/finance/reconciliation', {
     data: { paymentId, bankReference: reference, amountCents },
   });
