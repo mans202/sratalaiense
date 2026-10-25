@@ -247,7 +247,7 @@ export default function FinancePage() {
             {withoutReceipt.map(p => <option key={p.id} value={p.id}>{p.charge} — {euro(p.amountCents)} ({date(p.paidAt)})</option>)}
           </select>
         </label>
-        <label style={field} htmlFor="finance-receipt-file">Ficheiro (PDF, JPG, PNG ou WebP; máximo 5 MB)</label>
+        <label style={field} htmlFor="finance-receipt-file">Ficheiro (PDF, JPG, PNG ou WebP; máximo 4 MB)</label>
         <input id="finance-receipt-file" style={input} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required onChange={e => setReceiptFile(e.target.files?.[0] || null)} />
         <button style={{ minHeight: 44 }} type="submit" disabled={busy || !receiptPaymentId || !receiptFile}>{busy ? 'A enviar…' : 'Guardar comprovativo'}</button>
       </form>}
@@ -269,6 +269,7 @@ export default function FinancePage() {
               <ul>{c.payments.map(p => <li key={p.id} style={{ marginBottom: 10 }}>
                 {date(p.paidAt)} — {euro(p.amountCents)} ({methodLabels[p.method] || p.method}) — {validationLabels[p.validationStatus] || p.validationStatus}
                 {p.hasReceipt && <> — <a href={'/api/finance/receipts/' + encodeURIComponent(p.id)}>Descarregar comprovativo</a></>}
+                {p.rejectionReason && <span> — Motivo: {p.rejectionReason}</span>}
               </li>)}</ul>
             </div>}
           </article>)}
