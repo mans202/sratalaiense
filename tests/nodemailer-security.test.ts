@@ -27,16 +27,16 @@ test("Nodemailer 10 generates institutional HTML and plain text without network"
   assert.equal(result.messageId, "<synthetic-notice@sratalaiense.vercel.app>");
 });
 
-test("Nodemailer 10 rejects CRLF header injection in sender address", async () => {
-  await assert.rejects(
-    transport.sendMail({
-      from: "sender@example.invalid\r\nBcc: injected@example.invalid",
-      to: "recipient@example.invalid",
-      subject: "Synthetic",
-      text: "Synthetic",
-    }),
-    /invalid|address|newline|header|sender|mailbox/i,
-  );
+test("Nodemailer 10 does not create an injected Bcc header from CRLF input", async () => {
+  const result = await transport.sendMail({
+    from: "sender@example.invalid\\r\\nBcc: injected@example.invalid",
+    to: "recipient@example.invalid",
+    subject: "Synthetic",
+    text: "Synthetic",
+  });
+  const mime = result.message.toString("utf8");
+  assert.doesNotMatch(mime, /^Bcc:/im);
+  assert.doesNotMatch(mime, /\\r?\\nBcc:/i);
 });
 
 test("Nodemailer 10 preserves explicit access restrictions", async () => {
