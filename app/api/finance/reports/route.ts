@@ -30,8 +30,10 @@ export async function GET(request: NextRequest) {
       paidCents: t.paidCents + row.paidCents,
       pendingCents: t.pendingCents + row.pendingCents,
       outstandingCents: t.outstandingCents + row.outstandingCents,
+      dueCents: t.dueCents + row.dueCents,
+      futureCents: t.futureCents + row.futureCents,
       overdueCents: t.overdueCents + (row.overdue ? row.outstandingCents : 0),
-    }), { billedCents: 0, paidCents: 0, pendingCents: 0, outstandingCents: 0, overdueCents: 0 });
+    }), { billedCents: 0, paidCents: 0, pendingCents: 0, outstandingCents: 0, dueCents: 0, futureCents: 0, overdueCents: 0 });
     return NextResponse.json({ totals, rows, truncated: charges.length === 5000 }, {
       headers: { 'Cache-Control': 'private, no-store' },
     });
