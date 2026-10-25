@@ -1,5 +1,5 @@
 import { canPublish } from "./announcement-policy";
-export type NoticeRole = "ADMIN" | "COORDINATOR" | "COACH" | "GUARDIAN";
+export type NoticeRole = "ADMIN" | "COORDINATOR" | "ADMINISTRATIVE" | "COACH" | "GUARDIAN";
 export function canPublishAnnouncement(
   role: NoticeRole,
   audience: "ALL" | "TEAM",

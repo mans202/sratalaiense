@@ -70,9 +70,11 @@ async function main() {
       ),
     );
   });
+  await db.prisma.user.create({ data: { id: "test-administrative", email: "administrative@example.invalid", name: "QA Administrativo", role: "ADMINISTRATIVE" } });
   const roles: Record<string, string> = {
     ADMIN: "test-admin",
     COORDINATOR: "test-coordinator",
+    ADMINISTRATIVE: "test-administrative",
     COACH: "test-coach",
     GUARDIAN: "test-guardian",
     INACTIVE: "test-inactive",

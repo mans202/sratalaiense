@@ -4,14 +4,14 @@ import {currentUser} from '../../../lib/session';
 import {parseMatch,parseMatchPlayer} from '../../../lib/match-validation';
 async function access(teamId:string,write:boolean){
  const user=await currentUser();if(!user)return false;
- if(['ADMIN','COORDINATOR'].includes(user.role))return true;
+ if(['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role))return true;
  if(user.role!=='COACH')return false;
  return !!(await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId,userId:user.id}}}));
 }
 export async function GET(req:NextRequest){
  const user=await currentUser();if(!user||user.role==='GUARDIAN')return NextResponse.json({error:'Acesso negado'},{status:403});
  const teamId=req.nextUrl.searchParams.get('teamId')||'';
- const teams=['ADMIN','COORDINATOR'].includes(user.role)?await prisma.team.findMany({orderBy:[{season:'desc'},{name:'asc'}]}):await prisma.team.findMany({where:{coaches:{some:{userId:user.id}}},orderBy:[{season:'desc'},{name:'asc'}]});
+ const teams=['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role)?await prisma.team.findMany({orderBy:[{season:'desc'},{name:'asc'}]}):await prisma.team.findMany({where:{coaches:{some:{userId:user.id}}},orderBy:[{season:'desc'},{name:'asc'}]});
  const allowed=teams.map(t=>t.id);
  if(teamId&&!allowed.includes(teamId))return NextResponse.json({error:'Equipa não autorizada'},{status:403});
  const matches=await prisma.match.findMany({where:{teamId:teamId||{in:allowed}},include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,jerseyNumber:true}}}}},orderBy:{kickoff:'desc'},take:200});

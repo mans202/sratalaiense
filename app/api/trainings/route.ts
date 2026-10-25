@@ -5,7 +5,7 @@ import {validateAttendance} from '../../../lib/training-policy';
 import {summarizeAthleteTraining, type TrainingRecord} from '../../../lib/training-analytics';
 async function context(){
  const user=await currentUser();
- if(!user||!['ADMIN','COORDINATOR','COACH'].includes(user.role))return null;
+ if(!user||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role))return null;
  const where=user.role==='COACH'?{coaches:{some:{userId:user.id}}}:{};
  const teams=await prisma.team.findMany({where,orderBy:[{season:'desc'},{name:'asc'}],select:{id:true,name:true,season:true}});
  return {user,teams,ids:teams.map(t=>t.id)};

@@ -85,7 +85,7 @@ export default function AnnouncementsWorkspace({ role }: { role: string }) {
     key = useRef(""),
     requestSequence = useRef(0);
   const [dispatchEnabled, setDispatchEnabled] = useState<boolean | null>(null);
-  const manager = role === "ADMIN" || role === "COORDINATOR";
+  const manager = role === "ADMIN" || (role === "COORDINATOR" || role === "ADMINISTRATIVE");
   useEffect(() => {
     let active = true;
     fetch("/api/teams", { cache: "no-store" })

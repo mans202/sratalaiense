@@ -3,11 +3,11 @@ import {redirect} from 'next/navigation';
 import {currentUser} from '../../lib/session';
 import './private-area.css';
 export const dynamic='force-dynamic';
-const roleLabels:Record<string,string>={ADMIN:'Administrador',COORDINATOR:'Coordenador',COACH:'Treinador',GUARDIAN:'Encarregado de educação'};
+const roleLabels:Record<string,string>={ADMIN:'Administrador',COORDINATOR:'Coordenador',ADMINISTRATIVE:'Administrativo',COACH:'Treinador',GUARDIAN:'Encarregado de educação'};
 export default async function PrivateArea(){
  const user=await currentUser();
  if(!user)redirect('/login');
- const admin=user.role==='ADMIN',coach=user.role==='COACH',sport=admin||coach||user.role==='COORDINATOR';
+ const admin=user.role==='ADMIN',coach=user.role==='COACH',sport=admin||coach||(user.role==='COORDINATOR' || user.role === 'ADMINISTRATIVE');
  const cards=[
   ...(user.role==='GUARDIAN'?[{href:'/meus-atletas',icon:'♙',title:'Os meus atletas',description:'Consulta presenças, volume de treino, jogos e avaliações publicadas.',action:'Consultar perfis'}]:[]),
   ...(sport?[{href:'/treinos',icon:'◫',title:'Calendário desportivo',description:'Treinos, jogos, presenças e volume de treino por escalão.',action:'Abrir calendário'}]:[]),

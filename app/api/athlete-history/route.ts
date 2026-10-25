@@ -5,7 +5,7 @@ import { canAccessAthlete } from '../../../lib/sports-policy';
 
 export async function GET(req: NextRequest) {
  const user=await currentUser();
- if(!user || !['ADMIN','COORDINATOR','COACH'].includes(user.role)) return NextResponse.json({error:'Acesso negado'},{status:403});
+ if(!user || !['ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role)) return NextResponse.json({error:'Acesso negado'},{status:403});
  const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
  if(!athleteId) return NextResponse.json({error:'Atleta obrigatório'},{status:400});
  const athlete=await prisma.athlete.findUnique({
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
  if(!canAccessAthlete(user,athlete.memberships.flatMap(m=>m.team.coaches.map(c=>c.userId))))
   return NextResponse.json({error:'Acesso negado'},{status:403});
  const evaluations=await prisma.evaluation.findMany({
-  where:{athleteId,...(['ADMIN','COORDINATOR'].includes(user.role)?{}:{OR:[{status:'PUBLISHED'},{authorId:user.id}]})},
+  where:{athleteId,...(['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role)?{}:{OR:[{status:'PUBLISHED'},{authorId:user.id}]})},
   select:{id:true,status:true,createdAt:true,author:{select:{name:true}},team:{select:{name:true,season:true}},scores:{select:{criterion:true,score:true}}},
   orderBy:{createdAt:'asc'}
  });

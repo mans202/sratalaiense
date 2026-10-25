@@ -12,7 +12,7 @@ export async function GET() {
 }
 export async function POST(request: NextRequest) {
   const admin = await currentUser();
-  if (!admin || !['ADMIN','COORDINATOR'].includes(admin.role)) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  if (!admin || !['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(admin.role)) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const body = await request.json().catch(() => null);
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
