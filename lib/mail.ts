@@ -21,11 +21,8 @@ export async function deliverMail(
   message: MailMessage,
 ): Promise<{ provider: string; messageId: string }> {
   const provider = process.env.EMAIL_PROVIDER || "smtp";
-  if (
-    process.env.EMAIL_DELIVERY_ENABLED !== "true" &&
-    (process.env.VERCEL_ENV !== "production" ||
-      process.env.EMAIL_DELIVERY_ENABLED === "false")
-  )
+  // Fail closed in every environment, including Production.
+  if (process.env.EMAIL_DELIVERY_ENABLED !== "true")
     throw new MailDeliveryError("RETRYABLE", "DELIVERY_DISABLED");
   if (provider === "resend") {
     if (!process.env.RESEND_API_KEY || !process.env.SMTP_FROM)
