@@ -188,6 +188,22 @@ export default function FinancePage() {
     </section>}
     {!loading && athletes.length === 0 && !error && <p>Não existem atletas disponíveis para consulta.</p>}
 
+    {role === 'GUARDIAN' && athleteId && <section aria-label="Enviar comprovativo">
+      <form onSubmit={submitGuardianPayment} style={form}>
+        <h2>Submeter pagamento para validação</h2>
+        <label style={field}>Cobrança<select style={input} required value={guardianChargeId} onChange={e => setGuardianChargeId(e.target.value)}>
+          <option value="">Seleciona uma cobrança</option>
+          {charges.filter(c => c.status !== 'PAID' && c.status !== 'CANCELLED' && c.status !== 'PENDING').map(c =>
+            <option key={c.id} value={c.id}>{c.description}</option>)}
+        </select></label>
+        <label style={field}>Valor (€)<input style={input} required value={guardianAmount} onChange={e => setGuardianAmount(e.target.value)} /></label>
+        <label style={field}>Método<select style={input} value={guardianMethod} onChange={e => setGuardianMethod(e.target.value)}>
+          <option value="BANK_TRANSFER">Transferência</option><option value="CASH">Numerário</option>
+        </select></label>
+        <label style={field}>Comprovativo<input style={input} type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e => setGuardianFile(e.target.files?.[0] || null)} /></label>
+        <button type="submit" disabled={busy || !guardianChargeId || !guardianFile}>Enviar para validação</button>
+      </form>
+    </section>}
     {manager && athleteId && <section aria-label="Gestão financeira">
       <form onSubmit={createCharge} style={form} aria-label="Criar cobrança">
         <h2>Nova cobrança</h2>
