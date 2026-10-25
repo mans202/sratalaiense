@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     if (payment.receiptBlobPath) return fail('Já existe um comprovativo.', 409);
 
     const pathname = 'finance/receipts/' + payment.id + '/' + randomUUID() + '.' + receiptExtension(mime);
-    const blob = await put(pathname, bytes, {
+    const blob = await put(pathname, Buffer.from(bytes), {
       access: 'private',
       token,
       contentType: mime,
