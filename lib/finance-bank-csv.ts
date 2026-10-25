@@ -29,7 +29,7 @@ function parseCents(raw: string): number | null {
   return Number.isSafeInteger(cents) && cents > 0 && cents <= 100_000_000 ? cents : null;
 }
 export function previewBankStatementCsv(input: string): BankStatementPreview {
-  if (Buffer.byteLength(input, 'utf8') > MAX_BYTES) throw new Error('CSV_TOO_LARGE');
+  if (new TextEncoder().encode(input).byteLength > MAX_BYTES) throw new Error('CSV_TOO_LARGE');
   const lines = input.replace(/^\uFEFF/, '').split(/\r?\n/).filter(line => line.trim());
   if (lines.length < 2 || lines.length > MAX_ROWS + 1) throw new Error('INVALID_CSV_SIZE');
   const delimiter = (lines[0].match(/;/g) || []).length >= (lines[0].match(/,/g) || []).length ? ';' : ',';
@@ -44,7 +44,7 @@ export function previewBankStatementCsv(input: string): BankStatementPreview {
     if (!cells || cells.length !== headers.length) { rejected++; continue; }
     const date = cells[dateIndex], reference = cells[refIndex].toUpperCase().replace(/\s+/g, ' ').trim();
     const amountCents = parseCents(cells[amountIndex]);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date + 'T00:00:00Z')) ||
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(date + 'T00:00:00Z').toISOString().slice(0, 10) !== date ||
         !/^[A-Z0-9 ._/-]{6,120}$/.test(reference) || amountCents === null) { rejected++; continue; }
     rows.push({ date, reference, amountCents });
   }
