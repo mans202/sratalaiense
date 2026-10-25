@@ -1,0 +1,68 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { Prisma, Role } from '@prisma/client';
+import { prisma } from '../../../../../lib/db';
+import { currentUser } from '../../../../../lib/session';
+import { canAssignRole, canManageUser, mayChangeOwnAccess } from '../../../../../lib/user-admin-policy';
+
+const roles: Role[] = ['ADMIN', 'COORDINATOR', 'COACH', 'GUARDIAN'];
+const select = { id: true, name: true, email: true, role: true, isActive: true } as const;
+type Params = { params: Promise<{ id: string }> };
+
+export async function PATCH(request: NextRequest, { params }: Params) {
+  const actor = await currentUser();
+  if (!actor || !['ADMIN', 'COORDINATOR'].includes(actor.role))
+    return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  const { id } = await params;
+  if (!id || id.length > 100) return NextResponse.json({ error: 'Identificador inválido' }, { status: 400 });
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body))
+    return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
+  const keys = Object.keys(body);
+  if (!keys.length || keys.some(key => !['name', 'email', 'role', 'isActive'].includes(key)))
+    return NextResponse.json({ error: 'Campos inválidos' }, { status: 400 });
+  const changes: { name?: string; email?: string; role?: Role; isActive?: boolean } = {};
+  if ('name' in body) {
+    if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 120)
+      return NextResponse.json({ error: 'Nome inválido' }, { status: 400 });
+    changes.name = body.name.trim();
+  }
+  if ('email' in body) {
+    if (typeof body.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()) || body.email.trim().length > 254)
+      return NextResponse.json({ error: 'Email inválido' }, { status: 400 });
+    changes.email = body.email.trim().toLowerCase();
+  }
+  if ('role' in body) {
+    if (!roles.includes(body.role) || !canAssignRole(actor.role, body.role))
+      return NextResponse.json({ error: 'Perfil não permitido' }, { status: 403 });
+    changes.role = body.role;
+  }
+  if ('isActive' in body) {
+    if (typeof body.isActive !== 'boolean')
+      return NextResponse.json({ error: 'Estado inválido' }, { status: 400 });
+    changes.isActive = body.isActive;
+  }
+  try {
+    const user = await prisma.$transaction(async tx => {
+      const target = await tx.user.findUnique({ where: { id }, select });
+      if (!target) return null;
+      if (!canManageUser(actor.role, target.role) ||
+          !mayChangeOwnAccess(actor.id, id, changes, target.role))
+        throw new Error('FORBIDDEN');
+      if (target.role === 'ADMIN' && (changes.role && changes.role !== 'ADMIN' || changes.isActive === false) && target.isActive) {
+        const count = await tx.user.count({ where: { role: 'ADMIN', isActive: true } });
+        if (count <= 1) throw new Error('LAST_ADMIN');
+      }
+      return tx.user.update({ where: { id }, data: changes, select });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    if (!user) return NextResponse.json({ error: 'Utilizador não encontrado' }, { status: 404 });
+    return NextResponse.json({ user });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'FORBIDDEN')
+      return NextResponse.json({ error: 'Não podes alterar esta conta ou os teus próprios privilégios' }, { status: 403 });
+    if (error instanceof Error && error.message === 'LAST_ADMIN')
+      return NextResponse.json({ error: 'É obrigatório manter um administrador ativo' }, { status: 409 });
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+      return NextResponse.json({ error: 'Email já registado' }, { status: 409 });
+    return NextResponse.json({ error: 'Não foi possível atualizar o utilizador' }, { status: 500 });
+  }
+}
