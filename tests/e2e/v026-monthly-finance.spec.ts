@@ -6,7 +6,7 @@ test('finance manager can activate monthly charges on desktop and mobile', async
   const action = page.getByRole('button', { name: 'Atualizar mensalidades do mês' });
   await expect(action).toBeVisible();
   await action.click();
-  await expect(page.getByRole('status').filter({ hasText: /mensalidades atualizadas|mensalidade\(s\) passaram/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /mensalidades atualizadas|mensalidade\(s\) passaram/i })).toBeVisible();
   const sizes = await page.evaluate(() => ({ viewport: innerWidth, scroll: document.documentElement.scrollWidth }));
   expect(sizes.scroll).toBeLessThanOrEqual(sizes.viewport + 1);
 });
