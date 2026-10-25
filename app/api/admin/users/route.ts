@@ -3,10 +3,10 @@ import { prisma } from '../../../../lib/db';
 import { currentUser } from '../../../../lib/session';
 import { sendPasswordSetup } from '../../../../lib/password-reset';
 import { canAssignRole } from '../../../../lib/user-admin-policy';
-const roles = ['ADMIN','COORDINATOR','COACH','GUARDIAN'] as const;
+const roles = ['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'] as const;
 export async function GET() {
   const user = await currentUser();
-  if (!user || !['ADMIN','COORDINATOR'].includes(user.role)) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  if (!user || !['ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(user.role)) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const users = await prisma.user.findMany({ select: { id: true, email: true, name: true, role: true, isActive: true, createdAt: true }, orderBy: { createdAt: 'desc' } });
   return NextResponse.json({ users, viewerRole: user.role, viewerId: user.id });
 }
