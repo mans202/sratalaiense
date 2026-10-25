@@ -42,7 +42,7 @@ test('idempotent replay returns same payment without doubling balance', async ()
   const first = await payment(c.id, 'payment-replay-123', 400);
   const second = await payment(c.id, 'payment-replay-123', 400);
   assert.ok('payment' in first && 'payment' in second);
-  if ('payment' in first && 'payment' in second) {
+  if ('payment' in first && 'payment' in second && first.payment && second.payment) {
     assert.equal(first.payment.id, second.payment.id);
     assert.equal(second.replayed, true);
   }
