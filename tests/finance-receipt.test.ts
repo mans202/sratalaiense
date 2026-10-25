@@ -10,5 +10,5 @@ test('private receipt format detection rejects forged content types', () => {
   assert.equal(detectReceiptMime(new TextEncoder().encode('<script>alert(1)</script>')), null);
   assert.equal(detectReceiptMime(new Uint8Array()), null);
   assert.equal(receiptExtension('application/pdf'), 'pdf');
-  assert.equal(MAX_FINANCE_RECEIPT_BYTES, 5 * 1024 * 1024);
+  assert.equal(MAX_FINANCE_RECEIPT_BYTES, 4 * 1024 * 1024);
 });
