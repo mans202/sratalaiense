@@ -57,3 +57,40 @@ test("Nodemailer 10 preserves explicit access restrictions", async () => {
     /file access|disabled|access/i,
   );
 });
+
+test("deliverMail fails closed without explicit enablement, including production", async () => {
+  const { deliverMail, MailDeliveryError } = await import("../lib/mail");
+  const original = {
+    enabled: process.env.EMAIL_DELIVERY_ENABLED,
+    env: process.env.VERCEL_ENV,
+    provider: process.env.EMAIL_PROVIDER,
+  };
+  try {
+    process.env.VERCEL_ENV = "production";
+    process.env.EMAIL_PROVIDER = "smtp";
+    for (const enabled of [undefined, "", "false", "TRUE"]) {
+      if (enabled === undefined) delete process.env.EMAIL_DELIVERY_ENABLED;
+      else process.env.EMAIL_DELIVERY_ENABLED = enabled;
+      await assert.rejects(
+        deliverMail({
+          to: "synthetic@example.invalid",
+          subject: "Synthetic",
+          html: "<p>Synthetic</p>",
+          text: "Synthetic",
+        }),
+        (error: unknown) =>
+          error instanceof MailDeliveryError &&
+          error.safeCode === "DELIVERY_DISABLED",
+      );
+    }
+  } finally {
+    for (const [key, value] of [
+      ["EMAIL_DELIVERY_ENABLED", original.enabled],
+      ["VERCEL_ENV", original.env],
+      ["EMAIL_PROVIDER", original.provider],
+    ] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
