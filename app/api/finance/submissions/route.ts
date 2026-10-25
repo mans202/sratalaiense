@@ -35,7 +35,8 @@ export async function POST(request: NextRequest) {
   if (!mime || file.type !== mime) return fail('Formato não permitido.', 400);
   const link = await prisma.guardianLink.findFirst({ where: { userId: user.id, athlete: { financeCharges: { some: { id: chargeId } } } }, select: { athleteId: true } });
   if (!link) return fail('Cobrança não encontrada.', 404);
-  const blobPath = 'finance/receipts/' + randomUUID() + '.' + receiptExtension(mime);
+  const paymentId = randomUUID();
+  const blobPath = 'finance/receipts/' + paymentId + '/proof.' + receiptExtension(mime);
   const blob = await put(blobPath, Buffer.from(bytes), { access: 'private', token, contentType: mime, addRandomSuffix: false, allowOverwrite: false });
   try {
     const result = await prisma.$transaction(async tx => {
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
       const committed = charge.payments.filter(p => p.validationStatus !== 'REJECTED').reduce((sum, p) => sum + p.amountCents, 0);
       if (amount > charge.amountCents - committed) throw new Error('INVALID_BALANCE');
       return tx.financePayment.create({ data: {
-        chargeId, amountCents: amount, method, paidAt: new Date(),
+        id: paymentId, chargeId, amountCents: amount, method, paidAt: new Date(),
         recordedById: user.id, submittedById: user.id, validationStatus: 'PENDING',
         receiptBlobPath: blob.pathname,
       }, select: { id: true, validationStatus: true } });
