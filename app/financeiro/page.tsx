@@ -107,7 +107,7 @@ export default function FinancePage() {
   async function uploadReceipt(e: FormEvent) {
     e.preventDefault();
     if (!receiptFile || !receiptPaymentId) { setError('Seleciona o pagamento e o comprovativo.'); return; }
-    if (receiptFile.size > 5 * 1024 * 1024) { setError('O comprovativo não pode ultrapassar 5 MB.'); return; }
+    if (receiptFile.size > 4 * 1024 * 1024) { setError('O comprovativo não pode ultrapassar 4 MB.'); return; }
     setBusy(true); setError(''); setNotice('');
     try {
       const form = new FormData();
