@@ -26,6 +26,6 @@ export function seasonMonths(start: string, end: string): string[] {
     month++;
     if (month === 13) { month = 1; year++; }
   }
-  if (months.length === 24 && months[23] !== end) throw new Error('Season exceeds 24 months');
+  if (months[months.length - 1] !== end) throw new Error('Season exceeds 24 months');
   return months;
 }
