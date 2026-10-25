@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 
-type Row = { id: string; athleteName: string; description: string; period: string | null; dueAt: string; amountCents: number; paidCents: number; pendingCents: number; outstandingCents: number; overdue: boolean; status: string };
+type Row = { id: string; athleteName: string; description: string; period: string | null; season: string | null; dueAt: string; amountCents: number; paidCents: number; pendingCents: number; outstandingCents: number; overdue: boolean; status: string };
 type Report = { totals: { billedCents: number; paidCents: number; pendingCents: number; outstandingCents: number; overdueCents: number }; rows: Row[]; truncated: boolean };
 const euro = (n: number) => (n / 100).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
 const csvCell = (v: string | number) => '"' + String(v).replace(/^[=+@\-\t\r]/, "'$&").replace(/"/g, '""') + '"';
@@ -13,6 +13,7 @@ export default function FinanceReportClient() {
   const [search, setSearch] = useState('');
   const [state, setState] = useState('all');
   const [period, setPeriod] = useState('');
+  const [season, setSeason] = useState('');
   useEffect(() => {
     let alive = true;
     fetch('/api/finance/reports', { cache: 'no-store' }).then(async response => {
@@ -26,11 +27,14 @@ export default function FinanceReportClient() {
   const rows = useMemo(() => (data?.rows || []).filter(r =>
     (!search || (r.athleteName + ' ' + r.description).toLocaleLowerCase('pt-PT').includes(search.toLocaleLowerCase('pt-PT'))) &&
     (!period || r.period === period) &&
+    (!season || r.season === season) &&
     (state === 'all' || (state === 'overdue' ? r.overdue : state === 'pending' ? r.pendingCents > 0 : state === 'outstanding' ? r.outstandingCents > 0 : r.outstandingCents === 0))
-  ), [data, search, state, period]);
+  ), [data, search, state, period, season]);
+  const seasons = useMemo(() => Array.from(new Set((data?.rows || []).map(r => r.season).filter((v): v is string => !!v))).sort().reverse(), [data]);
+  const filteredTotals = useMemo(() => rows.reduce((t, r) => ({ billedCents: t.billedCents + (r.status === 'CANCELLED' ? 0 : r.amountCents), paidCents: t.paidCents + r.paidCents, pendingCents: t.pendingCents + r.pendingCents, outstandingCents: t.outstandingCents + r.outstandingCents, overdueCents: t.overdueCents + (r.overdue ? r.outstandingCents : 0) }), { billedCents: 0, paidCents: 0, pendingCents: 0, outstandingCents: 0, overdueCents: 0 }), [rows]);
   function exportCsv() {
-    const header = ['Atleta','Descrição','Mês','Vencimento','Cobrado EUR','Pago EUR','Pendente validação EUR','Em dívida EUR','Vencida'];
-    const body = rows.map(r => [r.athleteName,r.description,r.period || '',r.dueAt.slice(0,10),r.amountCents / 100,r.paidCents / 100,r.pendingCents / 100,r.outstandingCents / 100,r.overdue ? 'Sim' : 'Não'].map(csvCell).join(';'));
+    const header = ['Atleta','Descrição','Época','Mês','Vencimento','Cobrado EUR','Pago EUR','Pendente validação EUR','Em dívida EUR','Vencida'];
+    const body = rows.map(r => [r.athleteName,r.description,r.season || '',r.period || '',r.dueAt.slice(0,10),r.amountCents / 100,r.paidCents / 100,r.pendingCents / 100,r.outstandingCents / 100,r.overdue ? 'Sim' : 'Não'].map(csvCell).join(';'));
     const csv = '\uFEFF' + [header.map(csvCell).join(';'), ...body].join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a'); a.href = url; a.download = 'sra-relatorio-financeiro.csv'; a.click();
@@ -43,11 +47,12 @@ export default function FinanceReportClient() {
     {error && <p role="alert">{error}</p>}
     {data && <>
       <section aria-label="Indicadores financeiros" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 20 }}>
-        {([['Faturado', data.totals.billedCents], ['Recebido', data.totals.paidCents], ['Por validar', data.totals.pendingCents], ['Em dívida', data.totals.outstandingCents], ['Vencido', data.totals.overdueCents]] as const).map(([name, value]) =>
+        {([['Faturado', filteredTotals.billedCents], ['Recebido', data.totals.paidCents], ['Por validar', data.totals.pendingCents], ['Em dívida', data.totals.outstandingCents], ['Vencido', data.totals.overdueCents]] as const).map(([name, value]) =>
           <div key={name} style={{ padding: 16, border: '1px solid #d1d5db', borderRadius: 12 }}><strong>{name}</strong><p style={{ fontSize: 22, marginBottom: 0 }}>{euro(value)}</p></div>)}
       </section>
       <section aria-label="Filtros financeiros" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
         <label>Atleta ou descrição <input aria-label="Pesquisar atleta ou descrição" value={search} onChange={e => setSearch(e.target.value)} style={{ display: 'block', minHeight: 44 }} /></label>
+        <label>Época <select aria-label="Filtrar época" value={season} onChange={e => setSeason(e.target.value)} style={{ display: 'block', minHeight: 44 }}><option value="">Todas</option>{seasons.map(v => <option key={v} value={v}>{v}</option>)}</select></label>
         <label>Mês <input aria-label="Filtrar mês" type="month" value={period} onChange={e => setPeriod(e.target.value)} style={{ display: 'block', minHeight: 44 }} /></label>
         <label>Estado <select aria-label="Filtrar estado" value={state} onChange={e => setState(e.target.value)} style={{ display: 'block', minHeight: 44 }}>
           <option value="all">Todos</option><option value="outstanding">Em dívida</option><option value="overdue">Vencidos</option><option value="pending">Por validar</option><option value="paid">Sem dívida</option>
