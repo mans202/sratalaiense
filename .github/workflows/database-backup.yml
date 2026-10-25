@@ -1,6 +1,11 @@
 name: SRA — encrypted PostgreSQL backups
 on:
   workflow_dispatch:
+    inputs:
+      rehearse_v023:
+        description: 'Test the reviewed v0.23 additive migrations on the isolated restore only'
+        type: boolean
+        default: false
   schedule:
     - cron: '15 3 * * *'
 permissions:
@@ -56,7 +61,7 @@ jobs:
           trap 'rm -rf "$work_dir"' EXIT
           # The production connection is used only by pg_dump, with read-only transactions.
           PGDATABASE="$SOURCE_DATABASE_URL" PGOPTIONS="-c default_transaction_read_only=on -c lock_timeout=10000" \
-            pg_dump --no-owner --no-acl --format=custom --file="$work_dir/source.dump"
+            pg_dump --dbname="$SOURCE_DATABASE_URL" --no-owner --no-acl --format=custom --file="$work_dir/source.dump"
           pg_restore --list "$work_dir/source.dump" > /dev/null
           printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
             --symmetric --cipher-algo AES256 --output backup/sra.dump.gpg "$work_dir/source.dump"
@@ -73,6 +78,66 @@ jobs:
           (cd backup && sha256sum sra.dump.gpg > SHA256SUMS)
           printf 'Source commit: %s\nRun: %s\nEncrypted artifact decrypted byte-for-byte and restored successfully to isolated PostgreSQL 17.\n' \
             "$GITHUB_SHA" "$GITHUB_RUN_ID" > backup/RESTORE_VERIFIED.txt
+      - name: Rehearse reviewed v0.23 migrations on isolated restore only
+        if: inputs.rehearse_v023 == true
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work_dir="$(mktemp -d)"
+          trap 'rm -rf "$work_dir"' EXIT
+          export PGHOST=restore PGPORT=5432 PGUSER=restore_test PGPASSWORD=isolated_runner_only PGDATABASE=restore_test
+          export PGOPTIONS="-c lock_timeout=10000 -c statement_timeout=60000"
+          snapshot='SELECT count(*),coalesce(sum("amountCents"),0) FROM "FinancePayment"; SELECT count(*),coalesce(sum("amountCents"),0) FROM "FinanceCharge";'
+          psql -XAt -v ON_ERROR_STOP=1 -c "$snapshot" > "$work_dir/before"
+          psql -X -v ON_ERROR_STOP=1 --single-transaction <<'SRA_VALIDATION_SQL'
+          -- Additive migration: existing recorded payments remain confirmed; never alter existing amounts.
+          ALTER TYPE "Role" ADD VALUE IF NOT EXISTS 'ADMINISTRATIVE';
+          CREATE TYPE "FinancePaymentValidationStatus" AS ENUM ('CONFIRMED', 'PENDING', 'REJECTED');
+          ALTER TABLE "FinancePayment"
+            ADD COLUMN "validationStatus" "FinancePaymentValidationStatus" NOT NULL DEFAULT 'CONFIRMED',
+            ADD COLUMN "submittedById" TEXT,
+            ADD COLUMN "validatedById" TEXT,
+            ADD COLUMN "validatedAt" TIMESTAMP(3),
+            ADD COLUMN "rejectionReason" VARCHAR(500);
+          ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_submittedById_fkey"
+            FOREIGN KEY ("submittedById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+          ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_validatedById_fkey"
+            FOREIGN KEY ("validatedById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+          CREATE INDEX "FinancePayment_validationStatus_createdAt_idx" ON "FinancePayment"("validationStatus", "createdAt");
+          SRA_VALIDATION_SQL
+          psql -X -v ON_ERROR_STOP=1 --single-transaction <<'SRA_RECURRENCE_SQL'
+          -- Additive monthly recurrence migration. Existing charges and payments remain unchanged.
+          ALTER TYPE "FinanceChargeStatus" ADD VALUE IF NOT EXISTS 'PENDING';
+          CREATE TABLE "FinanceRecurrence" (
+            "id" TEXT NOT NULL,
+            "athleteId" TEXT NOT NULL,
+            "description" VARCHAR(180) NOT NULL,
+            "amountCents" INTEGER NOT NULL,
+            "currency" VARCHAR(3) NOT NULL DEFAULT 'EUR',
+            "season" VARCHAR(30) NOT NULL,
+            "startsOn" DATE NOT NULL,
+            "endsOn" DATE NOT NULL,
+            "dueDay" INTEGER NOT NULL DEFAULT 8,
+            "isActive" BOOLEAN NOT NULL DEFAULT true,
+            "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "updatedAt" TIMESTAMP(3) NOT NULL,
+            CONSTRAINT "FinanceRecurrence_pkey" PRIMARY KEY ("id"),
+            CONSTRAINT "FinanceRecurrence_athleteId_fkey" FOREIGN KEY ("athleteId") REFERENCES "Athlete"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+            CONSTRAINT "FinanceRecurrence_dueDay_check" CHECK ("dueDay" BETWEEN 1 AND 28),
+            CONSTRAINT "FinanceRecurrence_amount_check" CHECK ("amountCents" > 0),
+            CONSTRAINT "FinanceRecurrence_dates_check" CHECK ("endsOn" >= "startsOn")
+          );
+          ALTER TABLE "FinanceCharge" ADD COLUMN "recurrenceId" TEXT;
+          ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_recurrenceId_fkey"
+           FOREIGN KEY ("recurrenceId") REFERENCES "FinanceRecurrence"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+          CREATE INDEX "FinanceRecurrence_athleteId_startsOn_endsOn_idx" ON "FinanceRecurrence"("athleteId", "startsOn", "endsOn");
+          CREATE UNIQUE INDEX "FinanceCharge_recurrenceId_period_key" ON "FinanceCharge"("recurrenceId", "period");
+          SRA_RECURRENCE_SQL
+          psql -XAt -v ON_ERROR_STOP=1 -c "$snapshot" > "$work_dir/after"
+          cmp "$work_dir/before" "$work_dir/after"
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "FinancePayment" WHERE "validationStatus" <> '\''CONFIRMED'\'';')" = "0"
+          printf 'Both reviewed v0.23 migrations restored and rehearsed successfully; legacy financial counts and amounts preserved.\n' > backup/V023_MIGRATIONS_VERIFIED.txt
       - name: Upload encrypted recovery artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
