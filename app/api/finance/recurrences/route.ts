@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
         endsOn: new Date(months[months.length - 1] + '-01T00:00:00Z'), dueDay: 8,
       } });
       await tx.financeCharge.createMany({ data: months.map(period => ({
-        athleteId: athlete.id, recurrenceId: item.id, description: body.description.trim(),
+        athleteId: athlete.id, recurrenceId: item.id, description: `${body.description.trim()} — ${new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(period + '-01T00:00:00Z'))}`,
         amountCents: body.amountCents, period,
         dueAt: new Date(period + '-08T12:00:00Z'), status: monthState(period, 0, body.amountCents),
       })) });
