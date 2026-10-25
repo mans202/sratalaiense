@@ -10,7 +10,7 @@ export async function GET() {
   if (!canValidateFinancePayment(user.role)) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
   const payments = await prisma.financePayment.findMany({
     where: { validationStatus: 'PENDING' },
-    select: { id: true, amountCents: true, paidAt: true, method: true,
+    select: { id: true, amountCents: true, paidAt: true, method: true, reference: true,
       charge: { select: { id: true, description: true, athlete: { select: { id: true, name: true } } } },
       submittedBy: { select: { name: true, email: true } },
       receiptBlobPath: true },
