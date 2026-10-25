@@ -5,40 +5,79 @@ on:
     - cron: '15 3 * * *'
 permissions:
   contents: read
+concurrency:
+  group: production-database-backup
+  cancel-in-progress: false
 jobs:
   backup:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    container: postgres:17-bookworm
+    timeout-minutes: 30
     environment: production-backup
+    services:
+      restore:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: restore_test
+          POSTGRES_PASSWORD: isolated_runner_only
+          POSTGRES_DB: restore_test
+        options: >-
+          --health-cmd "pg_isready -U restore_test -d restore_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - name: Check backup credentials
+        shell: bash
         env:
           DB: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
           KEY: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
         run: |
+          set -euo pipefail
           test -n "$DB" || { echo "::error::SRA_BACKUP_DATABASE_URL is missing"; exit 1; }
-          test -n "$KEY" || { echo "::error::SRA_BACKUP_PASSPHRASE is missing"; exit 1; }
-      - name: Install PostgreSQL client
+          test "${#KEY}" -ge 32 || { echo "::error::Backup passphrase must contain at least 32 characters"; exit 1; }
+      - name: Install encryption tool
+        shell: bash
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y postgresql-client-16 gnupg
-      - name: Export and encrypt backup
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y --no-install-recommends gnupg
+      - name: Export production read-only, encrypt, and test isolated restore
+        shell: bash
         env:
-          DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
+          SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
         run: |
           set -euo pipefail
           umask 077
           mkdir -p backup
-          pg_dump --no-owner --no-acl --format=custom --file=backup/sra.dump "$DATABASE_URL"
-          pg_restore --list backup/sra.dump > /dev/null
-          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output backup/sra.dump.gpg backup/sra.dump
-          rm -f backup/sra.dump
-          sha256sum backup/sra.dump.gpg > backup/SHA256SUMS
+          work_dir="$(mktemp -d)"
+          trap 'rm -rf "$work_dir"' EXIT
+          # The production connection is used only by pg_dump, with read-only transactions.
+          PGDATABASE="$SOURCE_DATABASE_URL" PGOPTIONS="-c default_transaction_read_only=on -c lock_timeout=10000" \
+            pg_dump --no-owner --no-acl --format=custom --file="$work_dir/source.dump"
+          pg_restore --list "$work_dir/source.dump" > /dev/null
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output backup/sra.dump.gpg "$work_dir/source.dump"
+          # Verify the actual encrypted artifact can be decrypted without changing its bytes.
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --output "$work_dir/restored.dump" --decrypt backup/sra.dump.gpg
+          cmp "$work_dir/source.dump" "$work_dir/restored.dump"
+          # This fixed Docker-service target is isolated; never accept a production restore URL.
+          pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+            --dbname="postgresql://restore_test:isolated_runner_only@restore:5432/restore_test" "$work_dir/restored.dump"
+          psql "postgresql://restore_test:isolated_runner_only@restore:5432/restore_test" \
+            --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only \
+            --command="SELECT count(*) AS restored_tables FROM pg_tables WHERE schemaname='public';"
+          (cd backup && sha256sum sra.dump.gpg > SHA256SUMS)
+          printf 'Source commit: %s\nRun: %s\nEncrypted artifact decrypted byte-for-byte and restored successfully to isolated PostgreSQL 17.\n' \
+            "$GITHUB_SHA" "$GITHUB_RUN_ID" > backup/RESTORE_VERIFIED.txt
       - name: Upload encrypted recovery artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sra-pg-encrypted-${{ github.run_id }}
           path: backup/
           retention-days: 30
           if-no-files-found: error
+          compression-level: 0
