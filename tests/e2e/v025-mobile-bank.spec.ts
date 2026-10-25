@@ -63,3 +63,33 @@ test('reconciliation rejects unauthorized and invalid individual confirmations',
   expect((await page.request.post('/api/finance/reconciliation', { data: payload })).status()).toBe(404);
   expect((await page.request.post('/api/finance/reconciliation', { headers: { Origin: 'https://evil.example' }, data: payload })).status()).toBe(403);
 });
+
+test('manager confirms one synthetic bank transfer, audits it and cannot confirm twice', async ({ page }) => {
+  await page.goto('/__test__/session?role=ADMIN');
+  const fixture = await page.request.post('/__test__/pending-bank-transfer');
+  expect(fixture.ok()).toBeTruthy();
+  const { paymentId, reference, amountCents } = await fixture.json();
+  await page.goto('/financeiro');
+  const section = page.getByRole('region', { name: 'Pré-visualização de extrato bancário' });
+  await section.getByLabel('Ficheiro CSV (máximo 512 KB)').setInputFiles({
+    name: 'matching.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('data;referencia;valor\\n2026-10-25;' + reference + ';25,00'),
+  });
+  await section.getByRole('button', { name: 'Pré-visualizar extrato' }).click();
+  await expect(section.getByRole('button', { name: 'Confirmar individualmente' })).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await section.getByRole('button', { name: 'Confirmar individualmente' }).click();
+  await expect(page.getByText('Transferência confirmada e validada.')).toBeVisible();
+  const auditResponse = await page.request.get('/__test__/reconciliation-audit?paymentId=' + paymentId);
+  expect(auditResponse.ok()).toBeTruthy();
+  const audit = await auditResponse.json();
+  expect(audit.payment.validationStatus).toBe('CONFIRMED');
+  expect(audit.events).toHaveLength(1);
+  expect(audit.events[0]).toMatchObject({ actorId: 'test-admin', action: 'CONFIRMED', bankReference: reference, amountCents });
+  const second = await page.request.post('/api/finance/reconciliation', {
+    data: { paymentId, bankReference: reference, amountCents },
+  });
+  expect(second.status()).toBe(409);
+  const after = await (await page.request.get('/__test__/reconciliation-audit?paymentId=' + paymentId)).json();
+  expect(after.events).toHaveLength(1);
+});
