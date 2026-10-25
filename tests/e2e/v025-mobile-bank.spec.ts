@@ -40,3 +40,26 @@ test('bank statement preview is restricted and does not confirm payments', async
   await expect(section.getByText('1 movimentos válidos; 0 rejeitados. Nenhum pagamento foi alterado.')).toBeVisible();
   await expect(section.getByText('PT5000123456')).toBeVisible();
 });
+
+test('bank statement flags duplicate rows and blocks confirmation', async ({ page }) => {
+  await page.goto('/__test__/session?role=ADMIN');
+  await page.goto('/financeiro');
+  const section = page.getByRole('region', { name: 'Pré-visualização de extrato bancário' });
+  await section.getByLabel('Ficheiro CSV (máximo 512 KB)').setInputFiles({
+    name: 'duplicate.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('data;referencia;valor\\n2026-10-25;PT5000123456;25,50\\n2026-10-25;PT5000123456;25,50'),
+  });
+  await section.getByRole('button', { name: 'Pré-visualizar extrato' }).click();
+  await expect(section.getByText('Possível duplicado — bloqueado')).toBeVisible();
+  await expect(section.getByText('2 movimentos válidos; 0 rejeitados. Nenhum pagamento foi alterado.')).toBeVisible();
+});
+
+test('reconciliation rejects unauthorized and invalid individual confirmations', async ({ page }) => {
+  await page.goto('/__test__/session?role=GUARDIAN');
+  const payload = { paymentId: 'missing-payment-123', bankReference: 'PT5000123456', amountCents: 2550 };
+  expect((await page.request.post('/api/finance/reconciliation', { data: payload })).status()).toBe(403);
+  await page.goto('/__test__/session?role=ADMIN');
+  expect((await page.request.post('/api/finance/reconciliation', { data: { ...payload, amountCents: -1 } })).status()).toBe(400);
+  expect((await page.request.post('/api/finance/reconciliation', { data: payload })).status()).toBe(404);
+  expect((await page.request.post('/api/finance/reconciliation', { headers: { Origin: 'https://evil.example' }, data: payload })).status()).toBe(403);
+});
