@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       commit_sha:
-        description: "Exact reviewed SHA on selected main or v0.20 release branch (40 hex characters)"
+        description: "Exact reviewed SHA on main or approved v0.20/v0.21 release branch (40 hex characters)"
         required: true
         type: string
       backup_reference:
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   migrate:
-    if: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/v0.20-announcements-email-public-images') && inputs.confirmation == 'MIGRATE_PRODUCTION' && inputs.backup_reference != '' }}
+    if: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/v0.20-announcements-email-public-images' || github.ref == 'refs/heads/feature/v0.21-finance-foundation' && inputs.confirmation == 'MIGRATE_PRODUCTION' && inputs.backup_reference != '' }}
     runs-on: ubuntu-latest
     environment: production-db
     timeout-minutes: 20
