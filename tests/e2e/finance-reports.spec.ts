@@ -51,3 +51,35 @@ test('bank reconciliation rejects invalid, missing and cross-origin requests', a
     data: { paymentId: 'payment_1234', bankReference: 'PT500000001', amountCents: 100 },
   })).status()).toBe(404);
 });
+
+test('manual bank reconciliation confirms once, rejects mismatched amount and duplicate bank reference', async ({ page }) => {
+  await page.goto('/__test__/session?role=ADMIN');
+  const seeded = await page.request.post('/__test__/pending-bank-transfer');
+  expect(seeded.status()).toBe(200);
+  const first = await seeded.json();
+  const amountMismatch = await page.request.post('/api/finance/reconciliation', {
+    data: { paymentId: first.paymentId, bankReference: first.reference, amountCents: 100 },
+  });
+  expect(amountMismatch.status()).toBe(409);
+  const approved = await page.request.post('/api/finance/reconciliation', {
+    data: { paymentId: first.paymentId, bankReference: first.reference, amountCents: first.amountCents },
+  });
+  expect(approved.status()).toBe(200);
+  expect((await approved.json()).reconciled).toBe(true);
+  const repeated = await page.request.post('/api/finance/reconciliation', {
+    data: { paymentId: first.paymentId, bankReference: first.reference, amountCents: first.amountCents },
+  });
+  expect(repeated.status()).toBe(409);
+  const secondSeeded = await page.request.post('/__test__/pending-bank-transfer');
+  const second = await secondSeeded.json();
+  const duplicate = await page.request.post('/api/finance/reconciliation', {
+    data: { paymentId: second.paymentId, bankReference: first.reference, amountCents: second.amountCents },
+  });
+  expect(duplicate.status()).toBe(409);
+  const chargeReport = await page.request.get('/api/finance?athleteId=athlete-a');
+  expect(chargeReport.status()).toBe(200);
+  const body = await chargeReport.json();
+  const confirmed = body.charges.find((c: { id: string }) => c.id === first.chargeId);
+  expect(confirmed?.status).toBe('PAID');
+  expect(confirmed?.paidCents).toBe(first.amountCents);
+});
