@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { currentUser } from '../../../../lib/session';
 import { sendPasswordSetup } from '../../../../lib/password-reset';
+import { canAssignRole } from '../../../../lib/user-admin-policy';
 const roles = ['ADMIN','COORDINATOR','COACH','GUARDIAN'] as const;
 export async function GET() {
   const user = await currentUser();
@@ -16,7 +17,7 @@ export async function POST(request: NextRequest) {
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const role = body?.role;
-  if (!email.includes('@') || email.length > 254 || name.length > 120 || !roles.includes(role))
+  if (!email.includes('@') || email.length > 254 || name.length > 120 || !roles.includes(role) || !canAssignRole(admin.role, role))
     return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 });
   const exists = await prisma.user.findUnique({ where: { email } });
   if (exists) return NextResponse.json({ error: 'Utilizador já existe' }, { status: 409 });
