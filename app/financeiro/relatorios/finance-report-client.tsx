@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 type Row = { id: string; athleteName: string; description: string; period: string | null; season: string | null; dueAt: string; amountCents: number; paidCents: number; pendingCents: number; outstandingCents: number; dueCents: number; futureCents: number; overdue: boolean; status: string };
 type Report = { totals: { billedCents: number; paidCents: number; pendingCents: number; outstandingCents: number; dueCents: number; futureCents: number; overdueCents: number }; rows: Row[]; truncated: boolean };
 const euro = (n: number) => (n / 100).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
-const csvCell = (v: string | number) => '"' + String(v).replace(/^[=+@\-\t\r]/, "'$&").replace(/"/g, '""') + '"';
+const csvCell = (v: string | number) => { const value = String(v); return '"' + (/^[\t\r\n]|^\s*[=+@\-]/.test(value) ? "'" : '') + value.replace(/"/g, '""') + '"'; };
 
 export default function FinanceReportClient() {
   const [data, setData] = useState<Report | null>(null);
