@@ -28,9 +28,11 @@ export async function GET(request: NextRequest) {
       orderBy: { dueAt: 'desc' },
       take: 100,
     });
+    const monthLabel = (period: string) => new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(period + '-01T00:00:00Z'));
     return NextResponse.json({
       charges: charges.map(({ payments, ...charge }) => ({
         ...charge,
+        description: charge.period && !charge.description.toLocaleLowerCase('pt-PT').includes(monthLabel(charge.period)) ? `${charge.description} — ${monthLabel(charge.period)}` : charge.description,
         paidCents: payments.reduce((sum, p) => sum + (p.validationStatus === 'CONFIRMED' ? p.amountCents : 0), 0),
         status: charge.status === 'CANCELLED' ? 'CANCELLED' : charge.period && charge.recurrenceId ? monthState(charge.period, payments.reduce((sum, p) => sum + (p.validationStatus === 'CONFIRMED' ? p.amountCents : 0), 0), charge.amountCents) : charge.status,
         payments: payments.map(({ receiptBlobPath, ...payment }) => ({ ...payment, hasReceipt: !!receiptBlobPath })),
