@@ -1,7 +1,8 @@
 CREATE TYPE "FinanceChargeStatus" AS ENUM ('OPEN','PARTIALLY_PAID','PAID','CANCELLED');
 CREATE TYPE "FinancePaymentMethod" AS ENUM ('CASH','BANK_TRANSFER','MBWAY','OTHER');
-CREATE TABLE "FinanceCharge" ("id" TEXT PRIMARY KEY,"athleteId" TEXT NOT NULL,"description" VARCHAR(180) NOT NULL,"period" VARCHAR(7),"amountCents" INTEGER NOT NULL CHECK ("amountCents">0),"currency" VARCHAR(3) NOT NULL DEFAULT 'EUR',"dueAt" TIMESTAMP(3) NOT NULL,"status" "FinanceChargeStatus" NOT NULL DEFAULT 'OPEN',"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"updatedAt" TIMESTAMP(3) NOT NULL);
+CREATE TABLE "FinanceCharge" ("id" TEXT PRIMARY KEY,"athleteId" TEXT NOT NULL,"description" VARCHAR(180) NOT NULL,"idempotencyKey" VARCHAR(100),"period" VARCHAR(7),"amountCents" INTEGER NOT NULL CHECK ("amountCents">0),"currency" VARCHAR(3) NOT NULL DEFAULT 'EUR',"dueAt" TIMESTAMP(3) NOT NULL,"status" "FinanceChargeStatus" NOT NULL DEFAULT 'OPEN',"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,"updatedAt" TIMESTAMP(3) NOT NULL);
 CREATE TABLE "FinancePayment" ("id" TEXT PRIMARY KEY,"chargeId" TEXT NOT NULL,"amountCents" INTEGER NOT NULL CHECK ("amountCents">0),"method" "FinancePaymentMethod" NOT NULL,"paidAt" TIMESTAMP(3) NOT NULL,"reference" VARCHAR(120),"idempotencyKey" VARCHAR(100),"receiptBlobPath" VARCHAR(500),"recordedById" TEXT NOT NULL,"createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE UNIQUE INDEX "FinanceCharge_idempotencyKey_key" ON "FinanceCharge"("idempotencyKey");
 CREATE INDEX "FinanceCharge_athleteId_dueAt_idx" ON "FinanceCharge"("athleteId","dueAt");
 CREATE INDEX "FinanceCharge_status_dueAt_idx" ON "FinanceCharge"("status","dueAt");
 CREATE UNIQUE INDEX "FinancePayment_recordedById_idempotencyKey_key" ON "FinancePayment"("recordedById","idempotencyKey");
