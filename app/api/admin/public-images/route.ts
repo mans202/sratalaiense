@@ -7,7 +7,6 @@ import { currentUser } from "../../../../lib/session";
 import {
   publicStoreId,
   approvedPublicStoreToken,
-  validPublicImageKind,
   imageMime,
 } from "../../../../lib/public-image-policy";
 export async function POST(req: NextRequest) {
