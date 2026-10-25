@@ -28,7 +28,7 @@ export async function recordFinancePayment(input: PaymentInput) {
       }
       const charge = await tx.financeCharge.findUnique({
         where: { id: input.chargeId },
-        include: { payments: { where: { validationStatus: 'CONFIRMED' }, select: { amountCents: true } } },
+        include: { payments: { where: { validationStatus: { in: ['CONFIRMED', 'PENDING'] } }, select: { amountCents: true } } },
       });
       if (!charge) return { error: 'Cobrança não encontrada.', status: 404 } as const;
       if (charge.status === 'CANCELLED') return { error: 'Cobrança anulada.', status: 409 } as const;
