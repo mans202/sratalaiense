@@ -1,0 +1,44 @@
+name: SRA — encrypted PostgreSQL backups
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 3 * * *'
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production-backup
+    steps:
+      - name: Check backup credentials
+        env:
+          DB: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
+          KEY: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
+        run: |
+          test -n "$DB" || { echo "::error::SRA_BACKUP_DATABASE_URL is missing"; exit 1; }
+          test -n "$KEY" || { echo "::error::SRA_BACKUP_PASSPHRASE is missing"; exit 1; }
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client-16 gnupg
+      - name: Export and encrypt backup
+        env:
+          DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p backup
+          pg_dump --no-owner --no-acl --format=custom --file=backup/sra.dump "$DATABASE_URL"
+          pg_restore --list backup/sra.dump > /dev/null
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output backup/sra.dump.gpg backup/sra.dump
+          rm -f backup/sra.dump
+          sha256sum backup/sra.dump.gpg > backup/SHA256SUMS
+      - name: Upload encrypted recovery artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sra-pg-encrypted-${{ github.run_id }}
+          path: backup/
+          retention-days: 30
+          if-no-files-found: error
