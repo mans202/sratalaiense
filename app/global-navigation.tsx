@@ -124,6 +124,7 @@ export default async function GlobalNavigation() {
             <>
               <div className="sidebar-heading">FINANCEIRO</div>
               <NavItem href="/financeiro" icon="finance" label={user.role === "GUARDIAN" ? "Os meus pagamentos" : "Cobranças e pagamentos"} />
+              {user.role !== "GUARDIAN" && <NavItem href="/financeiro/validacoes" icon="finance" label="Validar pagamentos" />}
             </>
           )}
           {["ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user?.role || "") && (
