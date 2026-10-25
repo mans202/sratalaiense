@@ -33,8 +33,9 @@ test('guardian and coach cannot access reports or reconcile bank transfers', asy
     expect((await page.request.post('/api/finance/reconciliation', {
       data: { paymentId: 'payment_1234', bankReference: 'PT500000001', amountCents: 100 },
     })).status()).toBe(403);
-    const response = await page.goto('/financeiro/relatorios');
-    expect(response?.status()).toBe(404);
+    await page.goto('/financeiro/relatorios');
+    // Next.js can stream a not-found boundary with HTTP 200; no report UI or data must be exposed.
+    await expect(page.getByRole('heading', { name: 'Relatórios financeiros' })).toHaveCount(0);
   }
 });
 
