@@ -82,7 +82,7 @@ export default async function GlobalNavigation() {
               />
             </>
           )}
-          {user && ["GUARDIAN", "ADMIN", "COORDINATOR"].includes(user.role) && (
+          {user && ["GUARDIAN", "ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user.role) && (
             <NavItem
               href="/meus-atletas"
               icon="athletes"
@@ -93,7 +93,7 @@ export default async function GlobalNavigation() {
               }
             />
           )}
-          {user && ["ADMIN", "COORDINATOR", "COACH"].includes(user.role) && (
+          {user && ["ADMIN", "COORDINATOR", "ADMINISTRATIVE", "COACH"].includes(user.role) && (
             <>
               <div className="sidebar-heading">GESTÃO DESPORTIVA</div>
               <NavItem href="/dashboard" icon="dashboard" label="Dashboard" />
@@ -120,13 +120,13 @@ export default async function GlobalNavigation() {
               />
             </>
           )}
-          {user && ["ADMIN", "COORDINATOR", "GUARDIAN"].includes(user.role) && (
+          {user && ["ADMIN", "COORDINATOR", "ADMINISTRATIVE", "GUARDIAN"].includes(user.role) && (
             <>
               <div className="sidebar-heading">FINANCEIRO</div>
               <NavItem href="/financeiro" icon="finance" label={user.role === "GUARDIAN" ? "Os meus pagamentos" : "Cobranças e pagamentos"} />
             </>
           )}
-          {["ADMIN", "COORDINATOR"].includes(user?.role || "") && (
+          {["ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user?.role || "") && (
             <>
               <div className="sidebar-heading">ADMINISTRAÇÃO</div>
               <NavItem
