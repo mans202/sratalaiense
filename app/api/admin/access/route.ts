@@ -3,7 +3,7 @@ import {prisma} from '../../../../lib/db';
 import {currentUser} from '../../../../lib/session';
 export async function PATCH(req:NextRequest){
  const admin=await currentUser();
- if(!admin||!['ADMIN','COORDINATOR'].includes(admin.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+ if(!admin||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(admin.role))return NextResponse.json({error:'Acesso negado'},{status:403});
  const b=await req.json().catch(()=>null);
  if(!b||!['user','athlete'].includes(b.type)||typeof b.id!=='string'||b.id.length>100||typeof b.isActive!=='boolean')return NextResponse.json({error:'Pedido inválido'},{status:400});
  if(b.type==='user'){

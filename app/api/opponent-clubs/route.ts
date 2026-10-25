@@ -1,7 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
 import {currentUser} from '../../../lib/session';
-const permitted=(role:string)=>role==='ADMIN'||role==='COORDINATOR';
+const permitted=(role:string)=>role==='ADMIN'||(role==='COORDINATOR' || role === 'ADMINISTRATIVE');
 function parse(b:any){const name=typeof b.name==='string'?b.name.trim():'';if(!name||name.length>120)throw Error('Nome inválido (máximo 120 caracteres).');const logo=b.logoDataUrl==null||b.logoDataUrl===''?null:b.logoDataUrl;if(logo!==null&&(typeof logo!=='string'||logo.length>350000||!/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(logo)))throw Error('Emblema inválido. Usa JPG, PNG ou WebP até 250 KB.');return {name,logoDataUrl:logo};}
 export async function GET(){const user=await currentUser();if(!user||user.role==='GUARDIAN')return NextResponse.json({error:'Acesso negado'},{status:403});return NextResponse.json({canManage:permitted(user.role),clubs:await prisma.opponentClub.findMany({orderBy:{name:'asc'}})});}
 export async function POST(req:NextRequest){const user=await currentUser();if(!user||!permitted(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});try{const data=parse(await req.json());const club=await prisma.opponentClub.create({data});return NextResponse.json({club},{status:201});}catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400});}}

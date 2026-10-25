@@ -1,7 +1,7 @@
 export const participationStates=['UNRECORDED','PRESENT','JUSTIFIED_ABSENCE','UNJUSTIFIED_ABSENCE','CONDITIONED','INJURED','EXCUSED','SUSPENDED'] as const;
 export type ParticipationState=(typeof participationStates)[number];
 export function canManageTeam(role:string,actorId:string,assignedCoachIds:readonly string[]):boolean{
- return role==='ADMIN'||role==='COORDINATOR'||(role==='COACH'&&assignedCoachIds.includes(actorId));
+ return role==='ADMIN'||(role==='COORDINATOR'||role==='ADMINISTRATIVE')||(role==='COACH'&&assignedCoachIds.includes(actorId));
 }
 export function validateAttendance(input:{participation:string;minutes:number;volumeValue:number;durationMinutes:number;volumeUnit:string}):string|null{
  const {participation,minutes,volumeValue,durationMinutes,volumeUnit}=input;

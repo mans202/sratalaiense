@@ -1,9 +1,9 @@
 'use client';
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import './users-admin.css';
-type Role='ADMIN'|'COORDINATOR'|'COACH'|'GUARDIAN';
+type Role='ADMIN'|'COORDINATOR' | 'ADMINISTRATIVE'|'COACH'|'GUARDIAN';
 type User={id:string;email:string;name:string|null;role:Role;isActive:boolean};
-const labels:Record<Role,string>={ADMIN:'Administrador',COORDINATOR:'Coordenador',COACH:'Treinador',GUARDIAN:'Encarregado de educação'};
+const labels:Record<Role,string>={ADMIN:'Administrador',COORDINATOR:'Coordenador',ADMINISTRATIVE:'Administrativo',COACH:'Treinador',GUARDIAN:'Encarregado de educação'};
 export default function UsersPage(){
  const [users,setUsers]=useState<User[]>([]);
  const [viewerRole,setViewerRole]=useState<Role>('GUARDIAN'),[viewerId,setViewerId]=useState('');
@@ -11,7 +11,7 @@ export default function UsersPage(){
  const [email,setEmail]=useState(''),[name,setName]=useState(''),[role,setRole]=useState<Role>('COACH');
  const [message,setMessage]=useState(''),[error,setError]=useState(false),[allowed,setAllowed]=useState(false),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false);
  const [query,setQuery]=useState(''),[filter,setFilter]=useState('ALL');
- async function load(){try{const res=await fetch('/api/admin/users',{cache:'no-store'});if(!res.ok){setAllowed(false);setError(true);setMessage('Acesso reservado ao administrador e coordenador.');return;}const data=await res.json();setUsers(data.users||[]);setViewerRole(data.viewerRole);setViewerId(data.viewerId);setAllowed(true);}catch{setError(true);setMessage('Não foi possível carregar os utilizadores.')}finally{setLoading(false)}}
+ async function load(){try{const res=await fetch('/api/admin/users',{cache:'no-store'});if(!res.ok){setAllowed(false);setError(true);setMessage('Acesso reservado à administração, coordenação e serviços administrativos.');return;}const data=await res.json();setUsers(data.users||[]);setViewerRole(data.viewerRole);setViewerId(data.viewerId);setAllowed(true);}catch{setError(true);setMessage('Não foi possível carregar os utilizadores.')}finally{setLoading(false)}}
  useEffect(()=>{void load()},[]);
  async function toggle(u:User){if(!window.confirm((u.isActive?'Desativar':'Reativar')+' o acesso de '+(u.name||u.email)+'?'))return;setBusy(true);setMessage('');try{const res=await fetch('/api/admin/users/'+encodeURIComponent(u.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:!u.isActive})});const data=await res.json();if(!res.ok)throw Error(data.error||'Erro ao alterar acesso');setMessage('Acesso atualizado.');setError(false);await load();}catch(e){setError(true);setMessage(e instanceof Error?e.message:'Erro');}finally{setBusy(false)}}
  function beginEdit(u:User){setEditing(u);setEditName(u.name||'');setEditEmail(u.email);setEditRole(u.role);setMessage('');}

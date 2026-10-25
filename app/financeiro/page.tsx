@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
 type Athlete = { id: string; name: string };
-type Payment = { id: string; amountCents: number; paidAt: string; method: string; hasReceipt: boolean };
+type Payment = { id: string; amountCents: number; paidAt: string; method: string; hasReceipt: boolean; validationStatus: string; rejectionReason?: string | null };
 type Charge = { id: string; description: string; amountCents: number; paidCents: number; dueAt: string; status: string; payments: Payment[] };
 const euro = (c: number) => (c / 100).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
-const statusLabels: Record<string, string> = { OPEN: 'Por pagar', PARTIALLY_PAID: 'Parcialmente paga', PAID: 'Paga', CANCELLED: 'Anulada' };
+const statusLabels: Record<string, string> = { OPEN: 'Por pagar', PENDING: 'Pendente', PARTIALLY_PAID: 'Parcialmente paga', PAID: 'Paga', CANCELLED: 'Anulada' };
+const validationLabels: Record<string, string> = { CONFIRMED: 'Confirmado', PENDING: 'A aguardar validação', REJECTED: 'Rejeitado' };
 const methodLabels: Record<string, string> = { CASH: 'Numerário', BANK_TRANSFER: 'Transferência', MBWAY: 'MB WAY', OTHER: 'Outro' };
 const date = (value: string) => new Date(value).toLocaleDateString('pt-PT', { timeZone: 'UTC' });
 function cents(value: string): number | null {
@@ -38,9 +39,16 @@ export default function FinancePage() {
   const [paymentChargeId, setPaymentChargeId] = useState('');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('BANK_TRANSFER');
+  const [season, setSeason] = useState('2026/2027');
+  const [seasonStart, setSeasonStart] = useState('2026-09');
+  const [seasonEnd, setSeasonEnd] = useState('2027-06');
+  const [guardianChargeId, setGuardianChargeId] = useState('');
+  const [guardianAmount, setGuardianAmount] = useState('');
+  const [guardianMethod, setGuardianMethod] = useState('BANK_TRANSFER');
+  const [guardianFile, setGuardianFile] = useState<File | null>(null);
   const [receiptPaymentId, setReceiptPaymentId] = useState('');
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
-  const manager = role === 'ADMIN' || role === 'COORDINATOR';
+  const manager = role === 'ADMIN' || role === 'COORDINATOR' || role === 'ADMINISTRATIVE';
 
   useEffect(() => {
     let active = true;
@@ -88,6 +96,22 @@ export default function FinancePage() {
     finally { setBusy(false); }
   }
 
+  async function createSeason(e: FormEvent) {
+    e.preventDefault();
+    const amountCents = cents(amount);
+    if (!amountCents || !athleteId || !description.trim()) { setError('Preenche descrição e valor mensal.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await responseJson(await fetch('/api/finance/recurrences', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ athleteId, description, amountCents, season, startsOn: seasonStart, endsOn: seasonEnd }),
+      }));
+      await load(athleteId);
+      setNotice('Mensalidades da época criadas.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro de comunicação.'); }
+    finally { setBusy(false); }
+  }
+
   async function registerPayment(e: FormEvent) {
     e.preventDefault();
     const amountCents = cents(paymentAmount);
@@ -100,6 +124,26 @@ export default function FinancePage() {
       }));
       setPaymentAmount(''); setPaymentChargeId('');
       await load(athleteId); setNotice('Pagamento registado com sucesso.');
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro de comunicação.'); }
+    finally { setBusy(false); }
+  }
+
+  async function submitGuardianPayment(e: FormEvent) {
+    e.preventDefault();
+    const amountCents = cents(guardianAmount);
+    if (!amountCents || !guardianFile || !guardianChargeId) { setError('Preenche o pagamento e anexa o comprovativo.'); return; }
+    if (guardianFile.size > 4 * 1024 * 1024) { setError('Ficheiro superior a 4 MB.'); return; }
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const body = new FormData();
+      body.set('chargeId', guardianChargeId);
+      body.set('amountCents', String(amountCents));
+      body.set('method', guardianMethod);
+      body.set('file', guardianFile);
+      await responseJson(await fetch('/api/finance/submissions', { method: 'POST', headers: { 'x-sra-finance-upload': '1' }, body }));
+      setGuardianFile(null); setGuardianAmount(''); setGuardianChargeId('');
+      await load(athleteId);
+      setNotice('Comprovativo submetido. Pagamento a aguardar validação.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro de comunicação.'); }
     finally { setBusy(false); }
   }
@@ -144,6 +188,29 @@ export default function FinancePage() {
     </section>}
     {!loading && athletes.length === 0 && !error && <p>Não existem atletas disponíveis para consulta.</p>}
 
+    {role === 'GUARDIAN' && <aside aria-label="Instruções de pagamento">
+      <h2>Pagamento de mensalidades</h2>
+      <p>Beneficiário: <strong>TALENT IS BACK UNIP LDA</strong></p>
+      <p>IBAN: <strong>PT50 0033 0000 4584 1202 5505</strong></p>
+      <p>Pagamento até ao dia 8 de cada mês. Identifica o nome do atleta na transferência.</p>
+      <p>Comprovativos: <a href="mailto:sociedaderecreativaatalaiense@gmail.com">sociedaderecreativaatalaiense@gmail.com</a></p>
+    </aside>}
+    {role === 'GUARDIAN' && athleteId && <section aria-label="Enviar comprovativo">
+      <form onSubmit={submitGuardianPayment} style={form}>
+        <h2>Submeter pagamento para validação</h2>
+        <label style={field}>Cobrança<select style={input} required value={guardianChargeId} onChange={e => setGuardianChargeId(e.target.value)}>
+          <option value="">Seleciona uma cobrança</option>
+          {charges.filter(c => c.status !== 'PAID' && c.status !== 'CANCELLED' && c.status !== 'PENDING').map(c =>
+            <option key={c.id} value={c.id}>{c.description}</option>)}
+        </select></label>
+        <label style={field}>Valor (€)<input style={input} required value={guardianAmount} onChange={e => setGuardianAmount(e.target.value)} /></label>
+        <label style={field}>Método<select style={input} value={guardianMethod} onChange={e => setGuardianMethod(e.target.value)}>
+          <option value="BANK_TRANSFER">Transferência</option><option value="CASH">Numerário</option>
+        </select></label>
+        <label style={field}>Comprovativo<input style={input} type="file" required accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e => setGuardianFile(e.target.files?.[0] || null)} /></label>
+        <button type="submit" disabled={busy || !guardianChargeId || !guardianFile}>Enviar para validação</button>
+      </form>
+    </section>}
     {manager && athleteId && <section aria-label="Gestão financeira">
       <form onSubmit={createCharge} style={form} aria-label="Criar cobrança">
         <h2>Nova cobrança</h2>
@@ -152,6 +219,16 @@ export default function FinancePage() {
         <label style={field}>Data de vencimento<input style={input} required type="date" value={dueAt} onChange={e => setDueAt(e.target.value)} /></label>
         <label style={field}>Período (opcional)<input style={input} type="month" value={period} onChange={e => setPeriod(e.target.value)} /></label>
         <button style={{ minHeight: 44 }} type="submit" disabled={busy}> {busy ? 'A guardar…' : 'Criar cobrança'}</button>
+      </form>
+      <form onSubmit={createSeason} style={form} aria-label="Criar mensalidades da época">
+        <h2>Mensalidades recorrentes da época</h2>
+        <label style={field}>Época<input style={input} required value={season} onChange={e => setSeason(e.target.value)} /></label>
+        <label style={field}>Descrição da mensalidade<input style={input} required value={description} onChange={e => setDescription(e.target.value)} /></label>
+        <label style={field}>Mensalidade (€)<input style={input} required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>
+        <label style={field}>Primeiro mês<input style={input} type="month" required value={seasonStart} onChange={e => setSeasonStart(e.target.value)} /></label>
+        <label style={field}>Último mês<input style={input} type="month" required value={seasonEnd} onChange={e => setSeasonEnd(e.target.value)} /></label>
+        <p>Vencimento no dia 8. Meses futuros ficam pendentes.</p>
+        <button type="submit" disabled={busy}>Criar mensalidades</button>
       </form>
       {unpaid.length > 0 && <form onSubmit={registerPayment} style={form} aria-label="Registar pagamento">
         <h2>Registar pagamento</h2>
@@ -177,7 +254,7 @@ export default function FinancePage() {
             {withoutReceipt.map(p => <option key={p.id} value={p.id}>{p.charge} — {euro(p.amountCents)} ({date(p.paidAt)})</option>)}
           </select>
         </label>
-        <label style={field} htmlFor="finance-receipt-file">Ficheiro (PDF, JPG, PNG ou WebP; máximo 5 MB)</label>
+        <label style={field} htmlFor="finance-receipt-file">Ficheiro (PDF, JPG, PNG ou WebP; máximo 4 MB)</label>
         <input id="finance-receipt-file" style={input} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required onChange={e => setReceiptFile(e.target.files?.[0] || null)} />
         <button style={{ minHeight: 44 }} type="submit" disabled={busy || !receiptPaymentId || !receiptFile}>{busy ? 'A enviar…' : 'Guardar comprovativo'}</button>
       </form>}
@@ -197,8 +274,9 @@ export default function FinancePage() {
             {c.payments.length > 0 && <div>
               <h4>Pagamentos</h4>
               <ul>{c.payments.map(p => <li key={p.id} style={{ marginBottom: 10 }}>
-                {date(p.paidAt)} — {euro(p.amountCents)} ({methodLabels[p.method] || p.method})
+                {date(p.paidAt)} — {euro(p.amountCents)} ({methodLabels[p.method] || p.method}) — {validationLabels[p.validationStatus] || p.validationStatus}
                 {p.hasReceipt && <> — <a href={'/api/finance/receipts/' + encodeURIComponent(p.id)}>Descarregar comprovativo</a></>}
+                {p.rejectionReason && <span> — Motivo: {p.rejectionReason}</span>}
               </li>)}</ul>
             </div>}
           </article>)}

@@ -4,13 +4,13 @@ import { prisma } from '../../../../../lib/db';
 import { currentUser } from '../../../../../lib/session';
 import { canAssignRole, canManageUser, mayChangeOwnAccess } from '../../../../../lib/user-admin-policy';
 
-const roles: Role[] = ['ADMIN', 'COORDINATOR', 'COACH', 'GUARDIAN'];
+const roles: Role[] = ['ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN'];
 const select = { id: true, name: true, email: true, role: true, isActive: true } as const;
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: NextRequest, { params }: Params) {
   const actor = await currentUser();
-  if (!actor || !['ADMIN', 'COORDINATOR'].includes(actor.role))
+  if (!actor || !['ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(actor.role))
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const { id } = await params;
   if (!id || id.length > 100) return NextResponse.json({ error: 'Identificador inválido' }, { status: 400 });

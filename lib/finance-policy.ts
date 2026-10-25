@@ -1,6 +1,6 @@
-export type FinanceRole = 'ADMIN' | 'COORDINATOR' | 'COACH' | 'GUARDIAN';
+export type FinanceRole = 'ADMIN' | 'COORDINATOR' | 'ADMINISTRATIVE' | 'COACH' | 'GUARDIAN';
 export function canManageFinance(role: string): boolean {
-  return role === 'ADMIN' || role === 'COORDINATOR';
+  return role === 'ADMIN' || role === 'COORDINATOR' || role === 'ADMINISTRATIVE';
 }
 export function canViewAthleteFinance(role: string, linkedAthleteIds: readonly string[], athleteId: string): boolean {
   return canManageFinance(role) || (role === 'GUARDIAN' && linkedAthleteIds.includes(athleteId));
@@ -13,3 +13,7 @@ export function paymentWithinBalance(amountCents: number, chargeAmountCents: num
     Number.isSafeInteger(paidAmountCents) && paidAmountCents >= 0 &&
     amountCents <= chargeAmountCents - paidAmountCents;
 }
+
+export function canSubmitFinanceReceipt(role: string): boolean { return role === 'GUARDIAN'; }
+export function canValidateFinancePayment(role: string): boolean { return canManageFinance(role); }
+export function countsTowardsPaidBalance(status: string): boolean { return status === 'CONFIRMED'; }

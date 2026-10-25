@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { currentUser } from '../../../../lib/session';
 
-const canManage=(role?:string)=>['ADMIN','COORDINATOR'].includes(role||'');
+const canManage=(role?:string)=>['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(role||'');
 const include={memberships:{include:{team:true}},guardians:{include:{user:{select:{id:true,name:true,email:true}}}}} as const;
 function parseProfile(b:any,requiredName:boolean){
  const name=typeof b?.name==='string'?b.name.trim():'';

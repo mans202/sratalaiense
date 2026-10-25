@@ -12,7 +12,7 @@ test('finance charge, payment, responsive layout and WCAG AA', async ({ page }, 
   await expect(page.getByRole('heading', { name: 'Financeiro' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Atleta' })).toBeVisible();
   const title = 'Quota E2E ' + randomUUID().slice(0, 8);
-  await page.getByRole('textbox', { name: 'Descrição' }).fill(title);
+  await page.getByRole('form', { name: 'Criar cobrança' }).getByRole('textbox', { name: 'Descrição', exact: true }).fill(title);
   await page.getByRole('textbox', { name: 'Valor (€)' }).first().fill('25,00');
   await page.getByLabel('Data de vencimento').fill('2026-11-15');
   await page.getByRole('button', { name: 'Criar cobrança' }).click();

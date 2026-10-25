@@ -10,6 +10,7 @@ datasource db {
 enum Role {
   ADMIN
   COORDINATOR
+  ADMINISTRATIVE
   COACH
   GUARDIAN
 }
@@ -36,6 +37,8 @@ model User {
   sentAnnouncements Announcement[] @relation("AnnouncementAuthor")
   notifications Notification[]
   financeRecordedPayments FinancePayment[] @relation("FinancePaymentRecorder")
+  submittedFinancePayments FinancePayment[] @relation("FinancePaymentSubmitter")
+  validatedFinancePayments FinancePayment[] @relation("FinancePaymentValidator")
   announcementRevisions AnnouncementRevision[]
 }
 
@@ -54,6 +57,7 @@ model Athlete {
   matchStats MatchPlayerStat[]
   trainingAttendance TrainingAttendance[]
   financeCharges FinanceCharge[]
+  financeRecurrences FinanceRecurrence[]
 }
 
 model GuardianLink {
@@ -391,6 +395,7 @@ model EmailDeliveryEvent {
 
 
 enum FinanceChargeStatus {
+  PENDING
   OPEN
   PARTIALLY_PAID
   PAID
@@ -403,6 +408,8 @@ model FinanceCharge {
   athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Restrict)
   description String @db.VarChar(180)
   idempotencyKey String? @unique @db.VarChar(100)
+  recurrenceId String?
+  recurrence FinanceRecurrence? @relation(fields: [recurrenceId], references: [id], onDelete: Restrict)
   period String? @db.VarChar(7)
   amountCents Int
   currency String @default("EUR") @db.VarChar(3)
@@ -412,7 +419,14 @@ model FinanceCharge {
   updatedAt DateTime @updatedAt
   payments FinancePayment[]
   @@index([athleteId,dueAt])
+  @@unique([recurrenceId,period])
   @@index([status,dueAt])
+}
+
+enum FinancePaymentValidationStatus {
+  CONFIRMED
+  PENDING
+  REJECTED
 }
 
 enum FinancePaymentMethod {
@@ -432,9 +446,36 @@ model FinancePayment {
   reference String? @db.VarChar(120)
   idempotencyKey String? @db.VarChar(100)
   receiptBlobPath String? @db.VarChar(500)
+  validationStatus FinancePaymentValidationStatus @default(CONFIRMED)
+  submittedById String?
+  submittedBy User? @relation("FinancePaymentSubmitter", fields: [submittedById], references: [id], onDelete: Restrict)
+  validatedById String?
+  validatedBy User? @relation("FinancePaymentValidator", fields: [validatedById], references: [id], onDelete: Restrict)
+  validatedAt DateTime?
+  rejectionReason String? @db.VarChar(500)
   recordedById String
   recordedBy User @relation("FinancePaymentRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
   createdAt DateTime @default(now())
   @@index([chargeId,paidAt])
+  @@index([validationStatus,createdAt])
   @@unique([recordedById,idempotencyKey])
+}
+
+
+model FinanceRecurrence {
+  id String @id @default(cuid())
+  athleteId String
+  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Restrict)
+  description String @db.VarChar(180)
+  amountCents Int
+  currency String @default("EUR") @db.VarChar(3)
+  season String @db.VarChar(30)
+  startsOn DateTime @db.Date
+  endsOn DateTime @db.Date
+  dueDay Int @default(8)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  charges FinanceCharge[]
+  @@index([athleteId,startsOn,endsOn])
 }

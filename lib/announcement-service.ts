@@ -46,7 +46,7 @@ async function publish(db: DB, id: string) {
         ? {}
         : {
             OR: [
-              { role: { in: ["ADMIN", "COORDINATOR"] } },
+              { role: { in: ["ADMIN", "COORDINATOR", "ADMINISTRATIVE"] } },
               { coaches: { some: { teamId: notice.teamId! } } },
               {
                 guardians: {

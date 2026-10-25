@@ -29,6 +29,8 @@ export async function createTestDatabase() {
     ),
   );
   await client.query(await readFile('prisma/migrations/20261024170000_finance_foundation/migration.sql', 'utf8'));
+  await client.query(await readFile('prisma/migrations/20261025142000_finance_payment_validation/migration.sql', 'utf8'));
+  await client.query(await readFile('prisma/migrations/20261025143000_finance_monthly_recurrence/migration.sql', 'utf8'));
   const migrationSnapshot = await client.query(
     `SELECT a.title,a.body,a.status,a."publishedAt",n."readAt",to_char(a."publishedAt",'YYYY-MM-DD HH24:MI') AS published_civil,to_char(n."readAt",'YYYY-MM-DD HH24:MI') AS read_civil,(SELECT count(*) FROM "EmailDelivery") AS emails FROM "Announcement" a JOIN "Notification" n ON n."announcementId"=a.id WHERE a.id='legacy-notice'`,
   );

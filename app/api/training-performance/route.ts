@@ -4,7 +4,7 @@ import {currentUser} from '../../../lib/session';
 import {monthlyAttendance,technicalIndicators} from '../../../lib/training-trends';
 export async function GET(req:NextRequest){
  const user=await currentUser();
- if(!user||!['ADMIN','COORDINATOR','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+ if(!user||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
  const season=req.nextUrl.searchParams.get('season')||'';
  const teamId=req.nextUrl.searchParams.get('teamId')||'';
  const teams=await prisma.team.findMany({where:{...(user.role==='COACH'?{coaches:{some:{userId:user.id}}}:{}),...(season?{season}:{})},select:{id:true,name:true,season:true},orderBy:[{season:'desc'},{name:'asc'}]});

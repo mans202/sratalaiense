@@ -3,13 +3,13 @@ import { prisma } from '../../../../lib/db';
 import { currentUser } from '../../../../lib/session';
 export async function GET() {
   const user = await currentUser();
-  if (!user || !['ADMIN','COORDINATOR'].includes(user.role)) return NextResponse.json({error:'Acesso negado'},{status:403});
+  if (!user || !['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role)) return NextResponse.json({error:'Acesso negado'},{status:403});
   const teams = await prisma.team.findMany({include:{_count:{select:{members:true,coaches:true}}},orderBy:[{season:'desc'},{name:'asc'}]});
   return NextResponse.json({teams});
 }
 export async function POST(req:NextRequest) {
   const user=await currentUser();
-  if(!['ADMIN','COORDINATOR'].includes(user?.role||'')) return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(!['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user?.role||'')) return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const name=typeof b?.name==='string'?b.name.trim():'';
   const season=typeof b?.season==='string'?b.season.trim():'';
@@ -19,7 +19,7 @@ export async function POST(req:NextRequest) {
 }
 export async function PATCH(req:NextRequest) {
   const user=await currentUser();
-  if(!['ADMIN','COORDINATOR'].includes(user?.role||'')) return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(!['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user?.role||'')) return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const id=typeof b?.id==='string'?b.id:'';
   const name=typeof b?.name==='string'?b.name.trim():'';

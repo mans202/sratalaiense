@@ -1,0 +1,43 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '../../../../lib/db';
+import { currentUser } from '../../../../lib/session';
+import { canManageFinance, validAmountCents } from '../../../../lib/finance-policy';
+import { financeOriginAllowed } from '../../../../lib/finance-origin';
+import { seasonMonths, monthState } from '../../../../lib/finance-recurrence';
+
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+export async function POST(request: NextRequest) {
+  const user = await currentUser();
+  if (!user) return fail('Não autenticado.', 401);
+  if (!canManageFinance(user.role)) return fail('Acesso negado.', 403);
+  if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.athleteId !== 'string' || typeof body.description !== 'string' ||
+      !body.description.trim() || body.description.length > 180 || !validAmountCents(body.amountCents) ||
+      typeof body.season !== 'string' || body.season.length > 30 ||
+      typeof body.startsOn !== 'string' || typeof body.endsOn !== 'string')
+    return fail('Dados inválidos.', 400);
+  let months: string[];
+  try { months = seasonMonths(body.startsOn, body.endsOn); } catch { return fail('Período inválido.', 400); }
+  if (!months.length) return fail('Época vazia.', 400);
+  const athlete = await prisma.athlete.findUnique({ where: { id: body.athleteId }, select: { id: true } });
+  if (!athlete) return fail('Atleta não encontrado.', 404);
+  try {
+    const recurrence = await prisma.$transaction(async tx => {
+      const item = await tx.financeRecurrence.create({ data: {
+        athleteId: athlete.id, description: body.description.trim(), amountCents: body.amountCents,
+        season: body.season.trim(), startsOn: new Date(months[0] + '-01T00:00:00Z'),
+        endsOn: new Date(months[months.length - 1] + '-01T00:00:00Z'), dueDay: 8,
+      } });
+      await tx.financeCharge.createMany({ data: months.map(period => ({
+        athleteId: athlete.id, recurrenceId: item.id, description: body.description.trim(),
+        amountCents: body.amountCents, period,
+        dueAt: new Date(period + '-08T12:00:00Z'), status: monthState(period, 0, body.amountCents),
+      })) });
+      return item;
+    });
+    return NextResponse.json({ recurrenceId: recurrence.id, months: months.length }, { status: 201 });
+  } catch {
+    return fail('Não foi possível criar as mensalidades.', 503);
+  }
+}

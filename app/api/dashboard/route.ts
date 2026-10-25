@@ -6,7 +6,7 @@ import { canAccessDashboard } from '../../../lib/sports-policy';
 export async function GET(req:NextRequest) {
  const user=await currentUser();
  if(!user||!canAccessDashboard(user))return NextResponse.json({error:'Acesso negado'},{status:403});
- const isAdmin=['ADMIN','COORDINATOR'].includes(user.role);
+ const isAdmin=['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role);
  const season=req.nextUrl.searchParams.get('season')||'';
  if(season && !/^20\d{2}\/20\d{2}$/.test(season))return NextResponse.json({error:'Época inválida'},{status:400});
  const teamFilter={...(isAdmin?{}:{coaches:{some:{userId:user.id}}}),...(season?{season}:{})};
