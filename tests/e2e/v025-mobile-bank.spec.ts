@@ -76,9 +76,10 @@ test('manager confirms one synthetic bank transfer, audits it and cannot confirm
     buffer: Buffer.from('data;referencia;valor\n2026-10-25;' + reference + ';25,00'),
   });
   await section.getByRole('button', { name: 'Pré-visualizar extrato' }).click();
-  await expect(section.getByRole('button', { name: 'Confirmar individualmente' })).toBeVisible();
+  const match = section.locator('div').filter({ hasText: 'Transferência QA ' + reference }).getByRole('button', { name: 'Confirmar individualmente' }).last();
+  await expect(match).toBeVisible();
   page.once('dialog', dialog => dialog.accept());
-  await section.getByRole('button', { name: 'Confirmar individualmente' }).click();
+  await match.click();
   await expect(page.getByText('Transferência confirmada e validada.')).toBeVisible();
   const auditResponse = await page.request.get('/__test__/reconciliation-audit?paymentId=' + paymentId);
   expect(auditResponse.ok()).toBeTruthy();
