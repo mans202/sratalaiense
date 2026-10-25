@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
 type Athlete = { id: string; name: string };
-type Payment = { id: string; amountCents: number; paidAt: string; method: string; hasReceipt: boolean };
+type Payment = { id: string; amountCents: number; paidAt: string; method: string; hasReceipt: boolean; validationStatus: string; rejectionReason?: string | null };
 type Charge = { id: string; description: string; amountCents: number; paidCents: number; dueAt: string; status: string; payments: Payment[] };
 const euro = (c: number) => (c / 100).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' });
-const statusLabels: Record<string, string> = { OPEN: 'Por pagar', PARTIALLY_PAID: 'Parcialmente paga', PAID: 'Paga', CANCELLED: 'Anulada' };
+const statusLabels: Record<string, string> = { OPEN: 'Por pagar', PENDING: 'Pendente', PARTIALLY_PAID: 'Parcialmente paga', PAID: 'Paga', CANCELLED: 'Anulada' };
+const validationLabels: Record<string, string> = { CONFIRMED: 'Confirmado', PENDING: 'A aguardar validação', REJECTED: 'Rejeitado' };
 const methodLabels: Record<string, string> = { CASH: 'Numerário', BANK_TRANSFER: 'Transferência', MBWAY: 'MB WAY', OTHER: 'Outro' };
 const date = (value: string) => new Date(value).toLocaleDateString('pt-PT', { timeZone: 'UTC' });
 function cents(value: string): number | null {
@@ -40,7 +41,7 @@ export default function FinancePage() {
   const [paymentMethod, setPaymentMethod] = useState('BANK_TRANSFER');
   const [receiptPaymentId, setReceiptPaymentId] = useState('');
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
-  const manager = role === 'ADMIN' || role === 'COORDINATOR';
+  const manager = role === 'ADMIN' || role === 'COORDINATOR' || role === 'ADMINISTRATIVE';
 
   useEffect(() => {
     let active = true;
@@ -197,7 +198,7 @@ export default function FinancePage() {
             {c.payments.length > 0 && <div>
               <h4>Pagamentos</h4>
               <ul>{c.payments.map(p => <li key={p.id} style={{ marginBottom: 10 }}>
-                {date(p.paidAt)} — {euro(p.amountCents)} ({methodLabels[p.method] || p.method})
+                {date(p.paidAt)} — {euro(p.amountCents)} ({methodLabels[p.method] || p.method}) — {validationLabels[p.validationStatus] || p.validationStatus}
                 {p.hasReceipt && <> — <a href={'/api/finance/receipts/' + encodeURIComponent(p.id)}>Descarregar comprovativo</a></>}
               </li>)}</ul>
             </div>}
