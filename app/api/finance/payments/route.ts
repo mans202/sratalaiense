@@ -30,8 +30,8 @@ export async function POST(request: NextRequest) {
       chargeId: body.chargeId, amountCents: body.amountCents, method: body.method,
       reference, paidAt, recordedById: user.id, idempotencyKey: key,
     });
-    if ('error' in result) return fail(result.error, result.status);
-    return NextResponse.json({ payment: result.payment, replayed: result.replayed }, { status: result.replayed ? 200 : 201 });
+    if ('error' in result) return fail(result.error ?? 'Pagamento não aceite.', result.status ?? 409);
+    return NextResponse.json({ payment: { id: result.payment.id, chargeId: result.payment.chargeId, amountCents: result.payment.amountCents, method: result.payment.method, paidAt: result.payment.paidAt }, replayed: result.replayed }, { status: result.replayed ? 200 : 201 });
   } catch (error) {
     console.error('[finance] payment_failed', { type: error instanceof Error ? error.name : 'UnknownError' });
     return fail('Serviço financeiro indisponível.', 503);
