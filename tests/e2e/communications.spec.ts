@@ -59,7 +59,8 @@ test("ADMIN creates draft, publishes, edits, archives and restores with persiste
   ).toBeVisible();
   await expect(
     page.getByRole("table").getByText("Em fila", { exact: true }),
-  ).toHaveCount(4);
+  ).toHaveCount(5);
+  await expect(page.getByRole("table").getByText("administrative@example.invalid", { exact: true })).toBeVisible();
   await page
     .getByRole("button", { name: "Editar " + title, exact: true })
     .click();
