@@ -47,7 +47,7 @@ test('bank statement flags duplicate rows and blocks confirmation', async ({ pag
   const section = page.getByRole('region', { name: 'Pré-visualização de extrato bancário' });
   await section.getByLabel('Ficheiro CSV (máximo 512 KB)').setInputFiles({
     name: 'duplicate.csv', mimeType: 'text/csv',
-    buffer: Buffer.from('data;referencia;valor\\n2026-10-25;PT5000123456;25,50\\n2026-10-25;PT5000123456;25,50'),
+    buffer: Buffer.from('data;referencia;valor\n2026-10-25;PT5000123456;25,50\n2026-10-25;PT5000123456;25,50'),
   });
   await section.getByRole('button', { name: 'Pré-visualizar extrato' }).click();
   await expect(section.getByText('Possível duplicado — bloqueado')).toBeVisible();
@@ -73,7 +73,7 @@ test('manager confirms one synthetic bank transfer, audits it and cannot confirm
   const section = page.getByRole('region', { name: 'Pré-visualização de extrato bancário' });
   await section.getByLabel('Ficheiro CSV (máximo 512 KB)').setInputFiles({
     name: 'matching.csv', mimeType: 'text/csv',
-    buffer: Buffer.from('data;referencia;valor\\n2026-10-25;' + reference + ';25,00'),
+    buffer: Buffer.from('data;referencia;valor\n2026-10-25;' + reference + ';25,00'),
   });
   await section.getByRole('button', { name: 'Pré-visualizar extrato' }).click();
   await expect(section.getByRole('button', { name: 'Confirmar individualmente' })).toBeVisible();
