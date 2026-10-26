@@ -27,3 +27,21 @@ test('login page renders accessible fields without submitting credentials', asyn
   }));
   expect(widths.content, 'login page should not overflow horizontally').toBeLessThanOrEqual(widths.viewport + 1);
 });
+
+test('password recovery renders a guarded form without sending a reset request', async ({ page }) => {
+  let writes = 0;
+  page.on('request', request => {
+    if (request.url().includes('/api/auth/forgot-password') && request.method() !== 'GET') writes++;
+  });
+  const response = await page.goto('/recuperar-password');
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('heading', { name: 'Recuperar palavra-passe' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Email' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enviar instruções' })).toBeDisabled();
+  const widths = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth,
+  }));
+  expect(widths.content).toBeLessThanOrEqual(widths.viewport + 1);
+  expect(writes).toBe(0);
+});
