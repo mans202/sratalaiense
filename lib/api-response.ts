@@ -22,3 +22,15 @@ export async function readJsonResponse<T>(response: Response): Promise<T> {
     throw new Error("Não foi possível carregar os dados. Tenta novamente.");
   return data as T;
 }
+
+export async function readDashboardResponse<T>(response: Response): Promise<T> {
+  const data = await readJsonResponse<unknown>(response);
+  if (!data || typeof data !== 'object' || Array.isArray(data) ||
+      !('counts' in data) || !data.counts || typeof data.counts !== 'object' ||
+      !('availableSeasons' in data) || !Array.isArray(data.availableSeasons) ||
+      !('seasons' in data) || !Array.isArray(data.seasons) ||
+      !('recent' in data) || !Array.isArray(data.recent)) {
+    throw Error('Os indicadores recebidos estão incompletos. Tenta novamente.');
+  }
+  return data as T;
+}
