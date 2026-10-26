@@ -33,3 +33,7 @@
  .rating-options label { min-width:0;padding:0; }
  .evaluation-history .card { min-width:0;overflow-wrap:anywhere; }
 }
+
+/* v0.31: ensure active evaluation actions meet WCAG AA contrast. */
+.evaluation-page .evaluation-actions button[aria-pressed="true"] { background:#075c30; color:#fff; border:1px solid #075c30; }
+.evaluation-page .evaluation-actions button[aria-pressed="true"]:focus-visible { outline:3px solid #f4aa28; outline-offset:2px; }
