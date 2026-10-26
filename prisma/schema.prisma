@@ -45,6 +45,7 @@ model User {
 }
 
 model Athlete {
+  clubId String?
   id          String @id @default(cuid())
   name        String
   birthDate   DateTime?
@@ -60,6 +61,7 @@ model Athlete {
   trainingAttendance TrainingAttendance[]
   financeCharges FinanceCharge[]
   financeRecurrences FinanceRecurrence[]
+  @@index([clubId])
 }
 
 model GuardianLink {
@@ -71,6 +73,7 @@ model GuardianLink {
 }
 
 model Team {
+  clubId String?
   id      String @id @default(cuid())
   name    String
   season  String
@@ -80,6 +83,7 @@ model Team {
   matches Match[]
   trainings TrainingSession[]
   announcements Announcement[]
+  @@index([clubId])
 }
 
 model TeamMembership {
@@ -99,6 +103,7 @@ model CoachAssignment {
 }
 
 model Evaluation {
+  clubId String?
   id        String @id @default(cuid())
   athleteId String
   authorId  String
@@ -120,6 +125,7 @@ model Evaluation {
 
   @@index([teamId])
   @@index([deletedAt])
+  @@index([clubId])
 }
 
 model EvaluationScore {
@@ -155,6 +161,7 @@ enum MatchStatus {
 }
 
 model OpponentClub {
+  clubId String?
   id String @id @default(cuid())
   name String @unique @db.VarChar(120)
   logoDataUrl String? @db.Text
@@ -162,9 +169,11 @@ model OpponentClub {
   matches Match[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  @@index([clubId])
 }
 
 model Match {
+  clubId String?
   id String @id @default(cuid())
   teamId String
   team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
@@ -185,6 +194,7 @@ model Match {
   updatedAt DateTime @updatedAt
   @@index([teamId,kickoff])
   @@index([opponentClubId])
+  @@index([clubId])
 }
 
 model MatchPlayerStat {
@@ -212,6 +222,7 @@ enum TrainingStatus {
 }
 
 model TrainingSession {
+  clubId String?
   id String @id @default(cuid())
   teamId String
   team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
@@ -227,6 +238,7 @@ model TrainingSession {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([teamId, startsAt])
+  @@index([clubId])
 }
 
 model TrainingAttendance {
@@ -265,6 +277,7 @@ enum AnnouncementAudience {
 }
 
 model Announcement {
+  clubId String?
   id String @id @default(cuid())
   authorId String
   author User @relation("AnnouncementAuthor", fields: [authorId], references: [id])
@@ -287,6 +300,7 @@ model Announcement {
   deliveries EmailDelivery[]
   @@index([status, createdAt])
   @@index([teamId, createdAt])
+  @@index([clubId])
 }
 
 model Notification {
@@ -405,6 +419,7 @@ enum FinanceChargeStatus {
 }
 
 model FinanceCharge {
+  clubId String?
   id String @id @default(cuid())
   athleteId String
   athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Restrict)
@@ -423,6 +438,7 @@ model FinanceCharge {
   @@index([athleteId,dueAt])
   @@unique([recurrenceId,period])
   @@index([status,dueAt])
+  @@index([clubId])
 }
 
 enum FinancePaymentValidationStatus {
@@ -439,6 +455,7 @@ enum FinancePaymentMethod {
 }
 
 model FinancePayment {
+  clubId String?
   id String @id @default(cuid())
   chargeId String
   charge FinanceCharge @relation(fields: [chargeId], references: [id], onDelete: Restrict)
@@ -462,10 +479,12 @@ model FinancePayment {
   @@index([validationStatus,createdAt])
   reconciliationEvents FinanceReconciliationEvent[]
   @@unique([recordedById,idempotencyKey])
+  @@index([clubId])
 }
 
 
 model FinanceRecurrence {
+  clubId String?
   id String @id @default(cuid())
   athleteId String
   athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Restrict)
@@ -481,6 +500,7 @@ model FinanceRecurrence {
   updatedAt DateTime @updatedAt
   charges FinanceCharge[]
   @@index([athleteId,startsOn,endsOn])
+  @@index([clubId])
 }
 
 model FinanceReconciliationEvent {
