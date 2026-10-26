@@ -41,6 +41,7 @@ model User {
   validatedFinancePayments FinancePayment[] @relation("FinancePaymentValidator")
   financeReconciliationEvents FinanceReconciliationEvent[]
   announcementRevisions AnnouncementRevision[]
+  clubMemberships ClubMembership[]
 }
 
 model Athlete {
@@ -496,4 +497,27 @@ model FinanceReconciliationEvent {
   @@index([paymentId,createdAt])
   @@index([actorId,createdAt])
   @@index([bankReference])
+}
+
+// v0.32 additive foundation: no existing tenant ownership is changed by this migration.
+model Club {
+  id String @id @default(cuid())
+  slug String @unique @db.VarChar(80)
+  name String @db.VarChar(160)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  memberships ClubMembership[]
+}
+
+model ClubMembership {
+  clubId String
+  userId String
+  role Role
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@id([clubId, userId])
+  @@index([userId, isActive])
 }
