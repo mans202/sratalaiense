@@ -10,22 +10,32 @@ export default function MobileNavigation() {
 
   useEffect(() => { setOpen(false); }, [pathname]);
   useEffect(() => {
+    const media = window.matchMedia('(max-width: 700px)');
+    const onViewportChange = () => { if (!media.matches) setOpen(false); };
+    media.addEventListener('change', onViewportChange);
+    return () => media.removeEventListener('change', onViewportChange);
+  }, []);
+  useEffect(() => {
     const sidebar = document.getElementById('sra-mobile-navigation');
     if (!sidebar) return;
     sidebar.classList.toggle('mobile-nav-open', open);
-    sidebar.setAttribute('aria-hidden', window.matchMedia('(max-width: 700px)').matches && !open ? 'true' : 'false');
+    const media = window.matchMedia('(max-width: 700px)');
+    const syncVisibility = () => sidebar.setAttribute('aria-hidden', media.matches && !open ? 'true' : 'false');
+    syncVisibility();
+    media.addEventListener('change', syncVisibility);
     if (open) {
       wasOpen.current = true;
       const previousOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       const firstLink = sidebar.querySelector<HTMLElement>('a');
       firstLink?.focus();
-      return () => { document.body.style.overflow = previousOverflow; };
+      return () => { document.body.style.overflow = previousOverflow; media.removeEventListener('change', syncVisibility); };
     }
     if (wasOpen.current) {
       toggleRef.current?.focus();
       wasOpen.current = false;
     }
+    return () => media.removeEventListener('change', syncVisibility);
   }, [open]);
 
   useEffect(() => {
