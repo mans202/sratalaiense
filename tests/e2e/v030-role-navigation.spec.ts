@@ -10,7 +10,7 @@ for (const role of ['ADMIN', 'COACH', 'GUARDIAN'] as const) {
       const toggle = page.getByRole('button', { name: 'Abrir menu' });
       await expect(toggle).toBeVisible();
       await toggle.click();
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByRole('button', { name: 'Fechar menu', exact: true })).toHaveAttribute('aria-expanded', 'true');
     }
     await expect(sidebar.locator('a[aria-current="page"]')).toHaveCount(1);
     await expect(sidebar.locator('a[aria-current="page"]')).toHaveAttribute('href', destination);
