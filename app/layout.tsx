@@ -18,12 +18,10 @@ export default function RootLayout({
     <html lang="pt-PT">
       <body>
         <div className="app-shell">
+          <a className="skip-link" href="#conteudo">Ir para o conteúdo</a>
           <GlobalNavigation />
           <main id="conteudo" className="app-main">
-            <a className="skip-link" href="#conteudo">
-              Ir para o conteúdo
-            </a>
-            {children}
+{children}
           </main>
         </div>
       </body>
