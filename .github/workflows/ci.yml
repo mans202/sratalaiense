@@ -44,7 +44,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run build
       - name: Install Chromium for Playwright
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
         timeout-minutes: 8
       - name: Run Playwright desktop, tablet and mobile
         run: npm run test:e2e
