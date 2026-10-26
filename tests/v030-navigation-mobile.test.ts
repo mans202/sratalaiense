@@ -14,5 +14,6 @@ test('mobile layout constrains content without hiding interactive controls',()=>
  assert.match(css,/sidebar-link\[aria-current="page"\]/);
  assert.match(css,/max-width:375px/);
  assert.match(css,/overflow-x:auto/);
+ assert.doesNotMatch(css,/\.app-main :is\(table,pre\) \{display:block/);
  assert.match(css,/min-width:0/);
 });
