@@ -775,7 +775,7 @@ body {
 .sidebar-link[aria-current="page"] {background:#206846;color:#fff;box-shadow:inset 3px 0 0 #f4aa28}
 @media (max-width:700px) {
  .app-shell,.app-main,.app-topbar {min-width:0;max-width:100%}
- .app-main :is(table,pre) {display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .app-main pre {display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
  .app-main :is(input,select,textarea) {min-width:0}
  .app-main :is(.cards,.card) {min-width:0}
  .sidebar-link[aria-current="page"] {box-shadow:inset 3px 0 0 #f4aa28}
