@@ -4,6 +4,7 @@ type Pending = { id: string; amountCents: number; paidAt: string; method: string
 export default function FinanceValidationPage() {
   const [items, setItems] = useState<Pending[]>([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [refs, setRefs] = useState<Record<string, string>>({});
   const load = async () => {
@@ -12,7 +13,7 @@ export default function FinanceValidationPage() {
     if (!r.ok) throw Error(j.error || 'Não foi possível consultar os pagamentos.');
     setItems(j.payments);
   };
-  useEffect(() => { void load().catch(e => setError(e instanceof Error ? e.message : 'Erro ao carregar pagamentos.')); }, []);
+  useEffect(() => { void load().catch(e => setError(e instanceof Error ? e.message : 'Erro ao carregar pagamentos.')).finally(() => setLoading(false)); }, []);
   async function decide(id: string, decision: 'CONFIRMED' | 'REJECTED') {
     const reason = decision === 'REJECTED' ? window.prompt('Motivo da rejeição:') : '';
     if (decision === 'REJECTED' && !reason?.trim()) return;
@@ -44,8 +45,9 @@ export default function FinanceValidationPage() {
   return <main style={{ maxWidth: 900, margin: '2rem auto', padding: 16 }}>
     <h1>Validação de pagamentos</h1>
     <p>Confirma os comprovativos antes de contabilizar os pagamentos. Para reconciliar transferências, verifica primeiro o valor e a referência no extrato bancário.</p>
+    {loading && <p role="status">A carregar pagamentos para validação…</p>}
     {error && <p role="alert">{error}</p>}
-    {items.length === 0 && !error && <p>Não existem pagamentos pendentes de validação.</p>}
+    {!loading && items.length === 0 && !error && <p>Não existem pagamentos pendentes de validação.</p>}
     {items.map(p => <article key={p.id} style={{ padding: 16, marginBottom: 16, border: '1px solid #ccd5dc', borderRadius: 12 }}>
       <h2>{p.charge.athlete.name}</h2>
       <p>{p.charge.description} — {(p.amountCents / 100).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR' })}</p>
