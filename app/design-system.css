@@ -770,3 +770,19 @@ body {
   border-bottom: 1px solid var(--sra-line);
 }
 @media (max-width: 700px) { .sra-bank-preview { padding: 16px; } }
+
+/* v0.30 P0 — clear current page and safe small-screen navigation */
+.sidebar-link[aria-current="page"] {background:#206846;color:#fff;box-shadow:inset 3px 0 0 #f4aa28}
+@media (max-width:700px) {
+ .app-shell,.app-main,.app-topbar {min-width:0;max-width:100%}
+ .app-main :is(table,pre) {display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .app-main :is(input,select,textarea) {min-width:0}
+ .app-main :is(.cards,.card) {min-width:0}
+ .sidebar-link[aria-current="page"] {box-shadow:inset 3px 0 0 #f4aa28}
+}
+@media (max-width:375px) {
+ .app-main {padding-inline:12px}
+ .app-topbar {gap:8px;padding-inline:12px}
+ .topbar-title strong {font-size:.88rem}
+ .app-main .cards {grid-template-columns:minmax(0,1fr)}
+}
