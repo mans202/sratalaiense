@@ -21,5 +21,5 @@ test('v0.31 denied finance validation never shows false empty state', async ({ p
   await page.goto('/__test__/session?role=COACH');
   await page.goto('/financeiro/validacoes');
   await expect(page.getByText('Não existem pagamentos pendentes de validação.')).toHaveCount(0);
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('main p[role="alert"]')).toBeVisible();
 });
