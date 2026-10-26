@@ -8,7 +8,7 @@ test('navigation keeps role-specific access and adds current-page indication',()
  assert.match(nav,/ActiveNavLink/);
  for(const role of ['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN']) assert.ok(nav.includes(role));
  assert.match(active,/aria-current=\{active \? 'page'/);
- assert.match(active,/pathname === href/);
+ assert.match(active,/normalize\(pathname\) === normalize\(href\)/);
 });
 test('mobile layout constrains content without hiding interactive controls',()=>{
  assert.match(css,/sidebar-link\[aria-current="page"\]/);
