@@ -19,9 +19,17 @@ function cents(value: string): number | null {
   return amount > 0 && amount <= 100000000 ? amount : null;
 }
 async function responseJson(response: Response) {
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw Error(body.error || 'O pedido não foi concluído. Tenta novamente.');
-  return body;
+  const raw = await response.text();
+  let body: unknown;
+  try { body = raw ? JSON.parse(raw) : null; }
+  catch { throw Error('O servidor devolveu uma resposta inválida. Tenta novamente.'); }
+  if (!response.ok) {
+    const message = body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
+      ? body.error : 'O pedido não foi concluído. Tenta novamente.';
+    throw Error(message);
+  }
+  if (!body || typeof body !== 'object') throw Error('O servidor devolveu uma resposta vazia. Tenta novamente.');
+  return body as Record<string, any>;
 }
 
 export default function FinancePage() {
