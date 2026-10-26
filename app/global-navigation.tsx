@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ActiveNavLink from "./components/active-nav-link";
 import MobileNavigation from "./mobile-navigation";
 import PublicBrandImage from "./components/public-brand-image";
 import { publicAssets } from "../lib/public-assets";
@@ -18,23 +19,8 @@ const icons: { [key: string]: string } = {
   login: "→",
   finance: "€",
 };
-function NavItem({
-  href,
-  icon,
-  label,
-}: {
-  href: string;
-  icon: string;
-  label: string;
-}) {
-  return (
-    <Link href={href} className="sidebar-link">
-      <span className="sidebar-icon" aria-hidden="true">
-        {icons[icon]}
-      </span>
-      <span>{label}</span>
-    </Link>
-  );
+function NavItem({href,icon,label}:{href:string;icon:string;label:string}) {
+ return <ActiveNavLink href={href} icon={icons[icon]} label={label}/>;
 }
 export default async function GlobalNavigation() {
   const session = await sessionContext(),
