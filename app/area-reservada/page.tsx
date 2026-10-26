@@ -11,7 +11,9 @@ export default async function PrivateArea(){
  const cards=[
   ...(user.role==='GUARDIAN'?[{href:'/meus-atletas',icon:'♙',title:'Os meus atletas',description:'Consulta presenças, volume de treino, jogos e avaliações publicadas.',action:'Consultar perfis'}]:[]),
   ...(sport?[{href:'/treinos',icon:'◫',title:'Calendário desportivo',description:'Treinos, jogos, presenças e volume de treino por escalão.',action:'Abrir calendário'}]:[]),
+  ...(sport?[{href:'/jogos',icon:'⚽',title:'Jogos e resultados',description:'Consultar jogos, convocatórias e resultados da época.',action:'Consultar jogos'}]:[]),
   ...(sport?[{href:'/dashboard',icon:'▦',title:'Dashboard desportivo',description:'Indicadores, equipas e acompanhamento da época.',action:'Ver dashboard'},{href:'/avaliacoes',icon:'▤',title:'Avaliações técnicas',description:'Criar, editar e consultar avaliações dos atletas.',action:'Gerir avaliações'},{href:'/historico-atletas',icon:'◷',title:'Histórico dos atletas',description:'Evolução técnica e percurso desportivo por época.',action:'Consultar histórico'}]:[]),
+  ...(['ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(user.role)?[{href:'/financeiro',icon:'€',title:'Gestão financeira',description:'Consultar cobranças, mensalidades e pagamentos.',action:'Abrir financeiro'}]:[]),
   ...(admin?[{href:'/admin/desporto',icon:'♧',title:'Atletas e equipas',description:'Gerir escalões, jogadores, treinadores e associações.',action:'Gestão desportiva'},{href:'/admin/utilizadores',icon:'♙',title:'Utilizadores e acessos',description:'Administrar contas e permissões da plataforma.',action:'Gerir utilizadores'}]:[])
  ];
  return <section className="private-home"><div className="eyebrow">ÁREA RESERVADA</div><div className="private-welcome"><div><h1>Olá, {user.name||user.email}</h1><p>Bem-vindo à plataforma desportiva da SR Atalaiense. Escolhe a área que pretendes consultar.</p></div><span className="private-role">{roleLabels[user.role]||user.role}</span></div>
