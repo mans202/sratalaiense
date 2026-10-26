@@ -19,3 +19,9 @@ test('existing dashboard, training and admin destinations remain accessible', ()
     assert.ok(page.includes("href:'" + route + "'"), route);
   }
 });
+
+test('guardian receives payment navigation while management-only finance card remains restricted', () => {
+  assert.match(page, /title:'Os meus pagamentos'/);
+  assert.match(page, /user\.role==='GUARDIAN'\?\[/);
+  assert.match(page, /href:'\/financeiro',icon:'€',title:'Os meus pagamentos'/);
+});
