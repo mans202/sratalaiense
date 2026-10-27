@@ -1,3 +1,4 @@
+import { currentClubScope, multiClubEnabled } from '../../../../lib/tenant-context';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { NextRequest, NextResponse } from 'next/server';
 import { currentUser } from '../../../../lib/session';
@@ -12,7 +13,9 @@ export async function POST(request: NextRequest) {
   try {
     const user = await currentUser();
     if (!user) return fail('Não autenticado.', 401);
-    if (!canManageFinance(user.role)) return fail('Acesso negado.', 403);
+    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
+    if (multiClubEnabled() && !scope) return fail('Clube não autorizado.', 403);
+    if (!canManageFinance(scope?.role ?? user.role)) return fail('Acesso negado.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
     const key = request.headers.get('idempotency-key');
     if (!key || !/^[A-Za-z0-9_-]{8,100}$/.test(key)) return fail('Chave de pagamento obrigatória.', 400);
@@ -27,7 +30,7 @@ export async function POST(request: NextRequest) {
       typeof body.paidAt === 'string' ? new Date(body.paidAt) : new Date(NaN);
     if (Number.isNaN(paidAt.getTime())) return fail('Data de pagamento inválida.', 400);
     const result = await recordFinancePayment({
-      chargeId: body.chargeId, amountCents: body.amountCents, method: body.method,
+      chargeId: body.chargeId, ...(scope ? { clubId: scope.clubId } : {}), amountCents: body.amountCents, method: body.method,
       reference, paidAt, recordedById: user.id, idempotencyKey: key,
     });
     if ('error' in result) return fail(result.error ?? 'Pagamento não aceite.', result.status ?? 409);
