@@ -30,8 +30,8 @@ export async function POST(req:NextRequest) {
   return NextResponse.json({team},{status:201});
 }
 export async function PATCH(req:NextRequest) {
-  const user=await currentUser();
-  if(!['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user?.role||'')) return NextResponse.json({error:'Acesso negado'},{status:403});
+  const scope=await access();
+  if(!scope) return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const id=typeof b?.id==='string'?b.id:'';
   const name=typeof b?.name==='string'?b.name.trim():'';
