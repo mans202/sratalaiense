@@ -33,10 +33,16 @@ test('club A/B scope keeps teams and finance charges separate with different rol
     { clubId: a, userId: 'test-coordinator', role: 'ADMIN' },
     { clubId: b, userId: 'test-coordinator', role: 'GUARDIAN' },
   ] });
+  // Reassign synthetic legacy roster atomically by unlinking first; parent tenant guards reject linked drift.
+  await db.prisma.teamMembership.deleteMany({ where: { teamId: { in: ['team-a', 'team-b'] } } });
   await db.prisma.team.update({ where: { id: 'team-a' }, data: { clubId: a } });
   await db.prisma.team.update({ where: { id: 'team-b' }, data: { clubId: b } });
   await db.prisma.athlete.update({ where: { id: 'athlete-a' }, data: { clubId: a } });
   await db.prisma.athlete.update({ where: { id: 'athlete-b' }, data: { clubId: b } });
+  await db.prisma.teamMembership.createMany({ data: [
+    { teamId: 'team-a', athleteId: 'athlete-a' },
+    { teamId: 'team-b', athleteId: 'athlete-b' },
+  ] });
   await db.prisma.financeCharge.createMany({ data: [
     { id: 'tenant-charge-a', athleteId: 'athlete-a', clubId: a, description: 'QA A', amountCents: 1000, dueAt: new Date('2026-11-01') },
     { id: 'tenant-charge-b', athleteId: 'athlete-b', clubId: b, description: 'QA B', amountCents: 2000, dueAt: new Date('2026-11-01') },
