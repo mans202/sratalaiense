@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { put } from '@vercel/blob';
-import { randomUUID } from 'node:crypto';
+import { uploadClubLogo } from '../../../../lib/club-logo-upload';
 import { sessionContext } from '../../../../lib/session';
 import { prisma } from '../../../../lib/db';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
@@ -30,16 +30,18 @@ export async function POST(request: NextRequest) {
     const mime = isPng ? 'image/png' : isJpeg ? 'image/jpeg' : isWebp ? 'image/webp' : null;
     if (!mime || file.type !== mime) return fail('Imagem inválida. Usa PNG, JPG ou WebP.', 400);
     const ext = isPng ? 'png' : isJpeg ? 'jpg' : 'webp';
-    const blob = await put('clubs/' + club.id + '/logos/' + randomUUID() + '.' + ext, Buffer.from(bytes), {
-      access: 'public', token, contentType: mime, addRandomSuffix: false, allowOverwrite: false,
-    });
+    let url: string;
     try {
-      await prisma.club.update({ where: { id: club.id }, data: { logoUrl: blob.url } });
-    } catch {
-      // Orphan can be reconciled by storage audit; do not silently claim success.
-      return fail('Imagem enviada mas associação ao clube falhou.', 503);
+      url = await uploadClubLogo({
+        clubId: club.id, bytes, mime, ext, token,
+        putBlob: (pathname, payload, options) => put(pathname, payload, options),
+        saveUrl: async logoUrl => { await prisma.club.update({ where: { id: club.id }, data: { logoUrl } }); },
+      });
+    } catch (error) {
+      console.error('[club-logo] persist_failed', { type: error instanceof Error ? error.name : 'UnknownError' });
+      return fail('Não foi possível guardar o logótipo do clube.', 503);
     }
-    return NextResponse.json({ logoUrl: blob.url }, { status: 201 });
+    return NextResponse.json({ logoUrl: url }, { status: 201 });
   } catch (error) {
     console.error('[club-logo] upload_failed', { type: error instanceof Error ? error.name : 'UnknownError' });
     return fail('Não foi possível carregar o logótipo.', 503);
