@@ -10,8 +10,8 @@ export interface TenantActor {
 const CLUB_ACTIONS: Readonly<Record<ClubRole, readonly ClubAction[]>> = {
   SUPER_ADMIN: ["read", "manage", "manage_members", "manage_brand", "finance", "evaluate"],
   CLUB_MANAGER: ["read", "manage", "manage_members", "manage_brand", "finance", "evaluate"],
-  ADMIN: ["read", "manage", "manage_members", "manage_brand", "finance", "evaluate"],
-  COORDINATOR: ["read", "manage", "evaluate"],
+  ADMIN: ["read", "finance", "evaluate"],
+  COORDINATOR: ["read", "evaluate"],
   ADMINISTRATIVE: ["read", "finance"],
   COACH: ["read", "evaluate"],
   GUARDIAN: ["read"],
