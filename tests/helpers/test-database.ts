@@ -39,7 +39,7 @@ export async function createTestDatabase() {
   await client.query(await readFile('prisma/migrations/20261026232000_multiclub_integrity/migration.sql', 'utf8'));
   await client.query(await readFile('prisma/migrations/20261026233000_multiclub_membership_update_guard/migration.sql', 'utf8'));
   await client.query(await readFile('prisma/migrations/20261027124500_club_profile/migration.sql', 'utf8'));
-  const migrationSnapshot = await client.query(
+  // Keep the disposable integration schema aligned with the v0.34 Prisma client.\n  await client.query(await readFile('prisma/migrations/20261027193000_v034_club_roles_branding/migration.sql', 'utf8'));\n  const migrationSnapshot = await client.query(
     `SELECT a.title,a.body,a.status,a."publishedAt",n."readAt",to_char(a."publishedAt",'YYYY-MM-DD HH24:MI') AS published_civil,to_char(n."readAt",'YYYY-MM-DD HH24:MI') AS read_civil,(SELECT count(*) FROM "EmailDelivery") AS emails FROM "Announcement" a JOIN "Notification" n ON n."announcementId"=a.id WHERE a.id='legacy-notice'`,
   );
   process.env.DATABASE_URL = url;
