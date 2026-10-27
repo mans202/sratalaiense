@@ -110,14 +110,17 @@ export async function POST(req: NextRequest) {
     const user = await currentUser();
     if (!user)
       throw new NoticeError("Inicia sessão para publicar avisos.", 401);
-    if (multiClubEnabled()) throw new NoticeError("Publicação indisponível até isolamento multi-clube completo.", 403);
     const session = await sessionContext();
-    if (user.role !== "ADMIN" || session?.impersonator) throw new NoticeError("Publicação legada reservada ao administrador global.", 403);
+    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const scope = globalAdmin ? null : await currentClubScope(user.id);
+    if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
+    if (!authorsNotices(scope?.role ?? user.role)) throw new NoticeError("Sem permissão para publicar avisos.", 403);
     mutationGuard(req);
     const result = await createNotice(
-      user,
+      { ...user, role: scope?.role ?? user.role },
       await req.json(),
       requestKey(req.headers.get("idempotency-key")),
+      scope?.clubId,
     );
     if (result.status === "PUBLISHED")
       after(() => enqueueNoticeMail(result.id));
