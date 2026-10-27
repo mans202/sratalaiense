@@ -11,7 +11,7 @@ export async function GET() {
   const session = await sessionContext();
   if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
   const { user, impersonator } = session;
-  if (user.role === 'ADMIN' && !impersonator) {
+  if (user.role === 'SUPER_ADMIN' && !impersonator) {
     const teams = await prisma.team.findMany({
       select: { id: true, name: true }, orderBy: { name: 'asc' },
     });
@@ -19,7 +19,7 @@ export async function GET() {
   }
   const scope = await currentClubScope(user.id);
   if (!scope) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
-  if (!['ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH'].includes(scope.role))
+  if (!['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH'].includes(scope.role))
     return NextResponse.json({ error: 'Sem permissão' }, { status: 403 });
   const teams = await prisma.team.findMany({
     where: {
