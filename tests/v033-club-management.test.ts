@@ -13,7 +13,7 @@ test('club administration requires global SUPER_ADMIN without impersonation', ()
   for (const method of ['GET', 'POST', 'PATCH', 'PUT']) {
     assert.match(api, new RegExp('export async function ' + method + '\\('));
   }
-  assert.match(nav, /user\?\.role === "ADMIN" && !session\?\.impersonator/); // legacy navigation, pending role migration
+  assert.match(nav, /user\?\.role === "SUPER_ADMIN" && !session\?\.impersonator/);
 });
 
 test('club profile migration is additive and keeps existing rows', () => {
