@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
       throw new NoticeError("Filtro de estado inválido.");
     const where = {
       ...(scope ? { clubId: scope.clubId } : {}),
-      ...(scope?.role === "COACH" || (!scope && user.role === "COACH")
+      ...((scope?.role ?? user.role) === "COACH"
         ? {
             authorId: user.id,
             team: { coaches: { some: { userId: user.id } } },
