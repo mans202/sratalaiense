@@ -1,7 +1,7 @@
 import { currentClubScope, multiClubEnabled } from "../../../../lib/tenant-context";
 import { NextRequest, NextResponse, after } from "next/server";
 import { randomUUID } from "node:crypto";
-import { currentUser } from "../../../../lib/session";
+import { currentUser, sessionContext } from "../../../../lib/session";
 import { prisma } from "../../../../lib/db";
 import {
   authorsNotices,
@@ -18,8 +18,10 @@ export async function GET(req: NextRequest, { params }: Params) {
     const user = await currentUser();
     if (!user)
       throw new NoticeError("Inicia sessão para consultar o aviso.", 401);
-    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
-    if (multiClubEnabled() && !scope) throw new NoticeError("Clube não autorizado.", 403);
+    const session = await sessionContext();
+    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const scope = globalAdmin ? null : await currentClubScope(user.id);
+    if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
     if (!authorsNotices(scope?.role ?? user.role))
       throw new NoticeError("Sem permissão para gerir avisos.", 403);
     const { id } = await params,
@@ -99,14 +101,17 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const user = await currentUser();
     if (!user) throw new NoticeError("Inicia sessão para alterar avisos.", 401);
-    if (multiClubEnabled()) throw new NoticeError("Alteração de avisos indisponível até isolamento completo.", 403);
+    const session = await sessionContext();
+    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const scope = globalAdmin ? null : await currentClubScope(user.id);
+    if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
     mutationGuard(req);
     const { id } = await params;
     const value = await req.json();
     if (value?.action === "RETRY_EMAIL") {
-      if (!managesNotices(user.role))
+      if (!managesNotices(scope?.role ?? user.role))
         throw new NoticeError("Sem permissão para reenviar emails.", 403);
-      const a = await prisma.announcement.findUnique({ where: { id } });
+      const a = await prisma.announcement.findFirst({ where: { id, ...(scope ? { clubId: scope.clubId } : {}) } });
       if (!a || a.deletedAt || a.status !== "PUBLISHED")
         throw new NoticeError("O aviso não está publicado.", 409);
       // Never reset accepted/delivered/ambiguous outcomes: their recipients may already have received mail.
@@ -138,7 +143,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       after(() => enqueueNoticeMail(id));
       return NextResponse.json({ id, queued: true }, { status: 202 });
     }
-    const result = await updateNotice(user, id, value);
+    const result = await updateNotice({ ...user, role: scope?.role ?? user.role }, id, value, scope?.clubId);
     if (result.status === "PUBLISHED") after(() => enqueueNoticeMail(id));
     return NextResponse.json(result);
   } catch (error) {
@@ -150,12 +155,15 @@ export async function DELETE(req: NextRequest, context: Params) {
     const user = await currentUser();
     if (!user)
       throw new NoticeError("Inicia sessão para arquivar avisos.", 401);
-    if (multiClubEnabled()) throw new NoticeError("Arquivo indisponível até isolamento completo.", 403);
+    const session = await sessionContext();
+    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const scope = globalAdmin ? null : await currentClubScope(user.id);
+    if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
     mutationGuard(req);
     const { id } = await context.params;
     const b = await req.json();
     return NextResponse.json(
-      await updateNotice(user, id, { action: "ARCHIVE", version: b.version }),
+      await updateNotice({ ...user, role: scope?.role ?? user.role }, id, { action: "ARCHIVE", version: b.version }, scope?.clubId),
     );
   } catch (error) {
     return noticeFailure(error);
