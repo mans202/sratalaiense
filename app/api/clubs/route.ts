@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '../../../lib/db';
 import { sessionContext } from '../../../lib/session';
+import { financeOriginAllowed } from '../../../lib/finance-origin';
 
 const clubInput = z.object({
   name: z.string().trim().min(2).max(160),
@@ -11,7 +12,6 @@ const clubInput = z.object({
   email: z.union([z.email().max(160), z.literal('')]).nullable().optional(),
   phone: z.string().trim().max(50).nullable().optional(),
   website: z.union([z.url().max(250).refine(v => /^https:\/\//.test(v)), z.literal('')]).nullable().optional(),
-  logoUrl: z.union([z.url().max(2048).refine(v => /^https:\/\//.test(v)), z.literal('')]).nullable().optional(),
 });
 const memberInput = z.object({
   clubId: z.string().min(1),
@@ -35,6 +35,7 @@ export async function GET() {
 }
 export async function POST(req: NextRequest) {
   if (!(await authorized())) return denied();
+  if (!financeOriginAllowed(req)) return denied();
   const parsed = clubInput.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return bad();
   try {
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
 }
 export async function PATCH(req: NextRequest) {
   if (!(await authorized())) return denied();
+  if (!financeOriginAllowed(req)) return denied();
   const body = await req.json().catch(() => null);
   const parsed = z.object({ id: z.string().min(1), ...clubInput.partial().shape }).safeParse(body);
   if (!parsed.success) return bad();
@@ -65,6 +67,7 @@ export async function PATCH(req: NextRequest) {
 }
 export async function PUT(req: NextRequest) {
   if (!(await authorized())) return denied();
+  if (!financeOriginAllowed(req)) return denied();
   const parsed = memberInput.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return bad();
   const { clubId, userId, role, isActive } = parsed.data;
@@ -73,15 +76,20 @@ export async function PUT(req: NextRequest) {
     prisma.user.findUnique({ where: { id: userId }, select: { id: true, isActive: true } }),
   ]);
   if (!club || !user || !user.isActive) return NextResponse.json({ error: 'Clube ou utilizador inválido.' }, { status: 404 });
-  const previous = await prisma.clubMembership.findUnique({ where: { clubId_userId: { clubId, userId } } });
-  if (previous?.role === 'ADMIN' && previous.isActive && (role !== 'ADMIN' || isActive === false)) {
-    const admins = await prisma.clubMembership.count({ where: { clubId, role: 'ADMIN', isActive: true } });
-    if (admins <= 1) return NextResponse.json({ error: 'Não é possível remover o último administrador do clube.' }, { status: 409 });
-  }
-  const member = await prisma.clubMembership.upsert({
-    where: { clubId_userId: { clubId, userId } },
-    create: { clubId, userId, role, isActive: isActive ?? true },
-    update: { role, ...(isActive === undefined ? {} : { isActive }) },
+  // Serialize membership changes for a club so two concurrent demotions cannot
+  // independently pass the last-admin check. The lock is scoped to this transaction.
+  return prisma.$transaction(async tx => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${clubId}))`;
+    const previous = await tx.clubMembership.findUnique({ where: { clubId_userId: { clubId, userId } } });
+    if (previous?.role === 'ADMIN' && previous.isActive && (role !== 'ADMIN' || isActive === false)) {
+      const admins = await tx.clubMembership.count({ where: { clubId, role: 'ADMIN', isActive: true } });
+      if (admins <= 1) return NextResponse.json({ error: 'Não é possível remover o último administrador do clube.' }, { status: 409 });
+    }
+    const member = await tx.clubMembership.upsert({
+      where: { clubId_userId: { clubId, userId } },
+      create: { clubId, userId, role, isActive: isActive ?? true },
+      update: { role, ...(isActive === undefined ? {} : { isActive }) },
+    });
+    return NextResponse.json({ member });
   });
-  return NextResponse.json({ member });
 }
