@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     if (!user)
       throw new NoticeError("Inicia sessão para consultar os avisos.", 401);
     const session = await sessionContext();
-    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
     if (!authorsNotices(scope?.role ?? user.role))
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     if (!user)
       throw new NoticeError("Inicia sessão para publicar avisos.", 401);
     const session = await sessionContext();
-    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
     if (!authorsNotices(scope?.role ?? user.role)) throw new NoticeError("Sem permissão para publicar avisos.", 403);
