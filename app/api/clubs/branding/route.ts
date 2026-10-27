@@ -17,7 +17,9 @@ export async function PATCH(req: NextRequest) {
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Dados inválidos.' }, { status: 400 });
   const { clubId, ...brand } = parsed.data;
-  const memberships = await prisma.clubMembership.findMany({ where: { userId: session.user.id }, select: { clubId: true, role: true, isActive: true } });
+  const target = await prisma.club.findUnique({ where: { id: clubId }, select: { isActive: true } });
+  if (!target || (!target.isActive && session.user.role !== 'SUPER_ADMIN')) return NextResponse.json({ error: 'Clube indisponível.' }, { status: 404 });
+  const memberships = await prisma.clubMembership.findMany({ where: { userId: session.user.id, isActive: true, club: { isActive: true } }, select: { clubId: true, role: true, isActive: true } });
   if (!canAccessClub({ id: session.user.id, role: session.user.role, isActive: session.user.isActive, memberships }, clubId, 'manage_brand')) {
     return NextResponse.json({ error: 'Sem permissão para personalizar este clube.' }, { status: 403 });
   }
