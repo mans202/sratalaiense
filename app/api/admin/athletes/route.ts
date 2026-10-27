@@ -44,7 +44,7 @@ export async function POST(req:NextRequest){
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400});}
 }
 export async function PATCH(req:NextRequest){
- const user=await currentUser();if(!canManage(user?.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+ const scope=await access();if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
  try{
   const b=await req.json();const id=typeof b?.id==='string'?b.id:'';
   if(!id)return NextResponse.json({error:'Atleta inválido'},{status:400});
