@@ -9,7 +9,7 @@ async function access() {
   if (!session || session.impersonator || !session.user.isActive) return null;
   if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null };
   const scope = await currentClubScope(session.user.id);
-  if (!scope || !['CLUB_MANAGER', 'ADMIN', 'COORDINATOR'].includes(scope.role)) return null;
+  if (!scope || !['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(scope.role)) return null;
   return { global: false, clubId: scope.clubId };
 }
 export async function GET() {
