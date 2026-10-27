@@ -16,8 +16,9 @@ export async function GET(request: NextRequest) {
     if (multiClubEnabled() && !scope) return fail('Clube não autorizado.', 403);
     const athleteId = request.nextUrl.searchParams.get('athleteId');
     if (!athleteId) return fail('Atleta obrigatório.', 400);
-    const linked = user.role === 'GUARDIAN'
-      ? await prisma.guardianLink.findMany({ where: { userId: user.id }, select: { athleteId: true } })
+    const effectiveRole = scope?.role ?? user.role;
+    const linked = effectiveRole === 'GUARDIAN'
+      ? await prisma.guardianLink.findMany({ where: { userId: user.id, ...(scope ? { athlete: { clubId: scope.clubId } } : {}) }, select: { athleteId: true } })
       : [];
     if (!canViewAthleteFinance(scope?.role ?? user.role, linked.map(x => x.athleteId), athleteId))
       return fail('Acesso negado.', 403);
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
       select: {
         id: true, athleteId: true, description: true, period: true, amountCents: true,
         currency: true, dueAt: true, status: true, recurrenceId: true, createdAt: true, updatedAt: true,
-        payments: { select: { id: true, amountCents: true, paidAt: true, method: true, receiptBlobPath: true, validationStatus: true, rejectionReason: true } },
+        payments: { ...(scope ? { where: { clubId: scope.clubId } } : {}), select: { id: true, amountCents: true, paidAt: true, method: true, receiptBlobPath: true, validationStatus: true, rejectionReason: true } },
       },
       orderBy: { dueAt: 'desc' },
       take: 100,
