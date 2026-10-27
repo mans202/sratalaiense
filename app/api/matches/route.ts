@@ -40,7 +40,6 @@ export async function POST(req:NextRequest){
   const clubId=typeof b.opponentClubId==='string'?b.opponentClubId:null;
   if(clubId){const club=await prisma.opponentClub.findUnique({where:{id:clubId}});if(!club||!club.isActive||(scope&&club.clubId!==scope.clubId))return NextResponse.json({error:'Clube adversário inválido ou inativo'},{status:400});data.opponent=club.name;}
   const matchData={...data,...(clubId?{opponentClubId:clubId}:{}),...(scope?{clubId:scope.clubId}:{})};
-  if(!await access(data.teamId,true))return NextResponse.json({error:'Acesso negado'},{status:403});
   const match=await prisma.match.create({data:matchData});
   return NextResponse.json({match},{status:201});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400})}
