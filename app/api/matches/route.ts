@@ -33,10 +33,10 @@ export async function GET(req:NextRequest){
  if(!['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return NextResponse.json({error:'Acesso negado'},{status:403});
  const teamId=req.nextUrl.searchParams.get('teamId')||'';
  const teams=await prisma.team.findMany({where:{...(scope?{clubId:scope.clubId}:{}),...(role==='COACH'?{coaches:{some:{userId:user.id}}}:{})},orderBy:[{season:'desc'},{name:'asc'}]});
- const allowed=teams.map(t=>t.id);
- if(teamId&&!allowed.includes(teamId))return NextResponse.json({error:'Equipa não autorizada'},{status:403});
- const matches=await prisma.match.findMany({where:{...(scope?{clubId:scope.clubId}:{}),teamId:teamId||{in:allowed}},include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,jerseyNumber:true}}}}},orderBy:{kickoff:'desc'},take:200});
- const athletes=await prisma.athlete.findMany({where:{...(scope?{clubId:scope.clubId}:{}),memberships:{some:{teamId:{in:allowed}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
+ const allowedTeamIds=teams.map(t=>t.id);
+ if(teamId&&!allowedTeamIds.includes(teamId))return NextResponse.json({error:'Equipa não autorizada'},{status:403});
+ const matches=await prisma.match.findMany({where:{...(scope?{clubId:scope.clubId}:{}),teamId:teamId||{in:allowedTeamIds}},include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,jerseyNumber:true}}}}},orderBy:{kickoff:'desc'},take:200});
+ const athletes=await prisma.athlete.findMany({where:{...(scope?{clubId:scope.clubId}:{}),memberships:{some:{teamId:{in:allowedTeamIds}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
  return NextResponse.json({matches,teams,athletes});
 }
 export async function POST(req:NextRequest){
