@@ -92,6 +92,7 @@ async function main() {
     });
     await db.prisma.clubMembership.createMany({ data: [
       { userId: "test-admin", clubId: clubB, role: "GUARDIAN" },
+      { userId: "test-coordinator", clubId: clubB, role: "GUARDIAN" },
       { userId: "test-coach", clubId: clubA, role: "COACH" },
       { userId: "test-guardian", clubId: clubA, role: "GUARDIAN" },
     ], skipDuplicates: true });
