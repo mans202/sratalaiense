@@ -4,7 +4,7 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
   test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires isolated opt-in tenant fixture');
 
   test('club A rejects B team, match, opponent and training identifiers across HTTP methods', async ({ page }) => {
-    await page.goto('/__test__/session?role=ADMIN&club=A');
+    await page.goto('/__test__/session?role=COORDINATOR&club=A');
     const forbiddenGets = [
       '/api/matches?teamId=team-b',
       '/api/trainings?teamId=team-b&month=2026-11',
@@ -41,7 +41,7 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
   });
 
   test('club A cannot access club B financial payments or private receipts', async ({ page }) => {
-    await page.goto('/__test__/session?role=ADMIN&club=A');
+    await page.goto('/__test__/session?role=COORDINATOR&club=A');
     const key = 'crossclubpaytest001';
     const payment = await page.request.post('/api/finance/payments', {
       headers: { 'idempotency-key': key },
@@ -60,8 +60,8 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     expect(publish.status()).toBe(403);
   });
 
-  test('club B guardian cannot inherit club A administrator privileges', async ({ page }) => {
-    await page.goto('/__test__/session?role=ADMIN&club=B');
+  test('club B guardian membership cannot inherit coordinator privileges from club A', async ({ page }) => {
+    await page.goto('/__test__/session?role=COORDINATOR&club=B');
     for (const url of ['/api/matches', '/api/trainings', '/api/match-stats?teamId=team-b', '/api/opponent-clubs']) {
       expect((await page.request.get(url)).status(), url).toBe(403);
     }
