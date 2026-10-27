@@ -1,3 +1,4 @@
+import { currentClubScope, multiClubEnabled } from '../../../../lib/tenant-context';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { currentUser } from '../../../../lib/session';
@@ -9,7 +10,9 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 export async function POST(request: NextRequest) {
   const user = await currentUser();
   if (!user) return fail('Não autenticado.', 401);
-  if (!canManageFinance(user.role)) return fail('Acesso negado.', 403);
+  const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
+  if (multiClubEnabled() && !scope) return fail('Clube não autorizado.', 403);
+  if (!canManageFinance(scope?.role ?? user.role)) return fail('Acesso negado.', 403);
   if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
   const body = await request.json().catch(() => null);
   if (!body || typeof body.athleteId !== 'string' || typeof body.description !== 'string' ||
@@ -20,17 +23,17 @@ export async function POST(request: NextRequest) {
   let months: string[];
   try { months = seasonMonths(body.startsOn, body.endsOn); } catch { return fail('Período inválido.', 400); }
   if (!months.length) return fail('Época vazia.', 400);
-  const athlete = await prisma.athlete.findUnique({ where: { id: body.athleteId }, select: { id: true } });
+  const athlete = await prisma.athlete.findFirst({ where: { id: body.athleteId, ...(scope ? { clubId: scope.clubId } : {}) }, select: { id: true } });
   if (!athlete) return fail('Atleta não encontrado.', 404);
   try {
     const recurrence = await prisma.$transaction(async tx => {
       const item = await tx.financeRecurrence.create({ data: {
-        athleteId: athlete.id, description: body.description.trim(), amountCents: body.amountCents,
+        athleteId: athlete.id, ...(scope ? { clubId: scope.clubId } : {}), description: body.description.trim(), amountCents: body.amountCents,
         season: body.season.trim(), startsOn: new Date(months[0] + '-01T00:00:00Z'),
         endsOn: new Date(months[months.length - 1] + '-01T00:00:00Z'), dueDay: 8,
       } });
       await tx.financeCharge.createMany({ data: months.map(period => ({
-        athleteId: athlete.id, recurrenceId: item.id, description: `${body.description.trim()} — ${new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(period + '-01T00:00:00Z'))}`,
+        athleteId: athlete.id, recurrenceId: item.id, ...(scope ? { clubId: scope.clubId } : {}), description: `${body.description.trim()} — ${new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(period + '-01T00:00:00Z'))}`,
         amountCents: body.amountCents, period,
         dueAt: new Date(period + '-08T12:00:00Z'), status: monthState(period, 0, body.amountCents),
       })) });
