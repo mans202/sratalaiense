@@ -79,7 +79,7 @@ export async function PUT(req: NextRequest) {
   // Serialize membership changes for a club so two concurrent demotions cannot
   // independently pass the last-admin check. The lock is scoped to this transaction.
   return prisma.$transaction(async tx => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${clubId}))`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${clubId}))`;
     const previous = await tx.clubMembership.findUnique({ where: { clubId_userId: { clubId, userId } } });
     if (previous?.role === 'ADMIN' && previous.isActive && (role !== 'ADMIN' || isActive === false)) {
       const admins = await tx.clubMembership.count({ where: { clubId, role: 'ADMIN', isActive: true } });
