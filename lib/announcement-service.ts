@@ -35,7 +35,7 @@ async function authorize(db: DB, user: NoticeActor, input: NoticeInput, clubId?:
       select: { id: true },
     }))
   )
-    throw new NoticeError("A equipa selecionada já não está disponível.");
+    throw new NoticeError("A equipa selecionada não está autorizada ou já não está disponível.", clubId ? 403 : 400);
 }
 async function publish(db: DB, id: string) {
   const notice = await db.announcement.findUniqueOrThrow({ where: { id } });
