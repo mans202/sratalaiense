@@ -121,6 +121,7 @@ export default async function GlobalNavigation() {
                 icon="teams"
                 label="Atletas e equipas"
               />
+              {user?.role === "ADMIN" && !session?.impersonator && <NavItem href="/admin/clubes" icon="teams" label="Clubes" />}
               <NavItem
                 href="/admin/utilizadores"
                 icon="users"

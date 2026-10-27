@@ -524,6 +524,11 @@ model Club {
   id String @id @default(cuid())
   slug String @unique @db.VarChar(80)
   name String @db.VarChar(160)
+  address String? @db.VarChar(250)
+  email String? @db.VarChar(160)
+  phone String? @db.VarChar(50)
+  website String? @db.VarChar(250)
+  logoUrl String? @db.Text
   isActive Boolean @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
