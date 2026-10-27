@@ -171,11 +171,11 @@ async function main() {
       if (url.pathname === "/__test__/pending-bank-transfer" && req.method === "POST") {
         const reference = "BANK-" + randomUUID().slice(0, 12);
         const charge = await db.prisma.financeCharge.create({
-          data: { athleteId: "athlete-a", description: "Transferência QA " + reference,
+          data: { clubId: "sra-legacy-club", athleteId: "athlete-a", description: "Transferência QA " + reference,
             amountCents: 2500, dueAt: new Date("2026-10-08T12:00:00Z"), status: "OPEN" },
         });
         const payment = await db.prisma.financePayment.create({
-          data: { chargeId: charge.id, amountCents: 2500, method: "BANK_TRANSFER",
+          data: { clubId: "sra-legacy-club", chargeId: charge.id, amountCents: 2500, method: "BANK_TRANSFER",
             paidAt: new Date(), reference: null, validationStatus: "PENDING",
             recordedById: "test-admin", submittedById: "test-guardian" },
         });
