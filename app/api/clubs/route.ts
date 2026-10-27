@@ -3,11 +3,15 @@ import { z } from 'zod';
 import { prisma } from '../../../lib/db';
 import { sessionContext } from '../../../lib/session';
 import { financeOriginAllowed } from '../../../lib/finance-origin';
+import { canAccessClub } from '../../../lib/club-authorization-v034';
 
 const clubInput = z.object({
   name: z.string().trim().min(2).max(160),
   slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80),
   isActive: z.boolean().optional(),
+  primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  secondaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  logoUrl: z.string().url().refine(v => v.startsWith('https://')).nullable().optional(),
   address: z.string().trim().max(250).nullable().optional(),
   email: z.union([z.email().max(160), z.literal('')]).nullable().optional(),
   phone: z.string().trim().max(50).nullable().optional(),
@@ -16,12 +20,12 @@ const clubInput = z.object({
 const memberInput = z.object({
   clubId: z.string().min(1),
   userId: z.string().min(1),
-  role: z.enum(['ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN']),
+  role: z.enum(['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN']),
   isActive: z.boolean().optional(),
 });
 async function authorized() {
   const session = await sessionContext();
-  return !!session && !session.impersonator && session.user.role === 'ADMIN';
+  return !!session && !session.impersonator && session.user.role === 'SUPER_ADMIN';
 }
 const denied = () => NextResponse.json({ error: 'Acesso reservado ao administrador global.' }, { status: 403 });
 const bad = () => NextResponse.json({ error: 'Dados inválidos.' }, { status: 400 });
