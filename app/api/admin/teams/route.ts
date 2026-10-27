@@ -1,20 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
-import { currentUser } from '../../../../lib/session';
+import { sessionContext } from '../../../../lib/session';
+import { currentClubScope } from '../../../../lib/tenant-context';
+
+async function access() {
+ const session = await sessionContext();
+ if (!session || session.impersonator || !session.user.isActive) return null;
+ if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null };
+ const scope = await currentClubScope(session.user.id);
+ if (!scope || !['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role)) return null;
+ return { global: false, clubId: scope.clubId };
+}
+
 export async function GET() {
-  const user = await currentUser();
-  if (!user || !['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role)) return NextResponse.json({error:'Acesso negado'},{status:403});
-  const teams = await prisma.team.findMany({include:{_count:{select:{members:true,coaches:true}}},orderBy:[{season:'desc'},{name:'asc'}]});
+  const scope = await access();
+  if (!scope) return NextResponse.json({error:'Acesso negado'},{status:403});
+  const teams = await prisma.team.findMany({where: scope.global ? {} : {clubId: scope.clubId!},include:{_count:{select:{members:true,coaches:true}}},orderBy:[{season:'desc'},{name:'asc'}]});
   return NextResponse.json({teams});
 }
 export async function POST(req:NextRequest) {
-  const user=await currentUser();
-  if(!['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user?.role||'')) return NextResponse.json({error:'Acesso negado'},{status:403});
+  const scope=await access();
+  if(!scope) return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const name=typeof b?.name==='string'?b.name.trim():'';
   const season=typeof b?.season==='string'?b.season.trim():'';
   if(!name||name.length>100||!/^20\d{2}\/20\d{2}$/.test(season)) return NextResponse.json({error:'Nome ou época inválidos (ex.: 2026/2027)'},{status:400});
-  const team=await prisma.team.create({data:{name,season}});
+  if (scope.global) return NextResponse.json({error:'Seleciona um clube para criar a equipa.'},{status:400});
+  const team=await prisma.team.create({data:{name,season,clubId:scope.clubId}});
   return NextResponse.json({team},{status:201});
 }
 export async function PATCH(req:NextRequest) {
@@ -26,6 +38,6 @@ export async function PATCH(req:NextRequest) {
   const season=typeof b?.season==='string'?b.season.trim():'';
   if(!id||!name||name.length>100||!/^20\d{2}\/20\d{2}$/.test(season)) return NextResponse.json({error:'Dados inválidos'},{status:400});
   const found=await prisma.team.findUnique({where:{id}});
-  if(!found)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
+  if(!found || (!scope.global && found.clubId !== scope.clubId))return NextResponse.json({error:'Equipa não encontrada'},{status:404});
   return NextResponse.json({team:await prisma.team.update({where:{id},data:{name,season}})});
 }
