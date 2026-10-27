@@ -64,14 +64,12 @@ test('club A/B scope keeps teams and finance charges separate with different rol
     { id: 'training-a', teamId: 'team-a', clubId: a, startsAt: new Date('2026-11-01'), durationMinutes: 90 },
     { id: 'training-b', teamId: 'team-b', clubId: b, startsAt: new Date('2026-11-01'), durationMinutes: 90 },
   ] });
-  for (const [model, expectedA, expectedB] of [
-    [db.prisma.opponentClub, 'opponent-a', 'opponent-b'],
-    [db.prisma.match, 'match-a', 'match-b'],
-    [db.prisma.trainingSession, 'training-a', 'training-b'],
-  ] as const) {
-    assert.deepEqual((await model.findMany({ where: { clubId: a }, select: { id: true } })).map(x => x.id), [expectedA]);
-    assert.deepEqual((await model.findMany({ where: { clubId: b }, select: { id: true } })).map(x => x.id), [expectedB]);
-  }
+  assert.deepEqual((await db.prisma.opponentClub.findMany({ where: { clubId: a }, select: { id: true } })).map(x => x.id), ['opponent-a']);
+  assert.deepEqual((await db.prisma.opponentClub.findMany({ where: { clubId: b }, select: { id: true } })).map(x => x.id), ['opponent-b']);
+  assert.deepEqual((await db.prisma.match.findMany({ where: { clubId: a }, select: { id: true } })).map(x => x.id), ['match-a']);
+  assert.deepEqual((await db.prisma.match.findMany({ where: { clubId: b }, select: { id: true } })).map(x => x.id), ['match-b']);
+  assert.deepEqual((await db.prisma.trainingSession.findMany({ where: { clubId: a }, select: { id: true } })).map(x => x.id), ['training-a']);
+  assert.deepEqual((await db.prisma.trainingSession.findMany({ where: { clubId: b }, select: { id: true } })).map(x => x.id), ['training-b']);
   // An athlete from B must not be eligible for A's roster/attendance even with a forged team membership.
   assert.equal(await db.prisma.athlete.count({ where: { id: 'athlete-b', clubId: a } }), 0);
   assert.equal(await db.prisma.opponentClub.count({ where: { id: 'opponent-b', clubId: a } }), 0);
