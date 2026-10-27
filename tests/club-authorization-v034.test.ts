@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canAccessClub, sameClub, type TenantActor } from "../src/lib/club-authorization-v034";
+import { canAccessClub, sameClub, type TenantActor } from "../lib/club-authorization-v034";
 const actor: TenantActor = { id:"u1", role:"CLUB_MANAGER", isActive:true, memberships:[{clubId:"club-a",role:"CLUB_MANAGER",isActive:true}] };
 test("club manager can manage own club but never another",()=>{
   assert.equal(canAccessClub(actor,"club-a","manage_members"),true);
