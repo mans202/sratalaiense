@@ -2,6 +2,7 @@ import { multiClubEnabled } from '../tenant-context';
 import { randomUUID } from "node:crypto";
 import { prisma } from "../db";
 import { deliverMail, MailDeliveryError, type MailMessage } from "../mail";
+export const recipientTenantEligible = (membershipActive: boolean, clubActive: boolean) => membershipActive && clubActive;
 export const retryDelay = (attempt: number) =>
   Math.min(3600000, 30000 * 2 ** Math.min(attempt - 1, 7));
 export function outcomeForFailure(
@@ -90,7 +91,7 @@ export async function processDelivery(
       select: { userId: true },
     }) : null;
     const club = clubId ? await prisma.club.findFirst({ where: { id: clubId, isActive: true }, select: { id: true } }) : null;
-    if (!membership || !club) {
+    if (!recipientTenantEligible(!!membership, !!club)) {
       await finish("CANCELLED");
       return;
     }
