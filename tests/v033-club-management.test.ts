@@ -8,12 +8,12 @@ const schema = readFileSync(resolve('prisma/schema.prisma'), 'utf8');
 const migration = readFileSync(resolve('prisma/migrations/20261027124500_club_profile/migration.sql'), 'utf8');
 const nav = readFileSync(resolve('app/global-navigation.tsx'), 'utf8');
 
-test('club administration requires global ADMIN without impersonation', () => {
-  assert.match(api, /!session\.impersonator && session\.user\.role === 'ADMIN'/);
+test('club administration requires global SUPER_ADMIN without impersonation', () => {
+  assert.match(api, /!session\.impersonator && session\.user\.role === 'SUPER_ADMIN'/);
   for (const method of ['GET', 'POST', 'PATCH', 'PUT']) {
     assert.match(api, new RegExp('export async function ' + method + '\\('));
   }
-  assert.match(nav, /user\?\.role === "ADMIN" && !session\?\.impersonator/);
+  assert.match(nav, /user\?\.role === "ADMIN" && !session\?\.impersonator/); // legacy navigation, pending role migration
 });
 
 test('club profile migration is additive and keeps existing rows', () => {
