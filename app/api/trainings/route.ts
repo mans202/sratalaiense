@@ -73,7 +73,7 @@ export async function PATCH(req:NextRequest){
  if(b.action==='attendance'){
   const athleteId=typeof b.athleteId==='string'?b.athleteId:'';
   const membership=await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId:old.teamId,athleteId}}});
-  if(!membership)return fail('Atleta não pertence a este escalão',400);
+  if(!membership||(ctx.scope&&!(await prisma.athlete.findFirst({where:{id:athleteId,clubId:ctx.scope.clubId},select:{id:true}}))))return fail('Atleta não pertence a este escalão',400);
   const participation=typeof b.participation==='string'?b.participation:(b.present?'PRESENT':'UNRECORDED');
   const present=['PRESENT','CONDITIONED'].includes(participation);
   const minutes=Number(b.minutes??0);
@@ -95,7 +95,7 @@ export async function DELETE(req:NextRequest){
  const b=await req.json().catch(()=>null),id=typeof b?.id==='string'?b.id:'';
  const old=id?await prisma.trainingSession.findUnique({where:{id}}):null;
  if(!old)return fail('Treino não encontrado',404);
- if(!ctx.ids.includes(old.teamId))return fail('Equipa não autorizada',403);
+ if(!ctx.ids.includes(old.teamId)||(ctx.scope&&old.clubId!==ctx.scope.clubId))return fail('Equipa não autorizada',403);
  await prisma.trainingSession.delete({where:{id}});
  return NextResponse.json({ok:true});
  } catch(e) { console.error('Failed to delete training',e); return fail('Não foi possível eliminar o treino.',500); }
