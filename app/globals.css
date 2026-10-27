@@ -62,3 +62,17 @@
 .pitch-legend p{color:#47624f;line-height:1.5}
 @media(max-width:600px){.pitch-layout{grid-template-columns:1fr}.pitch{max-width:340px;margin:auto}.evaluation-page>h1{font-size:2.2rem}}
 @media(prefers-reduced-motion:reduce){.evaluation-form,.pitch-dot{scroll-behavior:auto;transition:none}}
+
+/* v0.33.1: responsive club administration using shared design tokens */
+.club-management{width:100%;max-width:100%;min-width:0}
+.club-management h1{font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.2}
+.club-management-form{display:grid;gap:12px;max-width:560px;margin:16px 0 28px}
+.club-management-form label{display:grid;gap:6px;min-width:0}
+.club-management input,.club-management select{width:100%;max-width:100%;min-width:0;padding:10px;border:1px solid #b8cfc0;border-radius:8px;font:inherit}
+.club-management button{min-height:42px;max-width:100%;cursor:pointer}
+.club-management-list{list-style:none;padding:0;display:grid;gap:16px;min-width:0}
+.club-management-item{min-width:0;overflow-wrap:anywhere}
+.club-management-item button{margin:4px 4px 4px 0}
+.club-management-item details{margin-top:12px}
+.club-management-item li{margin-block:8px}
+@media(max-width:640px){.club-management-form{max-width:100%}.club-management-item{padding:16px}.club-management-item button{width:100%;margin:6px 0}}
