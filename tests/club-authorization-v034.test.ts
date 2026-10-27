@@ -26,3 +26,14 @@ test("linked athlete/team/coach/guardian must share the same club",()=>{
   assert.equal(sameClub("club-a","club-a","club-b"),false);
   assert.equal(sameClub("club-a","club-a",null),false);
 });
+
+test("legacy ADMIN membership cannot administer club or escalate privileges",()=>{
+  const legacy={...actor,memberships:[{clubId:"club-a",role:"ADMIN" as const,isActive:true}]};
+  assert.equal(canAccessClub(legacy,"club-a","manage_members"),false);
+  assert.equal(canAccessClub(legacy,"club-a","manage_brand"),false);
+  assert.equal(canAccessClub(legacy,"club-a","read"),true);
+});
+test("membership role never grants global SUPER_ADMIN privileges",()=>{
+  const spoofed={...actor,memberships:[{clubId:"club-a",role:"SUPER_ADMIN" as const,isActive:true}]};
+  assert.equal(canAccessClub(spoofed,"club-a","manage"),false);
+});
