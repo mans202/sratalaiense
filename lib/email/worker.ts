@@ -89,7 +89,8 @@ export async function processDelivery(
       where: { clubId, userId: job.recipientId, isActive: true, club: { isActive: true } },
       select: { userId: true },
     }) : null;
-    if (!membership) {
+    const club = clubId ? await prisma.club.findFirst({ where: { id: clubId, isActive: true }, select: { id: true } }) : null;
+    if (!membership || !club) {
       await finish("CANCELLED");
       return;
     }
