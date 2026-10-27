@@ -1,12 +1,21 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
-import {currentUser} from '../../../lib/session';
-import {currentClubScope,multiClubEnabled} from '../../../lib/tenant-context';
+import {currentUser,sessionContext} from '../../../lib/session';
+import {currentClubScope} from '../../../lib/tenant-context';
 import {parseMatch,parseMatchPlayer} from '../../../lib/match-validation';
+
+/** Authorization never depends on the multi-club rollout flag. */
+async function secureClubScope(userId:string){
+ const session=await sessionContext();
+ if(!session||session.user.id!==userId)return {allowed:false,scope:null};
+ if(session.user.role==='ADMIN'&&!session.impersonator)return {allowed:true,scope:null};
+ const scope=await currentClubScope(userId);
+ return {allowed:!!scope,scope};
+}
 async function access(teamId:string,write:boolean){
  const user=await currentUser();if(!user)return false;
- const scope=multiClubEnabled()?await currentClubScope(user.id):null;
- if(multiClubEnabled()&&!scope)return false;
+ const {scope,allowed}=await secureClubScope(user.id);
+ if(!allowed)return false;
  const role=scope?.role??user.role;
  if(!['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return false;
  if(scope){
@@ -18,8 +27,8 @@ async function access(teamId:string,write:boolean){
 }
 export async function GET(req:NextRequest){
  const user=await currentUser();if(!user)return NextResponse.json({error:'Acesso negado'},{status:403});
- const scope=multiClubEnabled()?await currentClubScope(user.id):null;
- if(multiClubEnabled()&&!scope)return NextResponse.json({error:'Clube não autorizado'},{status:403});
+ const {scope,allowed}=await secureClubScope(user.id);
+ if(!allowed)return NextResponse.json({error:'Clube não autorizado'},{status:403});
  const role=scope?.role??user.role;
  if(!['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return NextResponse.json({error:'Acesso negado'},{status:403});
  const teamId=req.nextUrl.searchParams.get('teamId')||'';
@@ -33,8 +42,8 @@ export async function GET(req:NextRequest){
 export async function POST(req:NextRequest){
  try{
   const user=await currentUser();if(!user)return NextResponse.json({error:'Acesso negado'},{status:403});
-  const scope=multiClubEnabled()?await currentClubScope(user.id):null;
-  if(multiClubEnabled()&&!scope)return NextResponse.json({error:'Clube não autorizado'},{status:403});
+  const {scope,allowed}=await secureClubScope(user.id);
+  if(!allowed)return NextResponse.json({error:'Clube não autorizado'},{status:403});
   const b=await req.json();const data=parseMatch(b);
   if(!await access(data.teamId,true))return NextResponse.json({error:'Acesso negado'},{status:403});
   const clubId=typeof b.opponentClubId==='string'?b.opponentClubId:null;
@@ -47,8 +56,8 @@ export async function POST(req:NextRequest){
 export async function PATCH(req:NextRequest){
  try{
   const user=await currentUser();if(!user)return NextResponse.json({error:'Acesso negado'},{status:403});
-  const scope=multiClubEnabled()?await currentClubScope(user.id):null;
-  if(multiClubEnabled()&&!scope)return NextResponse.json({error:'Clube não autorizado'},{status:403});
+  const {scope,allowed}=await secureClubScope(user.id);
+  if(!allowed)return NextResponse.json({error:'Clube não autorizado'},{status:403});
   const b=await req.json();const id=typeof b.id==='string'?b.id:'';
   const old=id?await prisma.match.findUnique({where:{id}}):null;
   if(!old||(scope&&old.clubId!==scope.clubId))return NextResponse.json({error:'Jogo não encontrado'},{status:404});
