@@ -72,6 +72,16 @@ async function main() {
     );
   });
   await db.prisma.user.create({ data: { id: "test-administrative", email: "administrative@example.invalid", name: "QA Administrativo", role: "ADMINISTRATIVE" } });
+  // Tenant authorization is always enforced, including with the rollout flag OFF.
+  // Seed explicit memberships in this disposable test database before browser sessions.
+  await db.prisma.clubMembership.createMany({ data: [
+    { userId: "test-admin", clubId: "sra-legacy-club", role: "ADMIN" },
+    { userId: "test-coordinator", clubId: "sra-legacy-club", role: "COORDINATOR" },
+    { userId: "test-administrative", clubId: "sra-legacy-club", role: "ADMINISTRATIVE" },
+    { userId: "test-coach", clubId: "sra-legacy-club", role: "COACH" },
+    { userId: "test-guardian", clubId: "sra-legacy-club", role: "GUARDIAN" },
+    { userId: "test-other-guardian", clubId: "sra-legacy-club", role: "GUARDIAN" },
+  ], skipDuplicates: true });
   if (process.env.SRA_MULTICLUB_ENABLED === "true") {
     const clubA = "sra-legacy-club", clubB = "synthetic-club-b";
     await db.prisma.club.create({ data: { id: clubB, slug: "synthetic-b", name: "Synthetic B" } });
@@ -82,9 +92,10 @@ async function main() {
     });
     await db.prisma.clubMembership.createMany({ data: [
       { userId: "test-admin", clubId: clubB, role: "GUARDIAN" },
+      { userId: "test-coordinator", clubId: clubB, role: "GUARDIAN" },
       { userId: "test-coach", clubId: clubA, role: "COACH" },
       { userId: "test-guardian", clubId: clubA, role: "GUARDIAN" },
-    ] });
+    ], skipDuplicates: true });
     await db.prisma.teamMembership.deleteMany({ where: { teamId: { in: ["team-a", "team-b"] } } });
     await db.prisma.team.update({ where: { id: "team-a" }, data: { clubId: clubA } });
     await db.prisma.team.update({ where: { id: "team-b" }, data: { clubId: clubB } });
@@ -107,6 +118,20 @@ async function main() {
       { id: "training-b", teamId: "team-b", clubId: clubB, startsAt: new Date("2026-11-01"), durationMinutes: 90 },
     ] });
   }
+  // The rollout-OFF fixture also needs a tenant on its seeded team and athletes.
+  // Preserve the composite team/announcement FK instead of bypassing isolation.
+  if (process.env.SRA_MULTICLUB_ENABLED !== "true") {
+    await db.prisma.teamMembership.deleteMany({ where: { teamId: "team-a" } });
+    await db.prisma.athlete.update({ where: { id: "athlete-a" }, data: { clubId: "sra-legacy-club" } });
+    await db.prisma.team.update({ where: { id: "team-a" }, data: { clubId: "sra-legacy-club" } });
+    await db.prisma.teamMembership.create({ data: { teamId: "team-a", athleteId: "athlete-a" } });
+  }
+  // Legacy notice fixtures were published before club memberships were seeded.
+  // Attribute synthetic notices to the test club so tenant-scoped recipients can see them.
+  await db.prisma.announcement.updateMany({
+    where: { clubId: null, OR: [{ teamId: null }, { team: { clubId: "sra-legacy-club" } }] },
+    data: { clubId: "sra-legacy-club" },
+  });
   const roles: Record<string, string> = {
     ADMIN: "test-admin",
     COORDINATOR: "test-coordinator",
@@ -137,7 +162,7 @@ async function main() {
           .sign(new TextEncoder().encode(secret));
         res.writeHead(302, {
           "Set-Cookie":
-            ["sra_session=" + token + "; Path=/; HttpOnly; SameSite=Lax", ...(process.env.SRA_MULTICLUB_ENABLED === "true" ? ["sra_active_club=" + (url.searchParams.get("club") === "B" ? "synthetic-club-b" : "sra-legacy-club") + "; Path=/; HttpOnly; SameSite=Lax"] : [])],
+            ["sra_session=" + token + "; Path=/; HttpOnly; SameSite=Lax", "sra_active_club=" + (url.searchParams.get("club") === "B" ? "synthetic-club-b" : "sra-legacy-club") + "; Path=/; HttpOnly; SameSite=Lax"],
           Location: role === "GUARDIAN" ? "/notificacoes" : "/avisos",
         });
         res.end();

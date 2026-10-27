@@ -1,12 +1,14 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
-import {currentUser} from '../../../lib/session';
-import {currentClubScope,multiClubEnabled} from '../../../lib/tenant-context';
+import {currentUser,sessionContext} from '../../../lib/session';
+import {currentClubScope} from '../../../lib/tenant-context';
 export async function GET(req:NextRequest){
  const user=await currentUser();
  if(!user)return NextResponse.json({error:'Acesso negado'},{status:403});
- const scope=multiClubEnabled()?await currentClubScope(user.id):null;
- if(multiClubEnabled()&&!scope)return NextResponse.json({error:'Clube não autorizado'},{status:403});
+ const session=await sessionContext();
+ const globalAdmin=session?.user.id===user.id&&user.role==='ADMIN'&&!session.impersonator;
+ const scope=globalAdmin?null:await currentClubScope(user.id);
+ if(!globalAdmin&&!scope)return NextResponse.json({error:'Clube não autorizado'},{status:403});
  const role=scope?.role??user.role;
  if(!['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return NextResponse.json({error:'Acesso negado'},{status:403});
  const teamId=req.nextUrl.searchParams.get('teamId')||'';

@@ -1,19 +1,28 @@
-import { currentClubScope, multiClubEnabled } from '../../../lib/tenant-context';
+import { currentClubScope } from '../../../lib/tenant-context';
 import { monthState } from '../../../lib/finance-recurrence';
 import { financeOriginAllowed } from '../../../lib/finance-origin';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../lib/db';
-import { currentUser } from '../../../lib/session';
+import { currentUser, sessionContext } from '../../../lib/session';
 import { canManageFinance, canViewAthleteFinance, validAmountCents } from '../../../lib/finance-policy';
 
+
+/** Authorization never depends on the multi-club rollout flag. */
+async function secureClubScope(userId:string){
+ const session=await sessionContext();
+ if(!session||session.user.id!==userId)return {allowed:false,scope:null};
+ if(session.user.role==='ADMIN'&&!session.impersonator)return {allowed:true,scope:null};
+ const scope=await currentClubScope(userId);
+ return {allowed:!!scope,scope};
+}
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function GET(request: NextRequest) {
   try {
     const user = await currentUser();
     if (!user) return fail('Não autenticado.', 401);
-    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
-    if (multiClubEnabled() && !scope) return fail('Clube não autorizado.', 403);
+    const {scope,allowed} = await secureClubScope(user.id);
+    if (!allowed) return fail('Clube não autorizado.', 403);
     const athleteId = request.nextUrl.searchParams.get('athleteId');
     if (!athleteId) return fail('Atleta obrigatório.', 400);
     const effectiveRole = scope?.role ?? user.role;
@@ -52,8 +61,8 @@ export async function POST(request: NextRequest) {
   try {
     const user = await currentUser();
     if (!user) return fail('Não autenticado.', 401);
-    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
-    if (multiClubEnabled() && !scope) return fail('Clube não autorizado.', 403);
+    const {scope,allowed} = await secureClubScope(user.id);
+    if (!allowed) return fail('Clube não autorizado.', 403);
     if (!canManageFinance(scope?.role ?? user.role)) return fail('Acesso negado.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
     const key = request.headers.get('idempotency-key');

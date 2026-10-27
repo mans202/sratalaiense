@@ -1,32 +1,53 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../lib/db';
-import { currentUser } from '../../../lib/session';
+import { sessionContext } from '../../../lib/session';
+import { currentClubScope } from '../../../lib/tenant-context';
 import { canPublishEvaluation } from '../../../lib/evaluation-policy';
 import { canCreateEvaluationInTeam } from '../../../lib/evaluation-team-policy';
 import { evaluationCriteria, fieldPositions } from '../../../lib/evaluation-criteria';
 import {validateEvaluationScores,validateDraftScores,parseEvaluationBirthDate,validateEvaluationNotes} from '../../../lib/evaluation-validation';
 
 const criteria: readonly string[] = evaluationCriteria;
-async function canAccess(athleteId:string,user:{id:string;role:string}) {
-  if(['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role)) return true;
-  if(user.role!=='COACH') return false;
-  return !!await prisma.teamMembership.findFirst({where:{athleteId,team:{coaches:{some:{userId:user.id}}}},select:{teamId:true}});
+async function evaluationPrincipal() {
+  const session = await sessionContext();
+  if (!session) return null;
+  const { user, impersonator } = session;
+  if (user.role === 'ADMIN' && !impersonator) return { user, role: 'ADMIN', clubId: null };
+  const scope = await currentClubScope(user.id);
+  if (!scope) return null;
+  return { user, role: scope.role, clubId: scope.clubId };
+}
+type Principal = NonNullable<Awaited<ReturnType<typeof evaluationPrincipal>>>;
+async function canAccess(athleteId: string, principal: Principal) {
+  const { user, role, clubId } = principal;
+  if (clubId) {
+    const athlete = await prisma.athlete.findFirst({ where: { id: athleteId, clubId }, select: { id: true } });
+    if (!athlete) return false;
+  }
+  if (['ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role)) return true;
+  if (role !== 'COACH') return false;
+  return !!await prisma.teamMembership.findFirst({
+    where: { athleteId, team: { ...(clubId ? { clubId } : {}), coaches: { some: { userId: user.id } } } },
+    select: { teamId: true },
+  });
 }
 export async function GET(req:NextRequest) {
-  const user=await currentUser();
-  if(!user||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  const principal=await evaluationPrincipal();
+  const user=principal?.user;
+  if(!user||!principal||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(principal.role))return NextResponse.json({error:'Acesso negado'},{status:403});
   const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
-  if(!athleteId||!await canAccess(athleteId,user))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
-  const includeDeleted=req.nextUrl.searchParams.get('deleted')==='true'&&['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role);
-  const evaluations=await prisma.evaluation.findMany({where:{athleteId,deletedAt:includeDeleted?{not:null}:null,...(['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role)?{}:{OR:[{authorId:user.id},{status:'PUBLISHED',team:{coaches:{some:{userId:user.id}}}}]})},include:{scores:true,author:{select:{name:true}},team:{select:{id:true,name:true,season:true}}},orderBy:{createdAt:'desc'}});
-  return NextResponse.json({evaluations,canManage:['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role)});
+  if(!athleteId||!await canAccess(athleteId,principal!))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
+  const includeDeleted=req.nextUrl.searchParams.get('deleted')==='true'&&['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role);
+  const evaluations=await prisma.evaluation.findMany({where:{athleteId,deletedAt:includeDeleted?{not:null}:null,...(['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role)?{}:{OR:[{authorId:user.id},{status:'PUBLISHED',team:{coaches:{some:{userId:user.id}}}}]})},include:{scores:true,author:{select:{name:true}},team:{select:{id:true,name:true,season:true}}},orderBy:{createdAt:'desc'}});
+  return NextResponse.json({evaluations,canManage:['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role)});
 }
 export async function POST(req:NextRequest) {
-  const user=await currentUser();
-  if(!user||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  const principal=await evaluationPrincipal();
+  const user=principal?.user;
+  if(!user||!principal||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(principal.role))return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const athleteId=typeof b?.athleteId==='string'?b.athleteId:'';
-  if(!athleteId||!await canAccess(athleteId,user))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
+  if(!athleteId||!await canAccess(athleteId,principal!))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
   if(!await prisma.athlete.findUnique({where:{id:athleteId},select:{id:true}}))return NextResponse.json({error:'Atleta inexistente'},{status:404});
   const teamId=typeof b?.teamId==='string'?b.teamId:'';
   const membership=teamId?await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId,athleteId}},select:{team:{select:{id:true,name:true,season:true,coaches:{select:{userId:true}}}}}}):null;
@@ -39,17 +60,18 @@ export async function POST(req:NextRequest) {
   return NextResponse.json({evaluation},{status:201});
 }
 export async function PATCH(req:NextRequest) {
-  const user=await currentUser();
-  if(!user||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  const principal=await evaluationPrincipal();
+  const user=principal?.user;
+  if(!user||!principal||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(principal.role))return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const id=typeof b?.id==='string'?b.id:'';
   const evaluation=await prisma.evaluation.findUnique({where:{id},select:{id:true,athleteId:true,authorId:true,status:true,teamId:true,deletedAt:true}});
   if(!evaluation||evaluation.deletedAt)return NextResponse.json({error:'Avaliação inexistente'},{status:404});
-  const assigned=await canAccess(evaluation.athleteId,user);
-  const assignedToEvaluationTeam=['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role)||!!(evaluation.teamId&&await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId:evaluation.teamId,userId:user.id}},select:{userId:true}}));
+  const assigned=await canAccess(evaluation.athleteId,principal!);
+  const assignedToEvaluationTeam=['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role)||!!(evaluation.teamId&&await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId:evaluation.teamId,userId:user.id}},select:{userId:true}}));
   if(!assignedToEvaluationTeam||!canPublishEvaluation(user,evaluation,assigned))return NextResponse.json({error:'Acesso negado ou avaliação já publicada'},{status:403});
   if(b?.status==='DRAFT'&&evaluation.status==='DRAFT'){
-    if(!['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role)&&evaluation.authorId!==user.id)return NextResponse.json({error:'Só o autor pode editar o rascunho.'},{status:403});
+    if(!principal||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal.role)&&evaluation.authorId!==user.id)return NextResponse.json({error:'Só o autor pode editar o rascunho.'},{status:403});
     if(!validateDraftScores(b?.scores))return NextResponse.json({error:'Classificações inválidas'},{status:400});
     const birthDate=parseEvaluationBirthDate(b?.birthDate);
     if(birthDate===undefined||!validateEvaluationNotes(b))return NextResponse.json({error:'Dados inválidos'},{status:400});
@@ -65,24 +87,29 @@ export async function PATCH(req:NextRequest) {
 }
 
 export async function DELETE(req:NextRequest) {
-  const user=await currentUser();
-  if(!user||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  const principal=await evaluationPrincipal();
+  const user=principal?.user;
+  if(!user||!principal||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal.role))return NextResponse.json({error:'Acesso negado'},{status:403});
   const body=await req.json().catch(()=>null);
   const id=typeof body?.id==='string'?body.id:'';
   if(!id)return NextResponse.json({error:'Identificador inválido'},{status:400});
-  const evaluation=await prisma.evaluation.findUnique({where:{id},select:{id:true,deletedAt:true}});
+  const evaluation=await prisma.evaluation.findUnique({where:{id},select:{id:true,athleteId:true,deletedAt:true}});
   if(!evaluation)return NextResponse.json({error:'Avaliação inexistente'},{status:404});
+  if(!await canAccess(evaluation.athleteId,principal!))return NextResponse.json({error:'Acesso negado'},{status:403});
   if(evaluation.deletedAt)return NextResponse.json({error:'Avaliação já eliminada'},{status:409});
   await prisma.evaluation.update({where:{id},data:{deletedAt:new Date(),deletedById:user.id}});
   return NextResponse.json({success:true});
 }
 
 export async function PUT(req:NextRequest) {
-  const user=await currentUser();
-  if(!user||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  const principal=await evaluationPrincipal();
+  const user=principal?.user;
+  if(!user||!principal||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal.role))return NextResponse.json({error:'Acesso negado'},{status:403});
   const body=await req.json().catch(()=>null);
   const id=typeof body?.id==='string'?body.id:'';
   if(!id)return NextResponse.json({error:'Identificador inválido'},{status:400});
+  const target=await prisma.evaluation.findUnique({where:{id},select:{athleteId:true}});
+  if(!target||!await canAccess(target.athleteId,principal!))return NextResponse.json({error:'Acesso negado'},{status:403});
   const result=await prisma.evaluation.updateMany({where:{id,deletedAt:{not:null}},data:{deletedAt:null,deletedById:null}});
   if(!result.count)return NextResponse.json({error:'Avaliação eliminada não encontrada'},{status:404});
   return NextResponse.json({success:true});

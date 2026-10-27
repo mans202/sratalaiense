@@ -4,7 +4,7 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
   test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires isolated opt-in tenant fixture');
 
   test('club A rejects B team, match, opponent and training identifiers across HTTP methods', async ({ page }) => {
-    await page.goto('/__test__/session?role=ADMIN&club=A');
+    await page.goto('/__test__/session?role=COORDINATOR&club=A');
     const forbiddenGets = [
       '/api/matches?teamId=team-b',
       '/api/trainings?teamId=team-b&month=2026-11',
@@ -41,7 +41,7 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
   });
 
   test('club A cannot access club B financial payments or private receipts', async ({ page }) => {
-    await page.goto('/__test__/session?role=ADMIN&club=A');
+    await page.goto('/__test__/session?role=COORDINATOR&club=A');
     const key = 'crossclubpaytest001';
     const payment = await page.request.post('/api/finance/payments', {
       headers: { 'idempotency-key': key },
@@ -56,12 +56,12 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     const notices = await page.request.get('/api/announcements');
     expect(notices.status()).toBe(200);
     expect((await notices.json()).items.every((n: { clubId?: string }) => !n.clubId || n.clubId === 'sra-legacy-club')).toBe(true);
-    const publish = await page.request.post('/api/announcements', { data: { title: 'Cross tenant notice' } });
+    const publish = await page.request.post('/api/announcements', { headers: { 'idempotency-key': 'crossclubnotice001' }, data: { title: 'Cross tenant notice', body: 'Synthetic isolation test', audience: 'TEAM', teamId: 'team-b', intent: 'DRAFT' } });
     expect(publish.status()).toBe(403);
   });
 
-  test('club B guardian cannot inherit club A administrator privileges', async ({ page }) => {
-    await page.goto('/__test__/session?role=ADMIN&club=B');
+  test('club B guardian membership cannot inherit coordinator privileges from club A', async ({ page }) => {
+    await page.goto('/__test__/session?role=COORDINATOR&club=B');
     for (const url of ['/api/matches', '/api/trainings', '/api/match-stats?teamId=team-b', '/api/opponent-clubs']) {
       expect((await page.request.get(url)).status(), url).toBe(403);
     }

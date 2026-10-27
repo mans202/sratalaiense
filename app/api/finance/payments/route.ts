@@ -1,7 +1,7 @@
-import { currentClubScope, multiClubEnabled } from '../../../../lib/tenant-context';
+import { currentClubScope } from '../../../../lib/tenant-context';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '../../../../lib/session';
+import { currentUser, sessionContext } from '../../../../lib/session';
 import { canManageFinance, validAmountCents } from '../../../../lib/finance-policy';
 import { recordFinancePayment } from '../../../../lib/finance-payment';
 import type { FinancePaymentMethod } from '@prisma/client';
@@ -13,8 +13,10 @@ export async function POST(request: NextRequest) {
   try {
     const user = await currentUser();
     if (!user) return fail('Não autenticado.', 401);
-    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
-    if (multiClubEnabled() && !scope) return fail('Clube não autorizado.', 403);
+    const session=await sessionContext();
+    const globalAdmin=user.role==='ADMIN'&&!session?.impersonator;
+    const scope=globalAdmin?null:await currentClubScope(user.id);
+    if (!globalAdmin && !scope) return fail('Clube não autorizado.', 403);
     if (!canManageFinance(scope?.role ?? user.role)) return fail('Acesso negado.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
     const key = request.headers.get('idempotency-key');

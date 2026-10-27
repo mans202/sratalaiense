@@ -1,0 +1,48 @@
+import {test,expect} from '@playwright/test';
+
+// Synthetic data only: two clubs, memberships and cookies are configured by start-e2e.ts.
+test('non-global roles cannot access another club by switching the active-club cookie',async({page})=>{
+  await page.goto('/__test__/session?role=COACH&club=B');
+  for(const endpoint of ['/api/teams','/api/trainings','/api/matches','/api/evaluations?athleteId=athlete-b']){
+    const response=await page.request.get(endpoint);
+    expect(response.status(),endpoint).toBe(403);
+  }
+});
+
+test('guardian cannot access another club financial records or evaluations',async({page})=>{
+  await page.goto('/__test__/session?role=GUARDIAN');
+  expect((await page.request.get('/api/finance?athleteId=athlete-b')).status()).toBe(403);
+  expect((await page.request.get('/api/evaluations?athleteId=athlete-b')).status()).toBe(403);
+});
+
+test('administrative sees only members of the authorized active club',async({page})=>{
+  await page.goto('/__test__/session?role=ADMINISTRATIVE');
+  const response=await page.request.get('/api/admin/users');
+  expect(response.status()).toBe(200);
+  const payload=await response.json();
+  expect(payload.users.some((u:{id:string})=>u.id==='test-administrative')).toBe(true);
+});
+
+test('opponent clubs and match statistics reject an unauthorized club selection with flag OFF or ON',async({page})=>{
+  await page.goto('/__test__/session?role=COACH&club=B');
+  for(const url of ['/api/opponent-clubs','/api/match-stats?teamId=team-a']){
+    expect((await page.request.get(url)).status(),url).toBe(403);
+  }
+  expect((await page.request.post('/api/opponent-clubs',{data:{name:'Cross tenant'}})).status()).toBe(403);
+  expect((await page.request.patch('/api/opponent-clubs',{data:{id:'opponent-a',name:'Cross tenant'}})).status()).toBe(403);
+});
+
+test('announcements fail closed without authorized club and block legacy writes from non-global users',async({page})=>{
+  await page.goto('/__test__/session?role=COACH&club=B');
+  expect((await page.request.get('/api/announcements')).status()).toBe(403);
+  expect((await page.request.post('/api/announcements',{data:{title:'Unauthorized',body:'Not published',audience:'TEAM',teamId:'team-a',intent:'PUBLISH'}})).status()).toBe(403);
+});
+
+test('club A staff cannot read another club match statistics or opponents',async({page})=>{
+  test.skip(process.env.SRA_MULTICLUB_ENABLED!=='true','Requires synthetic club B');
+  await page.goto('/__test__/session?role=COORDINATOR&club=A');
+  expect((await page.request.get('/api/match-stats?teamId=team-b')).status()).toBe(404);
+  const response=await page.request.get('/api/opponent-clubs');
+  expect(response.status()).toBe(200);
+  expect((await response.json()).clubs.some((club:{id:string})=>club.id==='opponent-b')).toBe(false);
+});

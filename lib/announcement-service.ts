@@ -21,7 +21,7 @@ async function assigned(db: DB, user: NoticeActor, teamId: string | null) {
     }))
   );
 }
-async function authorize(db: DB, user: NoticeActor, input: NoticeInput) {
+async function authorize(db: DB, user: NoticeActor, input: NoticeInput, clubId?: string) {
   if (!authorsNotices(user.role))
     throw new NoticeError("Sem permissão para publicar avisos.", 403);
   const ownTeam =
@@ -31,17 +31,18 @@ async function authorize(db: DB, user: NoticeActor, input: NoticeInput) {
   if (
     input.teamId &&
     !(await db.team.findUnique({
-      where: { id: input.teamId },
+      where: { id: input.teamId, ...(clubId ? { clubId } : {}) },
       select: { id: true },
     }))
   )
-    throw new NoticeError("A equipa selecionada já não está disponível.");
+    throw new NoticeError("A equipa selecionada não está autorizada ou já não está disponível.", clubId ? 403 : 400);
 }
 async function publish(db: DB, id: string) {
   const notice = await db.announcement.findUniqueOrThrow({ where: { id } });
   const users = await db.user.findMany({
     where: {
       isActive: true,
+      ...(notice.clubId ? { clubMemberships: { some: { clubId: notice.clubId, isActive: true } } } : {}),
       ...(notice.audience === "ALL"
         ? {}
         : {
@@ -112,6 +113,7 @@ export async function createNotice(
   user: NoticeActor,
   value: unknown,
   key: string,
+  clubId?: string,
 ) {
   if (!authorsNotices(user.role))
     throw new NoticeError("Sem permissão para gerir avisos.", 403);
@@ -122,11 +124,12 @@ export async function createNotice(
   const scopedKey = user.id + ":" + key;
   return prisma.$transaction(
     async (db) => {
-      await authorize(db, user, input);
+      await authorize(db, user, input, clubId);
       const existing = await db.announcement.findUnique({
         where: { requestKey: scopedKey },
       });
       if (existing) {
+        if (clubId && existing.clubId !== clubId) throw new NoticeError('Chave de pedido indisponível.', 409);
         if (existing.requestHash !== fingerprint)
           throw new NoticeError(
             "Este pedido já foi usado com conteúdo diferente.",
@@ -139,6 +142,7 @@ export async function createNotice(
           title: input.title,
           body: input.body,
           authorId: user.id,
+          ...(clubId ? { clubId } : {}),
           audience: input.audience,
           teamId: input.teamId,
           status: "DRAFT",
@@ -169,6 +173,7 @@ export async function updateNotice(
   user: NoticeActor,
   id: string,
   value: unknown,
+  clubId?: string,
 ) {
   if (!authorsNotices(user.role))
     throw new NoticeError("Sem permissão para gerir avisos.", 403);
@@ -182,6 +187,7 @@ export async function updateNotice(
       const old = await db.announcement.findFirst({
         where: {
           id,
+          ...(clubId ? { clubId } : {}),
           ...(user.role === "COACH"
             ? {
                 authorId: user.id,
@@ -231,7 +237,7 @@ export async function updateNotice(
       if (old.deletedAt)
         throw new NoticeError("Restaura o aviso antes de o editar.", 409);
       const input = parseNotice(v);
-      await authorize(db, user, input);
+      await authorize(db, user, input, clubId);
       if (
         old.publishedAt &&
         (old.teamId !== input.teamId || old.audience !== input.audience)

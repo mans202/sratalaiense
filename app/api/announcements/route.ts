@@ -1,6 +1,6 @@
 import { currentClubScope, multiClubEnabled } from "../../../lib/tenant-context";
 import { NextRequest, NextResponse, after } from "next/server";
-import { currentUser } from "../../../lib/session";
+import { currentUser, sessionContext } from "../../../lib/session";
 import { prisma } from "../../../lib/db";
 import {
   authorsNotices,
@@ -16,8 +16,10 @@ export async function GET(req: NextRequest) {
     const user = await currentUser();
     if (!user)
       throw new NoticeError("Inicia sessão para consultar os avisos.", 401);
-    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
-    if (multiClubEnabled() && !scope) throw new NoticeError("Clube não autorizado.", 403);
+    const session = await sessionContext();
+    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const scope = globalAdmin ? null : await currentClubScope(user.id);
+    if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
     if (!authorsNotices(scope?.role ?? user.role))
       throw new NoticeError("Sem permissão para gerir avisos.", 403);
     const q = req.nextUrl.searchParams;
@@ -108,12 +110,17 @@ export async function POST(req: NextRequest) {
     const user = await currentUser();
     if (!user)
       throw new NoticeError("Inicia sessão para publicar avisos.", 401);
-    if (multiClubEnabled()) throw new NoticeError("Publicação indisponível até isolamento multi-clube completo.", 403);
+    const session = await sessionContext();
+    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const scope = globalAdmin ? null : await currentClubScope(user.id);
+    if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
+    if (!authorsNotices(scope?.role ?? user.role)) throw new NoticeError("Sem permissão para publicar avisos.", 403);
     mutationGuard(req);
     const result = await createNotice(
-      user,
+      { ...user, role: scope?.role ?? user.role },
       await req.json(),
       requestKey(req.headers.get("idempotency-key")),
+      scope?.clubId,
     );
     if (result.status === "PUBLISHED")
       after(() => enqueueNoticeMail(result.id));

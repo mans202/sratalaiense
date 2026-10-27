@@ -73,11 +73,11 @@ export default function ClubManagement() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro inesperado'); }
     finally { setBusy(false); }
   }
-  return <section style={{ maxWidth: 900, margin: '0 auto', padding: 24 }}>
-    <h1>Administração · Clubes</h1>
+  return <section className="club-management" aria-labelledby="club-management-title">
+    <h1 id="club-management-title">Administração · Clubes</h1>
     <p>Gere os clubes da plataforma. A desativação preserva o histórico.</p>
     {error && <p role="alert" style={{ color: '#b42318' }}>{error}</p>}
-    <form onSubmit={submit} style={{ display: 'grid', gap: 12, maxWidth: 460, marginBottom: 32 }}>
+    <form onSubmit={submit} className="club-management-form">
       <h2>Criar clube</h2>
       <label>Nome do clube<input required minLength={2} maxLength={160} value={name} onChange={e => setName(e.target.value)} /></label>
       <label>Identificador (slug)<input required maxLength={80} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={slug} onChange={e => setSlug(e.target.value.toLowerCase())} /></label>
@@ -85,14 +85,14 @@ export default function ClubManagement() {
     </form>
     <h2>Clubes registados</h2>
     {loading ? <p>A carregar clubes…</p> : clubs.length === 0 ? <p>Não existem clubes registados.</p> :
-      <><label>Pesquisar clubes<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Nome ou identificador" /></label><ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: 12 }}>
-        {clubs.filter(club => (club.name + ' ' + club.slug).toLocaleLowerCase('pt-PT').includes(search.toLocaleLowerCase('pt-PT'))).map(club => <li key={club.id} style={{ padding: 16, border: '1px solid #aaa', borderRadius: 10 }}>
+      <><label>Pesquisar clubes<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Nome ou identificador" /></label><ul className="club-management-list">
+        {clubs.filter(club => (club.name + ' ' + club.slug).toLocaleLowerCase('pt-PT').includes(search.toLocaleLowerCase('pt-PT'))).map(club => <li key={club.id} className="card club-management-item">
           <h3>{club.name}</h3>{club.logoUrl && <img src={club.logoUrl} alt={'Logótipo de ' + club.name} width={72} height={72} style={{ objectFit: 'contain' }} />}
           <label>Carregar logótipo (PNG, JPG ou WebP, máximo 512 KB)<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e => { const f = e.target.files?.[0]; if (f) void uploadLogo(club.id, f); }} /></label><p>{club.slug} · {club.isActive ? 'Ativo' : 'Inativo'} · {club.memberships.length} membros</p>
           <button type="button" disabled={busy} onClick={() => { setEditing(club.id); setProfile({ name: club.name, slug: club.slug, address: club.address || '', email: club.email || '', phone: club.phone || '', website: club.website || '' }); }}>Editar</button>{' '}
           <button type="button" disabled={busy} onClick={() => { setMemberClub(club.id); setMemberUser(''); }}>Associar utilizador</button>{' '}
           <button type="button" disabled={busy} onClick={() => toggle(club)}>{club.isActive ? 'Desativar' : 'Ativar'}</button>
-          {editing === club.id && <form onSubmit={saveProfile} style={{ display: 'grid', gap: 8, marginTop: 12 }}><h4>Editar dados do clube</h4>{(['name', 'slug', 'address', 'email', 'phone', 'website'] as const).map(key => <label key={key}>{({ name: 'Nome', slug: 'Identificador', address: 'Morada', email: 'Email', phone: 'Telefone', website: 'Website HTTPS' })[key]}<input value={profile[key]} onChange={e => setProfile(old => ({ ...old, [key]: e.target.value }))} required={key === 'name' || key === 'slug'} /></label>)}<button disabled={busy}>Guardar alterações</button><button type="button" onClick={() => setEditing(null)}>Cancelar</button></form>}
+          {editing === club.id && <form onSubmit={saveProfile} className="club-management-form"><h4>Editar dados do clube</h4>{(['name', 'slug', 'address', 'email', 'phone', 'website'] as const).map(key => <label key={key}>{({ name: 'Nome', slug: 'Identificador', address: 'Morada', email: 'Email', phone: 'Telefone', website: 'Website HTTPS' })[key]}<input value={profile[key]} onChange={e => setProfile(old => ({ ...old, [key]: e.target.value }))} required={key === 'name' || key === 'slug'} /></label>)}<button disabled={busy}>Guardar alterações</button><button type="button" onClick={() => setEditing(null)}>Cancelar</button></form>}
           {memberClub === club.id && <form onSubmit={assignMember} style={{ display: 'grid', gap: 8, marginTop: 12 }}><h4>Associar utilizador existente</h4><label>Utilizador<select required value={memberUser} onChange={e => setMemberUser(e.target.value)}><option value="">Selecionar utilizador</option>{users.map(u => <option key={u.id} value={u.id}>{u.name || u.email} ({u.email})</option>)}</select></label><label>Perfil<select value={memberRole} onChange={e => setMemberRole(e.target.value)}>{['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'].map(role => <option key={role}>{role}</option>)}</select></label><button disabled={busy}>Guardar associação</button><button type="button" onClick={() => setMemberClub(null)}>Cancelar</button></form>}
           <details><summary>Utilizadores associados</summary>
             {club.memberships.length ? <ul>{club.memberships.map(m => <li key={m.userId}>{m.user.name || m.user.email} — <select aria-label={'Perfil de ' + m.user.email} value={m.role} disabled={busy} onChange={e => void changeMember(club.id, m.userId, e.target.value, m.isActive)}>{['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'].map(role => <option key={role}>{role}</option>)}</select>{' '}<button type="button" disabled={busy} onClick={() => void changeMember(club.id, m.userId, m.role, !m.isActive)}>{m.isActive ? 'Desativar acesso' : 'Ativar acesso'}</button></li>)}</ul> : <p>Sem utilizadores associados.</p>}
