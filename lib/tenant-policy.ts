@@ -14,5 +14,5 @@ export function sameClub(scope: ClubMembershipScope | null, ...resourceClubIds: 
 }
 
 export function canManageClubFinance(scope: ClubMembershipScope | null): boolean {
-  return !!scope && ['ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(scope.role);
+  return !!scope && ['SUPER_ADMIN', 'CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(scope.role);
 }
