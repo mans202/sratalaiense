@@ -71,11 +71,13 @@ async function main() {
       ),
     );
   });
+  await db.prisma.user.create({ data: { id: "test-club-manager", email: "club-manager@example.invalid", name: "QA Gestor Clube", role: "CLUB_MANAGER" } });
   await db.prisma.user.create({ data: { id: "test-administrative", email: "administrative@example.invalid", name: "QA Administrativo", role: "ADMINISTRATIVE" } });
   // Tenant authorization is always enforced, including with the rollout flag OFF.
   // Seed explicit memberships in this disposable test database before browser sessions.
   await db.prisma.clubMembership.createMany({ data: [
     { userId: "test-admin", clubId: "sra-legacy-club", role: "ADMIN" },
+    { userId: "test-club-manager", clubId: "sra-legacy-club", role: "CLUB_MANAGER" },
     { userId: "test-coordinator", clubId: "sra-legacy-club", role: "COORDINATOR" },
     { userId: "test-administrative", clubId: "sra-legacy-club", role: "ADMINISTRATIVE" },
     { userId: "test-coach", clubId: "sra-legacy-club", role: "COACH" },
@@ -134,6 +136,7 @@ async function main() {
   });
   const roles: Record<string, string> = {
     ADMIN: "test-admin",
+    CLUB_MANAGER: "test-club-manager",
     COORDINATOR: "test-coordinator",
     ADMINISTRATIVE: "test-administrative",
     COACH: "test-coach",
