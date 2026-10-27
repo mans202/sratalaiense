@@ -28,7 +28,7 @@ export async function processDelivery(
     message: MailMessage,
   ) => Promise<{ provider: string; messageId: string }> = deliverMail,
 ) {
-  if (process.env.EMAIL_DELIVERY_ENABLED !== "true" || multiClubEnabled()) return;
+  if (process.env.EMAIL_DELIVERY_ENABLED !== "true") return;
   const token = randomUUID(),
     now = new Date();
   const claim = await prisma.emailDelivery.updateMany({
@@ -49,7 +49,7 @@ export async function processDelivery(
   if (!claim.count) return;
   const job = await prisma.emailDelivery.findUniqueOrThrow({
     where: { id },
-    include: { announcement: { select: { status: true, deletedAt: true } } },
+    include: { announcement: { select: { status: true, deletedAt: true, clubId: true } } },
   });
   const attempt = await prisma.emailAttempt.create({
     data: {
@@ -83,6 +83,17 @@ export async function processDelivery(
       }),
     ]);
   };
+  if (multiClubEnabled()) {
+    const clubId = job.announcement.clubId;
+    const membership = clubId ? await prisma.clubMembership.findFirst({
+      where: { clubId, userId: job.recipientId, isActive: true, club: { isActive: true } },
+      select: { userId: true },
+    }) : null;
+    if (!membership) {
+      await finish("CANCELLED");
+      return;
+    }
+  }
   if (
     job.announcement.deletedAt ||
     job.announcement.status !== "PUBLISHED" ||
@@ -144,11 +155,11 @@ export async function processDelivery(
   }
 }
 export async function drainNoticeMail(announcementId?: string) {
-  if (multiClubEnabled()) throw new Error('MULTICLUB_EMAIL_WORKER_NOT_ISOLATED');
   if (process.env.EMAIL_DELIVERY_ENABLED !== "true") return { pending: false };
   const now = new Date();
   const where = {
     ...(announcementId ? { announcementId } : {}),
+    ...(multiClubEnabled() ? { announcement: { clubId: { not: null }, club: { isActive: true } } } : {}),
     OR: [
       {
         status: { in: ["PENDING", "RETRY"] as ("PENDING" | "RETRY")[] },
