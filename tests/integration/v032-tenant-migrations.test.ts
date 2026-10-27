@@ -95,3 +95,29 @@ test('PostgreSQL rejects cross-club finance, match and roster references', async
     ['team-a','athlete-b'],
   );
 });
+
+test('monthly activation only opens same-club recurring charges in synthetic PostgreSQL', async () => {
+  const { activateMonthlyCharges } = await import('../../lib/finance-monthly-activation');
+  const old = process.env.SRA_MULTICLUB_ENABLED;
+  try {
+    const a = 'sra-legacy-club';
+    const b = 'synthetic-club-b';
+    await db.prisma.financeRecurrence.createMany({ data: [
+      { id: 'qa-recurrence-a', athleteId: 'athlete-a', clubId: a, description: 'A', amountCents: 500, season: '2026/2027', startsOn: new Date('2026-10-01'), endsOn: new Date('2027-06-01') },
+      { id: 'qa-recurrence-b', athleteId: 'athlete-b', clubId: b, description: 'B', amountCents: 500, season: '2026/2027', startsOn: new Date('2026-10-01'), endsOn: new Date('2027-06-01') },
+    ] });
+    await db.prisma.financeCharge.createMany({ data: [
+      { id: 'qa-monthly-a', athleteId: 'athlete-a', clubId: a, recurrenceId: 'qa-recurrence-a', period: '2026-11', description: 'A', amountCents: 500, dueAt: new Date('2026-11-08'), status: 'PENDING' },
+      { id: 'qa-monthly-b', athleteId: 'athlete-b', clubId: b, recurrenceId: 'qa-recurrence-b', period: '2026-11', description: 'B', amountCents: 500, dueAt: new Date('2026-11-08'), status: 'PENDING' },
+    ] });
+    process.env.SRA_MULTICLUB_ENABLED = 'true';
+    const result = await activateMonthlyCharges(new Date('2026-11-10'));
+    assert.equal(result.updated, 2);
+    assert.equal((await db.prisma.financeCharge.findUniqueOrThrow({ where: { id: 'qa-monthly-a' } })).status, 'OPEN');
+    assert.equal((await db.prisma.financeCharge.findUniqueOrThrow({ where: { id: 'qa-monthly-b' } })).status, 'OPEN');
+    assert.equal((await activateMonthlyCharges(new Date('2026-11-10'))).updated, 0);
+  } finally {
+    if (old === undefined) delete process.env.SRA_MULTICLUB_ENABLED;
+    else process.env.SRA_MULTICLUB_ENABLED = old;
+  }
+});
