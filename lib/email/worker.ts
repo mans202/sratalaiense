@@ -1,3 +1,4 @@
+import { multiClubEnabled } from '../tenant-context';
 import { randomUUID } from "node:crypto";
 import { prisma } from "../db";
 import { deliverMail, MailDeliveryError, type MailMessage } from "../mail";
@@ -27,7 +28,7 @@ export async function processDelivery(
     message: MailMessage,
   ) => Promise<{ provider: string; messageId: string }> = deliverMail,
 ) {
-  if (process.env.EMAIL_DELIVERY_ENABLED !== "true") return;
+  if (process.env.EMAIL_DELIVERY_ENABLED !== "true" || multiClubEnabled()) return;
   const token = randomUUID(),
     now = new Date();
   const claim = await prisma.emailDelivery.updateMany({
@@ -143,6 +144,7 @@ export async function processDelivery(
   }
 }
 export async function drainNoticeMail(announcementId?: string) {
+  if (multiClubEnabled()) throw new Error('MULTICLUB_EMAIL_WORKER_NOT_ISOLATED');
   if (process.env.EMAIL_DELIVERY_ENABLED !== "true") return { pending: false };
   const now = new Date();
   const where = {
