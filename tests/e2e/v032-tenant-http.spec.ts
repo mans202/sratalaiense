@@ -40,6 +40,26 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     expect((await training.json()).sessions.some((t: { id: string }) => t.id === 'training-b')).toBe(false);
   });
 
+  test('club A cannot access club B financial payments or private receipts', async ({ page }) => {
+    await page.goto('/__test__/session?role=ADMIN&club=A');
+    const key = 'crossclubpaytest001';
+    const payment = await page.request.post('/api/finance/payments', {
+      headers: { 'idempotency-key': key },
+      data: { chargeId: 'tenant-charge-b', amountCents: 100, method: 'CASH' },
+    });
+    expect([403, 404].includes(payment.status())).toBe(true);
+    const receipt = await page.request.post('/api/finance/receipts', {
+      headers: { 'x-sra-finance-upload': '1' },
+      multipart: { paymentId: 'tenant-payment-b', file: { name: 'receipt.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') } },
+    });
+    expect([400, 403, 404, 503].includes(receipt.status())).toBe(true);
+    const notices = await page.request.get('/api/announcements');
+    expect(notices.status()).toBe(200);
+    expect((await notices.json()).items.every((n: { clubId?: string }) => !n.clubId || n.clubId === 'sra-legacy-club')).toBe(true);
+    const publish = await page.request.post('/api/announcements', { data: { title: 'Cross tenant notice' } });
+    expect(publish.status()).toBe(403);
+  });
+
   test('club B guardian cannot inherit club A administrator privileges', async ({ page }) => {
     await page.goto('/__test__/session?role=ADMIN&club=B');
     for (const url of ['/api/matches', '/api/trainings', '/api/match-stats?teamId=team-b', '/api/opponent-clubs']) {
