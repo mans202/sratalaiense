@@ -141,3 +141,13 @@ test('email tenant gate rejects revoked memberships and inactive clubs', async (
   assert.equal(await active(), false, 'inactive club must not receive mail');
   await db.prisma.club.update({ where: { id: clubId }, data: { isActive: true } });
 });
+
+test('PostgreSQL rejects tenant reassignment of linked roster parents', async () => {
+  const reject = async (sql: string, params: string[]) =>
+    assert.rejects(db.client.query(sql, params), (error: unknown) =>
+      !!error && typeof error === 'object' && 'code' in error && String(error.code) === '23514');
+  await reject('UPDATE "Team" SET "clubId"=$1 WHERE id=$2', ['synthetic-club-b', 'team-a']);
+  await reject('UPDATE "Athlete" SET "clubId"=$1 WHERE id=$2', ['synthetic-club-b', 'athlete-a']);
+  assert.equal((await db.prisma.team.findUniqueOrThrow({ where: { id: 'team-a' } })).clubId, 'sra-legacy-club');
+  assert.equal((await db.prisma.athlete.findUniqueOrThrow({ where: { id: 'athlete-a' } })).clubId, 'sra-legacy-club');
+});
