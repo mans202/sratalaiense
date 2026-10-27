@@ -75,8 +75,12 @@ async function main() {
   if (process.env.SRA_MULTICLUB_ENABLED === "true") {
     const clubA = "sra-legacy-club", clubB = "synthetic-club-b";
     await db.prisma.club.create({ data: { id: clubB, slug: "synthetic-b", name: "Synthetic B" } });
+    await db.prisma.clubMembership.upsert({
+      where: { clubId_userId: { clubId: clubA, userId: "test-admin" } },
+      create: { userId: "test-admin", clubId: clubA, role: "ADMIN" },
+      update: { role: "ADMIN" },
+    });
     await db.prisma.clubMembership.createMany({ data: [
-      { userId: "test-admin", clubId: clubA, role: "ADMIN" },
       { userId: "test-admin", clubId: clubB, role: "GUARDIAN" },
       { userId: "test-coach", clubId: clubA, role: "COACH" },
       { userId: "test-guardian", clubId: clubA, role: "GUARDIAN" },
