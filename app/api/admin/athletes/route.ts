@@ -30,7 +30,7 @@ function parseProfile(b:any,requiredName:boolean){
 async function guardianValid(ids:string[],clubId:string){if(!ids.length)return true;return await prisma.clubMembership.count({where:{clubId,userId:{in:ids},role:'GUARDIAN',isActive:true,club:{isActive:true},user:{isActive:true}}})===ids.length;}
 export async function GET(){
  const scope=await access();if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
- const [athletes,guardians]=await Promise.all([prisma.athlete.findMany({where:scope.global?{}:{clubId:scope.clubId!},include,orderBy:{name:'asc'}}),prisma.user.findMany({where:{role:'GUARDIAN',...(scope.global?{}:{memberships:{some:{clubId:scope.clubId!,isActive:true}}})},select:{id:true,name:true,email:true},orderBy:{email:'asc'}})]);
+ const [athletes,guardians]=await Promise.all([prisma.athlete.findMany({where:scope.global?{}:{clubId:scope.clubId!},include,orderBy:{name:'asc'}}),prisma.user.findMany({where:{role:'GUARDIAN',...(scope.global?{}:{clubMemberships:{some:{clubId:scope.clubId!,isActive:true}}})},select:{id:true,name:true,email:true},orderBy:{email:'asc'}})]);
  return NextResponse.json({athletes,guardians});
 }
 export async function POST(req:NextRequest){
