@@ -1,18 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
-import { currentUser } from '../../../../lib/session';
+import { sessionContext } from '../../../../lib/session';
+import { currentClubScope } from '../../../../lib/tenant-context';
 import { sendPasswordSetup } from '../../../../lib/password-reset';
 import { canAssignRole } from '../../../../lib/user-admin-policy';
 const roles = ['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'] as const;
 export async function GET() {
-  const user = await currentUser();
-  if (!user || !['ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(user.role)) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
-  const users = await prisma.user.findMany({ select: { id: true, email: true, name: true, role: true, isActive: true, createdAt: true }, orderBy: { createdAt: 'desc' } });
-  return NextResponse.json({ users, viewerRole: user.role, viewerId: user.id });
+  const session=await sessionContext();
+  if(!session)return NextResponse.json({error:'Acesso negado'},{status:403});
+  const {user,impersonator}=session;
+  const globalAdmin=user.role==='ADMIN'&&!impersonator;
+  const scope=globalAdmin?null:await currentClubScope(user.id);
+  if(!globalAdmin&&(!scope||!['ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role)))
+    return NextResponse.json({error:'Acesso negado'},{status:403});
+  const users=await prisma.user.findMany({
+    where:scope?{clubMemberships:{some:{clubId:scope.clubId,isActive:true}}}:{},
+    select:{id:true,email:true,name:true,role:true,isActive:true,createdAt:true},
+    orderBy:{createdAt:'desc'},
+  });
+  return NextResponse.json({users,viewerRole:globalAdmin?'ADMIN':scope!.role,viewerId:user.id});
 }
 export async function POST(request: NextRequest) {
-  const admin = await currentUser();
-  if (!admin || !['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(admin.role)) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  const session = await sessionContext();
+  const admin = session?.user;
+  if (!admin || session?.impersonator || admin.role !== 'ADMIN') return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const body = await request.json().catch(() => null);
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
