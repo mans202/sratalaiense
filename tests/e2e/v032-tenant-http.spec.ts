@@ -46,7 +46,7 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     }
     expect((await page.request.post('/api/opponent-clubs', { data: { name: 'Forbidden B' } })).status()).toBe(403);
     expect((await page.request.patch('/api/opponent-clubs', { data: { id: 'opponent-b', name: 'Forbidden B' } })).status()).toBe(403);
-    expect((await page.request.post('/api/matches', { data: { teamId: 'team-b' } })).status()).toBe(403);
+    expect((await page.request.post('/api/matches', { data: { teamId: 'team-b', opponent: 'Test B', kickoff: '2026-11-05T10:00:00.000Z' } })).status()).toBe(403);
     expect((await page.request.patch('/api/matches', { data: { id: 'match-b' } })).status()).toBe(403);
     expect((await page.request.patch('/api/trainings', { data: { id: 'training-b' } })).status()).toBe(403);
     expect((await page.request.delete('/api/trainings', { data: { id: 'training-b' } })).status()).toBe(403);
