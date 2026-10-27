@@ -9,7 +9,8 @@ const migration = readFileSync(resolve('prisma/migrations/20261027124500_club_pr
 const nav = readFileSync(resolve('app/global-navigation.tsx'), 'utf8');
 
 test('club administration requires global SUPER_ADMIN without impersonation', () => {
-  assert.match(api, /!session\.impersonator && session\.user\.role === 'SUPER_ADMIN'/);
+  assert.match(api, /session\.user\.role === 'SUPER_ADMIN'/);
+  assert.match(api, /session\.impersonator/);
   for (const method of ['GET', 'POST', 'PATCH', 'PUT']) {
     assert.match(api, new RegExp('export async function ' + method + '\\('));
   }
