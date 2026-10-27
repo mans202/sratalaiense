@@ -41,7 +41,7 @@ export async function GET() {
   const clubs = await prisma.club.findMany({
     where: global ? {} : { id: { in: allowedClubIds } },
     orderBy: { name: 'asc' },
-    include: { memberships: { select: { userId: true, role: true, isActive: true, user: { select: { name: true, email: true } } } } },
+    include: { memberships: { where: global ? {} : { userId: session.user.id }, select: { userId: true, role: true, isActive: true, user: { select: { name: true, email: true } } } } },
   });
   return NextResponse.json({ clubs });
 }
