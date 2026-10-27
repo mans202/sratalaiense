@@ -8,7 +8,7 @@ import {parseMatch,parseMatchPlayer} from '../../../lib/match-validation';
 async function secureClubScope(userId:string){
  const session=await sessionContext();
  if(!session||session.user.id!==userId)return {allowed:false,scope:null};
- if(session.user.role==='ADMIN'&&!session.impersonator)return {allowed:true,scope:null};
+ if(session.user.role === 'SUPER_ADMIN'&&!session.impersonator)return {allowed:true,scope:null};
  const scope=await currentClubScope(userId);
  return {allowed:!!scope,scope};
 }
