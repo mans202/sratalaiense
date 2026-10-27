@@ -23,15 +23,23 @@ const memberInput = z.object({
   role: z.enum(['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN']),
   isActive: z.boolean().optional(),
 });
-async function authorized() {
+async function authorized(clubId?: string, action: 'manage' | 'manage_members' = 'manage') {
   const session = await sessionContext();
-  return !!session && !session.impersonator && session.user.role === 'SUPER_ADMIN';
+  if (!session || session.impersonator || !session.user.isActive) return false;
+  if (session.user.role === 'SUPER_ADMIN') return true;
+  if (!clubId) return false;
+  const memberships = await prisma.clubMembership.findMany({ where: { userId: session.user.id }, select: { clubId: true, role: true, isActive: true } });
+  return canAccessClub({ id: session.user.id, role: session.user.role, isActive: session.user.isActive, memberships }, clubId, action);
 }
 const denied = () => NextResponse.json({ error: 'Acesso reservado ao administrador global.' }, { status: 403 });
 const bad = () => NextResponse.json({ error: 'Dados inválidos.' }, { status: 400 });
 export async function GET() {
-  if (!(await authorized())) return denied();
+  const session = await sessionContext();
+  if (!session || session.impersonator || !session.user.isActive) return denied();
+  const global = session.user.role === 'SUPER_ADMIN';
+  const allowedClubIds = global ? [] : (await prisma.clubMembership.findMany({ where: { userId: session.user.id, isActive: true, club: { isActive: true } }, select: { clubId: true } })).map(m => m.clubId);
   const clubs = await prisma.club.findMany({
+    where: global ? {} : { id: { in: allowedClubIds } },
     orderBy: { name: 'asc' },
     include: { memberships: { select: { userId: true, role: true, isActive: true, user: { select: { name: true, email: true } } } } },
   });
@@ -50,13 +58,14 @@ export async function POST(req: NextRequest) {
   }
 }
 export async function PATCH(req: NextRequest) {
-  if (!(await authorized())) return denied();
   if (!financeOriginAllowed(req)) return denied();
   const body = await req.json().catch(() => null);
   const parsed = z.object({ id: z.string().min(1), ...clubInput.partial().shape }).safeParse(body);
   if (!parsed.success) return bad();
   const { id, ...data } = parsed.data;
+  if (!(await authorized(id))) return denied();
   if (Object.keys(data).length === 0) return bad();
+  if ((data.slug !== undefined || data.isActive !== undefined) && !(await authorized())) return denied();
   try {
     if (data.isActive === false) {
       const activeCount = await prisma.club.count({ where: { isActive: true } });
@@ -70,11 +79,12 @@ export async function PATCH(req: NextRequest) {
   }
 }
 export async function PUT(req: NextRequest) {
-  if (!(await authorized())) return denied();
   if (!financeOriginAllowed(req)) return denied();
   const parsed = memberInput.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return bad();
   const { clubId, userId, role, isActive } = parsed.data;
+  if (!(await authorized(clubId, 'manage_members'))) return denied();
+  if (role === 'ADMIN' && !(await authorized())) return denied();
   const [club, user] = await Promise.all([
     prisma.club.findUnique({ where: { id: clubId }, select: { id: true } }),
     prisma.user.findUnique({ where: { id: userId }, select: { id: true, isActive: true } }),
