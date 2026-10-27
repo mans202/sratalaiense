@@ -117,6 +117,12 @@ async function main() {
       { id: "training-b", teamId: "team-b", clubId: clubB, startsAt: new Date("2026-11-01"), durationMinutes: 90 },
     ] });
   }
+  // Legacy notice fixtures were published before club memberships were seeded.
+  // Attribute synthetic notices to the test club so tenant-scoped recipients can see them.
+  await db.prisma.announcement.updateMany({
+    where: { clubId: null },
+    data: { clubId: "sra-legacy-club" },
+  });
   const roles: Record<string, string> = {
     ADMIN: "test-admin",
     COORDINATOR: "test-coordinator",
