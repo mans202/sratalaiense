@@ -117,6 +117,12 @@ async function main() {
       { id: "training-b", teamId: "team-b", clubId: clubB, startsAt: new Date("2026-11-01"), durationMinutes: 90 },
     ] });
   }
+  // The rollout-OFF fixture also needs a tenant on its seeded team and athletes.
+  // Preserve the composite team/announcement FK instead of bypassing isolation.
+  if (process.env.SRA_MULTICLUB_ENABLED !== "true") {
+    await db.prisma.team.update({ where: { id: "team-a" }, data: { clubId: "sra-legacy-club" } });
+    await db.prisma.athlete.update({ where: { id: "athlete-a" }, data: { clubId: "sra-legacy-club" } });
+  }
   // Legacy notice fixtures were published before club memberships were seeded.
   // Attribute synthetic notices to the test club so tenant-scoped recipients can see them.
   await db.prisma.announcement.updateMany({
