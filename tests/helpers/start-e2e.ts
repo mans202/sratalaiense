@@ -72,6 +72,16 @@ async function main() {
     );
   });
   await db.prisma.user.create({ data: { id: "test-administrative", email: "administrative@example.invalid", name: "QA Administrativo", role: "ADMINISTRATIVE" } });
+  // Tenant authorization is always enforced, including with the rollout flag OFF.
+  // Seed explicit memberships in this disposable test database before browser sessions.
+  await db.prisma.clubMembership.createMany({ data: [
+    { userId: "test-admin", clubId: "sra-legacy-club", role: "ADMIN" },
+    { userId: "test-coordinator", clubId: "sra-legacy-club", role: "COORDINATOR" },
+    { userId: "test-administrative", clubId: "sra-legacy-club", role: "ADMINISTRATIVE" },
+    { userId: "test-coach", clubId: "sra-legacy-club", role: "COACH" },
+    { userId: "test-guardian", clubId: "sra-legacy-club", role: "GUARDIAN" },
+    { userId: "test-other-guardian", clubId: "sra-legacy-club", role: "GUARDIAN" },
+  ], skipDuplicates: true });
   if (process.env.SRA_MULTICLUB_ENABLED === "true") {
     const clubA = "sra-legacy-club", clubB = "synthetic-club-b";
     await db.prisma.club.create({ data: { id: clubB, slug: "synthetic-b", name: "Synthetic B" } });
@@ -84,7 +94,7 @@ async function main() {
       { userId: "test-admin", clubId: clubB, role: "GUARDIAN" },
       { userId: "test-coach", clubId: clubA, role: "COACH" },
       { userId: "test-guardian", clubId: clubA, role: "GUARDIAN" },
-    ] });
+    ], skipDuplicates: true });
     await db.prisma.teamMembership.deleteMany({ where: { teamId: { in: ["team-a", "team-b"] } } });
     await db.prisma.team.update({ where: { id: "team-a" }, data: { clubId: clubA } });
     await db.prisma.team.update({ where: { id: "team-b" }, data: { clubId: clubB } });
@@ -137,7 +147,7 @@ async function main() {
           .sign(new TextEncoder().encode(secret));
         res.writeHead(302, {
           "Set-Cookie":
-            ["sra_session=" + token + "; Path=/; HttpOnly; SameSite=Lax", ...(process.env.SRA_MULTICLUB_ENABLED === "true" ? ["sra_active_club=" + (url.searchParams.get("club") === "B" ? "synthetic-club-b" : "sra-legacy-club") + "; Path=/; HttpOnly; SameSite=Lax"] : [])],
+            ["sra_session=" + token + "; Path=/; HttpOnly; SameSite=Lax", "sra_active_club=" + (url.searchParams.get("club") === "B" ? "synthetic-club-b" : "sra-legacy-club") + "; Path=/; HttpOnly; SameSite=Lax"],
           Location: role === "GUARDIAN" ? "/notificacoes" : "/avisos",
         });
         res.end();
