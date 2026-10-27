@@ -159,7 +159,7 @@ export async function drainNoticeMail(announcementId?: string) {
   const now = new Date();
   const where = {
     ...(announcementId ? { announcementId } : {}),
-    ...(multiClubEnabled() ? { announcement: { clubId: { not: null }, club: { isActive: true } } } : {}),
+    ...(multiClubEnabled() ? { announcement: { clubId: { not: null } } } : {}),
     OR: [
       {
         status: { in: ["PENDING", "RETRY"] as ("PENDING" | "RETRY")[] },
