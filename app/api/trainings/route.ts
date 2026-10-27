@@ -1,14 +1,19 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
 import {currentUser} from '../../../lib/session';
+import {currentClubScope,multiClubEnabled} from '../../../lib/tenant-context';
 import {validateAttendance} from '../../../lib/training-policy';
 import {summarizeAthleteTraining, type TrainingRecord} from '../../../lib/training-analytics';
 async function context(){
  const user=await currentUser();
- if(!user||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role))return null;
- const where=user.role==='COACH'?{coaches:{some:{userId:user.id}}}:{};
+ if(!user)return null;
+ const scope=multiClubEnabled()?await currentClubScope(user.id):null;
+ if(multiClubEnabled()&&!scope)return null;
+ const role=scope?.role??user.role;
+ if(!['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return null;
+ const where={...(scope?{clubId:scope.clubId}:{}),...(role==='COACH'?{coaches:{some:{userId:user.id}}}:{})};
  const teams=await prisma.team.findMany({where,orderBy:[{season:'desc'},{name:'asc'}],select:{id:true,name:true,season:true}});
- return {user,teams,ids:teams.map(t=>t.id)};
+ return {user,scope,teams,ids:teams.map(t=>t.id)};
 }
 function fail(error:string,status:number){return NextResponse.json({error},{status})}
 class TrainingInputError extends Error {}
@@ -42,9 +47,9 @@ export async function GET(req:NextRequest){
  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return fail('Mês inválido',400);
  const [year,m]=month.split('-').map(Number);
  const from=new Date(Date.UTC(year,m-1,1)),to=new Date(Date.UTC(year,m,1));
- const sessions=await prisma.trainingSession.findMany({where:{teamId:teamId||{in:ctx.ids},startsAt:{gte:from,lt:to}},include:{attendance:true},orderBy:{startsAt:'asc'},take:500});
- const games=await prisma.match.findMany({where:{teamId:teamId||{in:ctx.ids},kickoff:{gte:from,lt:to}},select:{id:true,teamId:true,kickoff:true,opponent:true,status:true,isHome:true},orderBy:{kickoff:'asc'},take:500});
- const athletes=await prisma.athlete.findMany({where:{memberships:{some:{teamId:{in:ctx.ids}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
+ const sessions=await prisma.trainingSession.findMany({where:{...(ctx.scope?{clubId:ctx.scope.clubId}:{}),teamId:teamId||{in:ctx.ids},startsAt:{gte:from,lt:to}},include:{attendance:true},orderBy:{startsAt:'asc'},take:500});
+ const games=await prisma.match.findMany({where:{...(ctx.scope?{clubId:ctx.scope.clubId}:{}),teamId:teamId||{in:ctx.ids},kickoff:{gte:from,lt:to}},select:{id:true,teamId:true,kickoff:true,opponent:true,status:true,isHome:true},orderBy:{kickoff:'asc'},take:500});
+ const athletes=await prisma.athlete.findMany({where:{...(ctx.scope?{clubId:ctx.scope.clubId}:{}),memberships:{some:{teamId:{in:ctx.ids}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
  const analytics = athletes.map(athlete => ({...summarizeAthleteTraining(athlete.id, sessions.filter(session => athlete.memberships.some(m => m.teamId === session.teamId)) as TrainingRecord[]), name: athlete.name, teamIds: athlete.memberships.map(m => m.teamId)}));
  return NextResponse.json({teams:ctx.teams,sessions,games,athletes,analytics});
  } catch(e) {
@@ -55,7 +60,7 @@ export async function GET(req:NextRequest){
 export async function POST(req:NextRequest){
  try{
  const ctx=await context();if(!ctx)return fail('Acesso negado',403);const b=await req.json();const data=fields(b);if(!ctx.ids.includes(data.teamId))return fail('Equipa não autorizada',403);
- const session=await prisma.trainingSession.create({data});return NextResponse.json({session},{status:201});
+ const session=await prisma.trainingSession.create({data:{...data,...(ctx.scope?{clubId:ctx.scope.clubId}:{})}});return NextResponse.json({session},{status:201});
  }catch(e){return mutationError(e)}
 }
 export async function PATCH(req:NextRequest){
@@ -64,11 +69,11 @@ export async function PATCH(req:NextRequest){
  const b=await req.json(),id=typeof b?.id==='string'?b.id:'';
  const old=id?await prisma.trainingSession.findUnique({where:{id}}):null;
  if(!old)return fail('Treino não encontrado',404);
- if(!ctx.ids.includes(old.teamId))return fail('Equipa não autorizada',403);
+ if(!ctx.ids.includes(old.teamId)||(ctx.scope&&old.clubId!==ctx.scope.clubId))return fail('Equipa não autorizada',403);
  if(b.action==='attendance'){
   const athleteId=typeof b.athleteId==='string'?b.athleteId:'';
   const membership=await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId:old.teamId,athleteId}}});
-  if(!membership)return fail('Atleta não pertence a este escalão',400);
+  if(!membership||(ctx.scope&&!(await prisma.athlete.findFirst({where:{id:athleteId,clubId:ctx.scope.clubId},select:{id:true}}))))return fail('Atleta não pertence a este escalão',400);
   const participation=typeof b.participation==='string'?b.participation:(b.present?'PRESENT':'UNRECORDED');
   const present=['PRESENT','CONDITIONED'].includes(participation);
   const minutes=Number(b.minutes??0);
@@ -90,7 +95,7 @@ export async function DELETE(req:NextRequest){
  const b=await req.json().catch(()=>null),id=typeof b?.id==='string'?b.id:'';
  const old=id?await prisma.trainingSession.findUnique({where:{id}}):null;
  if(!old)return fail('Treino não encontrado',404);
- if(!ctx.ids.includes(old.teamId))return fail('Equipa não autorizada',403);
+ if(!ctx.ids.includes(old.teamId)||(ctx.scope&&old.clubId!==ctx.scope.clubId))return fail('Equipa não autorizada',403);
  await prisma.trainingSession.delete({where:{id}});
  return NextResponse.json({ok:true});
  } catch(e) { console.error('Failed to delete training',e); return fail('Não foi possível eliminar o treino.',500); }

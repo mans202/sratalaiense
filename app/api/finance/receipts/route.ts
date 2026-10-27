@@ -1,3 +1,4 @@
+import { currentClubScope, multiClubEnabled } from '../../../../lib/tenant-context';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { NextRequest, NextResponse } from 'next/server';
 import { put, del } from '@vercel/blob';
@@ -14,7 +15,9 @@ export async function POST(request: NextRequest) {
   try {
     const user = await currentUser();
     if (!user) return fail('Não autenticado.', 401);
-    if (!canManageFinance(user.role)) return fail('Acesso negado.', 403);
+    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
+    if (multiClubEnabled() && !scope) return fail('Clube não autorizado.', 403);
+    if (!canManageFinance(scope?.role ?? user.role)) return fail('Acesso negado.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
     if (request.headers.get('x-sra-finance-upload') !== '1') return fail('Pedido não autorizado.', 403);
     if (Number(request.headers.get('content-length') || 0) > MAX_FINANCE_RECEIPT_BYTES + 1024 * 1024)
@@ -37,13 +40,13 @@ export async function POST(request: NextRequest) {
       return fail('Comprovativo inválido. Usa PDF, PNG, JPEG ou WebP.', 400);
 
     const payment = await prisma.financePayment.findUnique({
-      where: { id: paymentId },
+      where: { id: paymentId, ...(scope ? { clubId: scope.clubId } : {}) },
       select: { id: true, receiptBlobPath: true },
     });
     if (!payment) return fail('Pagamento não encontrado.', 404);
     if (payment.receiptBlobPath) return fail('Já existe um comprovativo.', 409);
 
-    const pathname = 'finance/receipts/' + payment.id + '/' + randomUUID() + '.' + receiptExtension(mime);
+    const pathname = 'finance/receipts/' + (scope ? scope.clubId + '/' : '') + payment.id + '/' + randomUUID() + '.' + receiptExtension(mime);
     const blob = await put(pathname, Buffer.from(bytes), {
       access: 'private',
       token,
@@ -53,7 +56,7 @@ export async function POST(request: NextRequest) {
     });
     try {
       const result = await prisma.financePayment.updateMany({
-        where: { id: payment.id, receiptBlobPath: null },
+        where: { id: payment.id, receiptBlobPath: null, ...(scope ? { clubId: scope.clubId } : {}) },
         data: { receiptBlobPath: blob.pathname },
       });
       if (result.count !== 1) {

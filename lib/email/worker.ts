@@ -1,6 +1,8 @@
+import { multiClubEnabled } from '../tenant-context';
 import { randomUUID } from "node:crypto";
 import { prisma } from "../db";
 import { deliverMail, MailDeliveryError, type MailMessage } from "../mail";
+export const recipientTenantEligible = (membershipActive: boolean, clubActive: boolean) => membershipActive && clubActive;
 export const retryDelay = (attempt: number) =>
   Math.min(3600000, 30000 * 2 ** Math.min(attempt - 1, 7));
 export function outcomeForFailure(
@@ -48,7 +50,7 @@ export async function processDelivery(
   if (!claim.count) return;
   const job = await prisma.emailDelivery.findUniqueOrThrow({
     where: { id },
-    include: { announcement: { select: { status: true, deletedAt: true } } },
+    include: { announcement: { select: { status: true, deletedAt: true, clubId: true } } },
   });
   const attempt = await prisma.emailAttempt.create({
     data: {
@@ -82,6 +84,18 @@ export async function processDelivery(
       }),
     ]);
   };
+  if (multiClubEnabled()) {
+    const clubId = job.announcement.clubId;
+    const membership = clubId ? await prisma.clubMembership.findFirst({
+      where: { clubId, userId: job.recipientId, isActive: true, club: { isActive: true } },
+      select: { userId: true },
+    }) : null;
+    const club = clubId ? await prisma.club.findFirst({ where: { id: clubId, isActive: true }, select: { id: true } }) : null;
+    if (!recipientTenantEligible(!!membership, !!club)) {
+      await finish("CANCELLED");
+      return;
+    }
+  }
   if (
     job.announcement.deletedAt ||
     job.announcement.status !== "PUBLISHED" ||
@@ -147,6 +161,7 @@ export async function drainNoticeMail(announcementId?: string) {
   const now = new Date();
   const where = {
     ...(announcementId ? { announcementId } : {}),
+    ...(multiClubEnabled() ? { announcement: { clubId: { not: null } } } : {}),
     OR: [
       {
         status: { in: ["PENDING", "RETRY"] as ("PENDING" | "RETRY")[] },
@@ -165,6 +180,7 @@ export async function drainNoticeMail(announcementId?: string) {
   const pending = await prisma.emailDelivery.count({
     where: {
       ...(announcementId ? { announcementId } : {}),
+      ...(multiClubEnabled() ? { announcement: { clubId: { not: null } } } : {}),
       status: { in: ["PENDING", "RETRY", "PROCESSING"] },
     },
   });

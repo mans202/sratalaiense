@@ -1,3 +1,4 @@
+import { currentClubScope, multiClubEnabled } from "../../../lib/tenant-context";
 import { NextRequest, NextResponse, after } from "next/server";
 import { createHash } from "node:crypto";
 import { createNotice } from "../../../lib/announcement-service";
@@ -14,6 +15,7 @@ export async function POST(req: NextRequest) {
     const user = await currentUser();
     if (!user)
       throw new NoticeError("Inicia sessão para publicar avisos.", 401);
+    if (multiClubEnabled()) throw new NoticeError("Publicação indisponível até isolamento multi-clube completo.", 403);
     mutationGuard(req);
     const input = await req.json();
     const legacyKey =
@@ -44,6 +46,8 @@ export async function GET(req: NextRequest) {
     const user = await currentUser();
     if (!user)
       throw new NoticeError("Inicia sessão para consultar notificações.", 401);
+    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
+    if (multiClubEnabled() && !scope) throw new NoticeError("Clube não autorizado.", 403);
     const page = parsePage(req.nextUrl.searchParams.get("page")),
       filter = req.nextUrl.searchParams.get("filter") || "ALL",
       q = (req.nextUrl.searchParams.get("q") || "").trim().slice(0, 160);
@@ -51,7 +55,7 @@ export async function GET(req: NextRequest) {
       throw new NoticeError("Filtro inválido.");
     const base = {
       userId: user.id,
-      announcement: { deletedAt: null, status: "PUBLISHED" as const },
+      announcement: { deletedAt: null, status: "PUBLISHED" as const, ...(scope ? { clubId: scope.clubId } : {}) },
     };
     const where = {
       ...base,
@@ -111,6 +115,8 @@ export async function PATCH(req: NextRequest) {
     const user = await currentUser();
     if (!user)
       throw new NoticeError("Inicia sessão para alterar notificações.", 401);
+    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
+    if (multiClubEnabled() && !scope) throw new NoticeError("Clube não autorizado.", 403);
     mutationGuard(req);
     const data = await req.json();
     if (typeof data?.id !== "string" || !data.id || data.id.length > 100)

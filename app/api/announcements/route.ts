@@ -1,3 +1,4 @@
+import { currentClubScope, multiClubEnabled } from "../../../lib/tenant-context";
 import { NextRequest, NextResponse, after } from "next/server";
 import { currentUser } from "../../../lib/session";
 import { prisma } from "../../../lib/db";
@@ -15,7 +16,9 @@ export async function GET(req: NextRequest) {
     const user = await currentUser();
     if (!user)
       throw new NoticeError("Inicia sessão para consultar os avisos.", 401);
-    if (!authorsNotices(user.role))
+    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
+    if (multiClubEnabled() && !scope) throw new NoticeError("Clube não autorizado.", 403);
+    if (!authorsNotices(scope?.role ?? user.role))
       throw new NoticeError("Sem permissão para gerir avisos.", 403);
     const q = req.nextUrl.searchParams;
     const page = parsePage(q.get("page"));
@@ -25,7 +28,8 @@ export async function GET(req: NextRequest) {
     if (!["ACTIVE", "DRAFT", "PUBLISHED", "ARCHIVED", "ALL"].includes(status))
       throw new NoticeError("Filtro de estado inválido.");
     const where = {
-      ...(user.role === "COACH"
+      ...(scope ? { clubId: scope.clubId } : {}),
+      ...((scope?.role ?? user.role) === "COACH"
         ? {
             authorId: user.id,
             team: { coaches: { some: { userId: user.id } } },
@@ -90,7 +94,7 @@ export async function GET(req: NextRequest) {
         total,
         page,
         pageSize: 20,
-        role: user.role,
+        role: scope?.role ?? user.role,
         emailDispatchEnabled: process.env.EMAIL_DELIVERY_ENABLED === "true",
       },
       { headers: { "Cache-Control": "private, no-store" } },
@@ -104,6 +108,7 @@ export async function POST(req: NextRequest) {
     const user = await currentUser();
     if (!user)
       throw new NoticeError("Inicia sessão para publicar avisos.", 401);
+    if (multiClubEnabled()) throw new NoticeError("Publicação indisponível até isolamento multi-clube completo.", 403);
     mutationGuard(req);
     const result = await createNotice(
       user,

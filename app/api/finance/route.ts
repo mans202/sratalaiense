@@ -1,3 +1,4 @@
+import { currentClubScope, multiClubEnabled } from '../../../lib/tenant-context';
 import { monthState } from '../../../lib/finance-recurrence';
 import { financeOriginAllowed } from '../../../lib/finance-origin';
 import { NextRequest, NextResponse } from 'next/server';
@@ -11,19 +12,22 @@ export async function GET(request: NextRequest) {
   try {
     const user = await currentUser();
     if (!user) return fail('Não autenticado.', 401);
+    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
+    if (multiClubEnabled() && !scope) return fail('Clube não autorizado.', 403);
     const athleteId = request.nextUrl.searchParams.get('athleteId');
     if (!athleteId) return fail('Atleta obrigatório.', 400);
-    const linked = user.role === 'GUARDIAN'
-      ? await prisma.guardianLink.findMany({ where: { userId: user.id }, select: { athleteId: true } })
+    const effectiveRole = scope?.role ?? user.role;
+    const linked = effectiveRole === 'GUARDIAN'
+      ? await prisma.guardianLink.findMany({ where: { userId: user.id, ...(scope ? { athlete: { clubId: scope.clubId } } : {}) }, select: { athleteId: true } })
       : [];
-    if (!canViewAthleteFinance(user.role, linked.map(x => x.athleteId), athleteId))
+    if (!canViewAthleteFinance(scope?.role ?? user.role, linked.map(x => x.athleteId), athleteId))
       return fail('Acesso negado.', 403);
     const charges = await prisma.financeCharge.findMany({
-      where: { athleteId },
+      where: { athleteId, ...(scope ? { clubId: scope.clubId } : {}) },
       select: {
         id: true, athleteId: true, description: true, period: true, amountCents: true,
         currency: true, dueAt: true, status: true, recurrenceId: true, createdAt: true, updatedAt: true,
-        payments: { select: { id: true, amountCents: true, paidAt: true, method: true, receiptBlobPath: true, validationStatus: true, rejectionReason: true } },
+        payments: { ...(scope ? { where: { clubId: scope.clubId } } : {}), select: { id: true, amountCents: true, paidAt: true, method: true, receiptBlobPath: true, validationStatus: true, rejectionReason: true } },
       },
       orderBy: { dueAt: 'desc' },
       take: 100,
@@ -48,7 +52,9 @@ export async function POST(request: NextRequest) {
   try {
     const user = await currentUser();
     if (!user) return fail('Não autenticado.', 401);
-    if (!canManageFinance(user.role)) return fail('Acesso negado.', 403);
+    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
+    if (multiClubEnabled() && !scope) return fail('Clube não autorizado.', 403);
+    if (!canManageFinance(scope?.role ?? user.role)) return fail('Acesso negado.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
     const key = request.headers.get('idempotency-key');
     if (!key || !/^[A-Za-z0-9_-]{8,100}$/.test(key)) return fail('Chave de cobrança obrigatória.', 400);
@@ -66,15 +72,16 @@ export async function POST(request: NextRequest) {
     const period = body.period || null;
     const existing = await prisma.financeCharge.findUnique({ where: { idempotencyKey: key } });
     if (existing) {
+      if (scope && existing.clubId !== scope.clubId) return fail('Chave indisponível.', 409);
       if (existing.athleteId !== body.athleteId || existing.description !== description ||
           existing.amountCents !== body.amountCents || existing.dueAt.getTime() !== dueAt.getTime() ||
           existing.period !== period) return fail('Chave já utilizada para outra cobrança.', 409);
       return NextResponse.json({ charge: { id: existing.id, athleteId: existing.athleteId, amountCents: existing.amountCents }, replayed: true });
     }
-    const athlete = await prisma.athlete.findUnique({ where: { id: body.athleteId }, select: { id: true } });
+    const athlete = await prisma.athlete.findFirst({ where: { id: body.athleteId, ...(scope ? { clubId: scope.clubId } : {}) }, select: { id: true } });
     if (!athlete) return fail('Atleta não encontrado.', 404);
     const charge = await prisma.financeCharge.create({
-      data: { athleteId: athlete.id, description, amountCents: body.amountCents, dueAt, period, idempotencyKey: key },
+      data: { athleteId: athlete.id, description, amountCents: body.amountCents, dueAt, period, idempotencyKey: key, ...(scope ? { clubId: scope.clubId } : {}) },
     });
     return NextResponse.json({ charge: { id: charge.id, athleteId: charge.athleteId, amountCents: charge.amountCents }, replayed: false }, { status: 201 });
   } catch (error) {

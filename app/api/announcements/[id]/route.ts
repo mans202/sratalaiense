@@ -1,3 +1,4 @@
+import { currentClubScope, multiClubEnabled } from "../../../../lib/tenant-context";
 import { NextRequest, NextResponse, after } from "next/server";
 import { randomUUID } from "node:crypto";
 import { currentUser } from "../../../../lib/session";
@@ -17,14 +18,17 @@ export async function GET(req: NextRequest, { params }: Params) {
     const user = await currentUser();
     if (!user)
       throw new NoticeError("Inicia sessão para consultar o aviso.", 401);
-    if (!authorsNotices(user.role))
+    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
+    if (multiClubEnabled() && !scope) throw new NoticeError("Clube não autorizado.", 403);
+    if (!authorsNotices(scope?.role ?? user.role))
       throw new NoticeError("Sem permissão para gerir avisos.", 403);
     const { id } = await params,
       page = parsePage(req.nextUrl.searchParams.get("page"));
     const a = await prisma.announcement.findFirst({
       where: {
         id,
-        ...(user.role === "COACH"
+        ...(scope ? { clubId: scope.clubId } : {}),
+        ...((scope?.role ?? user.role) === "COACH"
           ? {
               authorId: user.id,
               team: { coaches: { some: { userId: user.id } } },
@@ -76,14 +80,14 @@ export async function GET(req: NextRequest, { params }: Params) {
           userId: r.userId,
           name: r.user.name,
           role: r.user.role,
-          email: managesNotices(user.role) ? r.user.email : undefined,
+          email: managesNotices(scope?.role ?? user.role) ? r.user.email : undefined,
           readAt: r.readAt,
           delivery: deliveries.find((d) => d.recipientId === r.userId) || null,
         })),
         total: a._count.notifications,
         page,
         pageSize: 25,
-        canManage: managesNotices(user.role),
+        canManage: managesNotices(scope?.role ?? user.role),
       },
       { headers: { "Cache-Control": "private, no-store" } },
     );
@@ -95,6 +99,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const user = await currentUser();
     if (!user) throw new NoticeError("Inicia sessão para alterar avisos.", 401);
+    if (multiClubEnabled()) throw new NoticeError("Alteração de avisos indisponível até isolamento completo.", 403);
     mutationGuard(req);
     const { id } = await params;
     const value = await req.json();
@@ -145,6 +150,7 @@ export async function DELETE(req: NextRequest, context: Params) {
     const user = await currentUser();
     if (!user)
       throw new NoticeError("Inicia sessão para arquivar avisos.", 401);
+    if (multiClubEnabled()) throw new NoticeError("Arquivo indisponível até isolamento completo.", 403);
     mutationGuard(req);
     const { id } = await context.params;
     const b = await req.json();
