@@ -180,6 +180,7 @@ export async function drainNoticeMail(announcementId?: string) {
   const pending = await prisma.emailDelivery.count({
     where: {
       ...(announcementId ? { announcementId } : {}),
+      ...(multiClubEnabled() ? { announcement: { clubId: { not: null } } } : {}),
       status: { in: ["PENDING", "RETRY", "PROCESSING"] },
     },
   });
