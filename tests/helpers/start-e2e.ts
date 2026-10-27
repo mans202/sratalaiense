@@ -85,10 +85,15 @@ async function main() {
       { userId: "test-coach", clubId: clubA, role: "COACH" },
       { userId: "test-guardian", clubId: clubA, role: "GUARDIAN" },
     ] });
+    await db.prisma.teamMembership.deleteMany({ where: { teamId: { in: ["team-a", "team-b"] } } });
     await db.prisma.team.update({ where: { id: "team-a" }, data: { clubId: clubA } });
     await db.prisma.team.update({ where: { id: "team-b" }, data: { clubId: clubB } });
     await db.prisma.athlete.update({ where: { id: "athlete-a" }, data: { clubId: clubA } });
     await db.prisma.athlete.update({ where: { id: "athlete-b" }, data: { clubId: clubB } });
+    await db.prisma.teamMembership.createMany({ data: [
+      { teamId: "team-a", athleteId: "athlete-a" },
+      { teamId: "team-b", athleteId: "athlete-b" },
+    ] });
     await db.prisma.opponentClub.createMany({ data: [
       { id: "opponent-a", name: "Synthetic Opponent A", clubId: clubA },
       { id: "opponent-b", name: "Synthetic Opponent B", clubId: clubB },
