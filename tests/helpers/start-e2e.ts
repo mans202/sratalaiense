@@ -120,7 +120,7 @@ async function main() {
   // Legacy notice fixtures were published before club memberships were seeded.
   // Attribute synthetic notices to the test club so tenant-scoped recipients can see them.
   await db.prisma.announcement.updateMany({
-    where: { clubId: null },
+    where: { clubId: null, OR: [{ teamId: null }, { team: { clubId: "sra-legacy-club" } }] },
     data: { clubId: "sra-legacy-club" },
   });
   const roles: Record<string, string> = {
