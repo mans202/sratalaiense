@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 type Member = { userId: string; role: string; isActive: boolean; user: { name: string | null; email: string } };
-type Club = { id: string; name: string; slug: string; isActive: boolean; memberships: Member[] };
+type Club = { id: string; name: string; slug: string; isActive: boolean; address?: string | null; email?: string | null; phone?: string | null; website?: string | null; logoUrl?: string | null; memberships: Member[] };
 export default function ClubManagement() {
   const [clubs, setClubs] = useState<Club[]>([]);
   const [name, setName] = useState('');
@@ -9,6 +9,11 @@ export default function ClubManagement() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [profile, setProfile] = useState({ name: '', slug: '', address: '', email: '', phone: '', website: '', logoUrl: '' });
+  const [memberClub, setMemberClub] = useState<string | null>(null);
+  const [memberUser, setMemberUser] = useState('');
+  const [memberRole, setMemberRole] = useState('COACH');
   async function refresh() {
     const res = await fetch('/api/clubs', { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status === 403 ? 'Acesso reservado ao administrador global.' : 'Erro ao consultar clubes.');
@@ -24,6 +29,22 @@ export default function ClubManagement() {
       setName(''); setSlug(''); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro inesperado'); }
     finally { setBusy(false); }
+  }
+  async function saveProfile(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      const res = await fetch('/api/clubs', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: editing, ...profile }) });
+      if (!res.ok) throw new Error((await res.json()).error || 'Não foi possível editar o clube.');
+      setEditing(null); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro inesperado'); } finally { setBusy(false); }
+  }
+  async function assignMember(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      const res = await fetch('/api/clubs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clubId: memberClub, userId: memberUser.trim(), role: memberRole }) });
+      if (!res.ok) throw new Error((await res.json()).error || 'Não foi possível associar utilizador.');
+      setMemberClub(null); setMemberUser(''); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro inesperado'); } finally { setBusy(false); }
   }
   async function toggle(club: Club) {
     if (club.isActive && !window.confirm('Desativar este clube? Os dados serão preservados.')) return;
@@ -50,7 +71,11 @@ export default function ClubManagement() {
       <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: 12 }}>
         {clubs.map(club => <li key={club.id} style={{ padding: 16, border: '1px solid #aaa', borderRadius: 10 }}>
           <h3>{club.name}</h3><p>{club.slug} · {club.isActive ? 'Ativo' : 'Inativo'} · {club.memberships.length} membros</p>
+          <button type="button" disabled={busy} onClick={() => { setEditing(club.id); setProfile({ name: club.name, slug: club.slug, address: club.address || '', email: club.email || '', phone: club.phone || '', website: club.website || '', logoUrl: club.logoUrl || '' }); }}>Editar</button>{' '}
+          <button type="button" disabled={busy} onClick={() => { setMemberClub(club.id); setMemberUser(''); }}>Associar utilizador</button>{' '}
           <button type="button" disabled={busy} onClick={() => toggle(club)}>{club.isActive ? 'Desativar' : 'Ativar'}</button>
+          {editing === club.id && <form onSubmit={saveProfile} style={{ display: 'grid', gap: 8, marginTop: 12 }}><h4>Editar dados do clube</h4>{(['name', 'slug', 'address', 'email', 'phone', 'website', 'logoUrl'] as const).map(key => <label key={key}>{({ name: 'Nome', slug: 'Identificador', address: 'Morada', email: 'Email', phone: 'Telefone', website: 'Website HTTPS', logoUrl: 'URL do logótipo público HTTPS' })[key]}<input value={profile[key]} onChange={e => setProfile(old => ({ ...old, [key]: e.target.value }))} required={key === 'name' || key === 'slug'} /></label>)}<button disabled={busy}>Guardar alterações</button><button type="button" onClick={() => setEditing(null)}>Cancelar</button></form>}
+          {memberClub === club.id && <form onSubmit={assignMember} style={{ display: 'grid', gap: 8, marginTop: 12 }}><h4>Associar utilizador existente</h4><label>ID do utilizador<input required value={memberUser} onChange={e => setMemberUser(e.target.value)} /></label><label>Perfil<select value={memberRole} onChange={e => setMemberRole(e.target.value)}>{['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'].map(role => <option key={role}>{role}</option>)}</select></label><button disabled={busy}>Guardar associação</button><button type="button" onClick={() => setMemberClub(null)}>Cancelar</button></form>}
           <details><summary>Utilizadores associados</summary>
             {club.memberships.length ? <ul>{club.memberships.map(m => <li key={m.userId}>{m.user.name || m.user.email} — {m.role} {m.isActive ? '' : '(inativo)'}</li>)}</ul> : <p>Sem utilizadores associados.</p>}
           </details>
