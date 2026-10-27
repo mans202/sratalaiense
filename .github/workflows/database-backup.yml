@@ -1,21 +1,14 @@
-name: SRA — encrypted PostgreSQL backups
+name: SRA — v0.32 isolated production-restore migration rehearsal
 on:
   workflow_dispatch:
-    inputs:
-      rehearse_v023:
-        description: 'Test the reviewed v0.23 additive migrations on the isolated restore only'
-        type: boolean
-        default: false
-  schedule:
-    - cron: '15 3 * * *'
 permissions:
   contents: read
 concurrency:
   group: production-database-backup
   cancel-in-progress: false
 jobs:
-  backup:
-    if: github.ref == 'refs/heads/main'
+  rehearse:
+    if: github.ref == 'refs/heads/ops/v032-isolated-rehearsal'
     runs-on: ubuntu-latest
     container: postgres:17-bookworm
     timeout-minutes: 30
@@ -33,22 +26,10 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     steps:
-      - name: Check backup credentials
-        shell: bash
-        env:
-          DB: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
-          KEY: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
-        run: |
-          set -euo pipefail
-          test -n "$DB" || { echo "::error::SRA_BACKUP_DATABASE_URL is missing"; exit 1; }
-          test "${#KEY}" -ge 32 || { echo "::error::Backup passphrase must contain at least 32 characters"; exit 1; }
-      - name: Install encryption tool
-        shell: bash
-        run: |
-          set -euo pipefail
-          apt-get update -qq
-          apt-get install -y --no-install-recommends gnupg
-      - name: Export production read-only, encrypt, and test isolated restore
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore production read-only into disposable PostgreSQL
         shell: bash
         env:
           SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
@@ -56,97 +37,66 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          mkdir -p backup
-          work_dir="$(mktemp -d)"
-          trap 'rm -rf "$work_dir"' EXIT
-          # The production connection is used only by pg_dump, with read-only transactions.
-          PGDATABASE="$SOURCE_DATABASE_URL" PGOPTIONS="-c default_transaction_read_only=on -c lock_timeout=10000" \
-            pg_dump --dbname="$SOURCE_DATABASE_URL" --no-owner --no-acl --format=custom --file="$work_dir/source.dump"
-          pg_restore --list "$work_dir/source.dump" > /dev/null
+          test -n "$SOURCE_DATABASE_URL"
+          test "${#BACKUP_PASSPHRASE}" -ge 32
+          mkdir -p rehearsal
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          PGOPTIONS="-c default_transaction_read_only=on -c lock_timeout=10000" \
+            pg_dump --dbname="$SOURCE_DATABASE_URL" --no-owner --no-acl --format=custom --file="$work/source.dump"
+          apt-get update -qq && apt-get install -y --no-install-recommends gnupg >/dev/null
           printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
-            --symmetric --cipher-algo AES256 --output backup/sra.dump.gpg "$work_dir/source.dump"
-          # Verify the actual encrypted artifact can be decrypted without changing its bytes.
+            --symmetric --cipher-algo AES256 --output "$work/source.dump.gpg" "$work/source.dump"
           printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
-            --output "$work_dir/restored.dump" --decrypt backup/sra.dump.gpg
-          cmp "$work_dir/source.dump" "$work_dir/restored.dump"
-          # This fixed Docker-service target is isolated; never accept a production restore URL.
-          # Prisma's provider-only extension is unavailable in stock PostgreSQL.
-          # Keep it in the recovery archive; omit only its CREATE/COMMENT entries for this isolated test.
-          pg_restore --list "$work_dir/restored.dump" | \
-            awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work_dir/restore.list"
-          pg_restore --exit-on-error --single-transaction --no-owner --no-acl --use-list="$work_dir/restore.list" \
-            --dbname="postgresql://restore_test:isolated_runner_only@restore:5432/restore_test" "$work_dir/restored.dump"
-          psql "postgresql://restore_test:isolated_runner_only@restore:5432/restore_test" \
-            --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only \
-            --command="SELECT count(*) AS restored_tables FROM pg_tables WHERE schemaname='public';"
-          (cd backup && sha256sum sra.dump.gpg > SHA256SUMS)
-          printf 'Source commit: %s\nRun: %s\nEncrypted artifact decrypted byte-for-byte and restored successfully to isolated PostgreSQL 17 (provider-only prisma_postgres extension omitted from rehearsal, retained in archive).\n' \
-            "$GITHUB_SHA" "$GITHUB_RUN_ID" > backup/RESTORE_VERIFIED.txt
-      - name: Rehearse reviewed v0.23 migrations on isolated restore only
-        if: inputs.rehearse_v023 == true
+            --output "$work/decrypted.dump" --decrypt "$work/source.dump.gpg"
+          cmp "$work/source.dump" "$work/decrypted.dump"
+          pg_restore --list "$work/decrypted.dump" | \
+            awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work/restore.list"
+          pg_restore --exit-on-error --single-transaction --no-owner --no-acl --use-list="$work/restore.list" \
+            --dbname="postgresql://restore_test:isolated_runner_only@restore:5432/restore_test" "$work/decrypted.dump"
+          printf 'Source read-only dump encrypted, decrypted byte-identically, and restored to isolated service.\n' > rehearsal/RESTORE_VERIFIED.txt
+      - name: Rehearse all four v0.32 migrations and compare preserved data
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          work_dir="$(mktemp -d)"
-          trap 'rm -rf "$work_dir"' EXIT
           export PGHOST=restore PGPORT=5432 PGUSER=restore_test PGPASSWORD=isolated_runner_only PGDATABASE=restore_test
-          export PGOPTIONS="-c lock_timeout=10000 -c statement_timeout=60000"
-          snapshot='SELECT count(*),coalesce(sum("amountCents"),0) FROM "FinancePayment"; SELECT count(*),coalesce(sum("amountCents"),0) FROM "FinanceCharge";'
-          psql -XAt -v ON_ERROR_STOP=1 -c "$snapshot" > "$work_dir/before"
-          psql -X -v ON_ERROR_STOP=1 --single-transaction <<'SRA_VALIDATION_SQL'
-          -- Additive migration: existing recorded payments remain confirmed; never alter existing amounts.
-          ALTER TYPE "Role" ADD VALUE IF NOT EXISTS 'ADMINISTRATIVE';
-          CREATE TYPE "FinancePaymentValidationStatus" AS ENUM ('CONFIRMED', 'PENDING', 'REJECTED');
-          ALTER TABLE "FinancePayment"
-            ADD COLUMN "validationStatus" "FinancePaymentValidationStatus" NOT NULL DEFAULT 'CONFIRMED',
-            ADD COLUMN "submittedById" TEXT,
-            ADD COLUMN "validatedById" TEXT,
-            ADD COLUMN "validatedAt" TIMESTAMP(3),
-            ADD COLUMN "rejectionReason" VARCHAR(500);
-          ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_submittedById_fkey"
-            FOREIGN KEY ("submittedById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-          ALTER TABLE "FinancePayment" ADD CONSTRAINT "FinancePayment_validatedById_fkey"
-            FOREIGN KEY ("validatedById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-          CREATE INDEX "FinancePayment_validationStatus_createdAt_idx" ON "FinancePayment"("validationStatus", "createdAt");
-          SRA_VALIDATION_SQL
-          psql -X -v ON_ERROR_STOP=1 --single-transaction <<'SRA_RECURRENCE_SQL'
-          -- Additive monthly recurrence migration. Existing charges and payments remain unchanged.
-          ALTER TYPE "FinanceChargeStatus" ADD VALUE IF NOT EXISTS 'PENDING';
-          CREATE TABLE "FinanceRecurrence" (
-            "id" TEXT NOT NULL,
-            "athleteId" TEXT NOT NULL,
-            "description" VARCHAR(180) NOT NULL,
-            "amountCents" INTEGER NOT NULL,
-            "currency" VARCHAR(3) NOT NULL DEFAULT 'EUR',
-            "season" VARCHAR(30) NOT NULL,
-            "startsOn" DATE NOT NULL,
-            "endsOn" DATE NOT NULL,
-            "dueDay" INTEGER NOT NULL DEFAULT 8,
-            "isActive" BOOLEAN NOT NULL DEFAULT true,
-            "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            "updatedAt" TIMESTAMP(3) NOT NULL,
-            CONSTRAINT "FinanceRecurrence_pkey" PRIMARY KEY ("id"),
-            CONSTRAINT "FinanceRecurrence_athleteId_fkey" FOREIGN KEY ("athleteId") REFERENCES "Athlete"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-            CONSTRAINT "FinanceRecurrence_dueDay_check" CHECK ("dueDay" BETWEEN 1 AND 28),
-            CONSTRAINT "FinanceRecurrence_amount_check" CHECK ("amountCents" > 0),
-            CONSTRAINT "FinanceRecurrence_dates_check" CHECK ("endsOn" >= "startsOn")
-          );
-          ALTER TABLE "FinanceCharge" ADD COLUMN "recurrenceId" TEXT;
-          ALTER TABLE "FinanceCharge" ADD CONSTRAINT "FinanceCharge_recurrenceId_fkey"
-           FOREIGN KEY ("recurrenceId") REFERENCES "FinanceRecurrence"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-          CREATE INDEX "FinanceRecurrence_athleteId_startsOn_endsOn_idx" ON "FinanceRecurrence"("athleteId", "startsOn", "endsOn");
-          CREATE UNIQUE INDEX "FinanceCharge_recurrenceId_period_key" ON "FinanceCharge"("recurrenceId", "period");
-          SRA_RECURRENCE_SQL
-          psql -XAt -v ON_ERROR_STOP=1 -c "$snapshot" > "$work_dir/after"
-          cmp "$work_dir/before" "$work_dir/after"
-          test "$(psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "FinancePayment" WHERE "validationStatus" <> '\''CONFIRMED'\'';')" = "0"
-          printf 'Both reviewed v0.23 migrations restored and rehearsed successfully; legacy financial counts and amounts preserved.\n' > backup/V023_MIGRATIONS_VERIFIED.txt
-      - name: Upload encrypted recovery artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+          export PGOPTIONS="-c lock_timeout=10000 -c statement_timeout=120000"
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          # Snapshot each existing table's row count; no sensitive row data leaves the runner.
+          psql -XAt -v ON_ERROR_STOP=1 -c "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/tables"
+          while IFS= read -r t; do
+            printf '%s=' "$t"
+            psql -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.\"$t\""
+          done < "$work/tables" > "$work/before"
+          psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*),coalesce(sum("amountCents"),0) FROM "FinanceCharge"; SELECT count(*),coalesce(sum("amountCents"),0) FROM "FinancePayment";' > "$work/finance-before"
+          for migration in \
+            20261026230000_multiclub_foundation \
+            20261026231000_multiclub_legacy_backfill \
+            20261026232000_multiclub_integrity \
+            20261026233000_multiclub_membership_update_guard; do
+            psql -X -v ON_ERROR_STOP=1 --single-transaction -f "prisma/migrations/$migration/migration.sql"
+          done
+          while IFS= read -r t; do
+            printf '%s=' "$t"
+            psql -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.\"$t\""
+          done < "$work/tables" > "$work/after"
+          psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*),coalesce(sum("amountCents"),0) FROM "FinanceCharge"; SELECT count(*),coalesce(sum("amountCents"),0) FROM "FinancePayment";' > "$work/finance-after"
+          cmp "$work/before" "$work/after"
+          cmp "$work/finance-before" "$work/finance-after"
+          # All existing rows must have a valid legacy tenant after backfill.
+          for t in Athlete Team OpponentClub Evaluation Announcement FinanceRecurrence FinanceCharge FinancePayment Match TrainingSession; do
+            test "$(psql -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM \"$t\" WHERE \"clubId\" IS NULL OR \"clubId\" <> 'sra-legacy-club'")" = 0
+          done
+          # FK and check constraints installed by migration must be validated.
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_constraint WHERE connamespace='public'::regnamespace AND NOT convalidated")" = 0
+          printf 'Four migrations passed on disposable restore. Existing row counts, finance counts and sums unchanged; tenant backfill and constraints validated.\n' > rehearsal/V032_MIGRATIONS_VERIFIED.txt
+      - name: Upload non-sensitive verification markers
+        uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: sra-pg-encrypted-${{ github.run_id }}
-          path: backup/
+          name: v032-isolated-migration-rehearsal-${{ github.run_id }}
+          path: rehearsal/
           retention-days: 30
-          if-no-files-found: error
-          compression-level: 0
+          if-no-files-found: warn
