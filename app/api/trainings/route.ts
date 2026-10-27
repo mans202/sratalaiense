@@ -8,7 +8,7 @@ async function context(){
  const session=await sessionContext();
  if(!session)return null;
  const {user,impersonator}=session;
- const globalAdmin=user.role==='ADMIN'&&!impersonator;
+ const globalAdmin=user.role === 'SUPER_ADMIN'&&!impersonator;
  const scope=globalAdmin?null:await currentClubScope(user.id);
  if(!globalAdmin&&!scope)return null;
  const role=globalAdmin?'ADMIN':scope!.role;
