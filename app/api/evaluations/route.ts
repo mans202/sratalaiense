@@ -12,7 +12,7 @@ async function evaluationPrincipal() {
   const session = await sessionContext();
   if (!session) return null;
   const { user, impersonator } = session;
-  if (user.role === 'ADMIN' && !impersonator) return { user, role: 'ADMIN', clubId: null };
+  if (user.role === 'SUPER_ADMIN' && !impersonator) return { user, role: 'ADMIN', clubId: null };
   const scope = await currentClubScope(user.id);
   if (!scope) return null;
   return { user, role: scope.role, clubId: scope.clubId };
