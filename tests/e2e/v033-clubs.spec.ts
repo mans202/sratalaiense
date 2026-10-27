@@ -23,7 +23,7 @@ test.describe('v0.33 club management security', () => {
 
   test('unauthenticated administration route does not expose club records', async ({ page }) => {
     await page.goto('/admin/clubes');
-    await expect(page.getByText('Acesso reservado ao administrador global.')).toBeVisible();
+    await expect(page).toHaveURL(/\/login(?:\?|$)/);
     await expect(page.getByText('Não existem clubes registados.')).not.toBeVisible();
   });
 });
