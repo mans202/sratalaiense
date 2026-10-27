@@ -72,6 +72,32 @@ async function main() {
     );
   });
   await db.prisma.user.create({ data: { id: "test-administrative", email: "administrative@example.invalid", name: "QA Administrativo", role: "ADMINISTRATIVE" } });
+  if (process.env.SRA_MULTICLUB_ENABLED === "true") {
+    const clubA = "sra-legacy-club", clubB = "synthetic-club-b";
+    await db.prisma.club.create({ data: { id: clubB, slug: "synthetic-b", name: "Synthetic B" } });
+    await db.prisma.clubMembership.createMany({ data: [
+      { userId: "test-admin", clubId: clubA, role: "ADMIN" },
+      { userId: "test-admin", clubId: clubB, role: "GUARDIAN" },
+      { userId: "test-coach", clubId: clubA, role: "COACH" },
+      { userId: "test-guardian", clubId: clubA, role: "GUARDIAN" },
+    ] });
+    await db.prisma.team.update({ where: { id: "team-a" }, data: { clubId: clubA } });
+    await db.prisma.team.update({ where: { id: "team-b" }, data: { clubId: clubB } });
+    await db.prisma.athlete.update({ where: { id: "athlete-a" }, data: { clubId: clubA } });
+    await db.prisma.athlete.update({ where: { id: "athlete-b" }, data: { clubId: clubB } });
+    await db.prisma.opponentClub.createMany({ data: [
+      { id: "opponent-a", name: "Synthetic Opponent A", clubId: clubA },
+      { id: "opponent-b", name: "Synthetic Opponent B", clubId: clubB },
+    ] });
+    await db.prisma.match.createMany({ data: [
+      { id: "match-a", teamId: "team-a", clubId: clubA, opponent: "Synthetic Opponent A", opponentClubId: "opponent-a", kickoff: new Date("2026-11-01") },
+      { id: "match-b", teamId: "team-b", clubId: clubB, opponent: "Synthetic Opponent B", opponentClubId: "opponent-b", kickoff: new Date("2026-11-01") },
+    ] });
+    await db.prisma.trainingSession.createMany({ data: [
+      { id: "training-a", teamId: "team-a", clubId: clubA, startsAt: new Date("2026-11-01"), durationMinutes: 90 },
+      { id: "training-b", teamId: "team-b", clubId: clubB, startsAt: new Date("2026-11-01"), durationMinutes: 90 },
+    ] });
+  }
   const roles: Record<string, string> = {
     ADMIN: "test-admin",
     COORDINATOR: "test-coordinator",
@@ -102,7 +128,7 @@ async function main() {
           .sign(new TextEncoder().encode(secret));
         res.writeHead(302, {
           "Set-Cookie":
-            "sra_session=" + token + "; Path=/; HttpOnly; SameSite=Lax",
+            ["sra_session=" + token + "; Path=/; HttpOnly; SameSite=Lax", ...(process.env.SRA_MULTICLUB_ENABLED === "true" ? ["sra_active_club=" + (url.searchParams.get("club") === "B" ? "synthetic-club-b" : "sra-legacy-club") + "; Path=/; HttpOnly; SameSite=Lax"] : [])],
           Location: role === "GUARDIAN" ? "/notificacoes" : "/avisos",
         });
         res.end();
