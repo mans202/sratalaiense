@@ -8,11 +8,12 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     const forbiddenGets = [
       '/api/matches?teamId=team-b',
       '/api/trainings?teamId=team-b&month=2026-11',
-      '/api/match-stats?teamId=team-b',
     ];
     for (const url of forbiddenGets)
       expect((await page.request.get(url)).status(), url).toBe(403);
 
+    // The stats endpoint deliberately returns 404 to avoid revealing another club's team existence.
+    expect((await page.request.get('/api/match-stats?teamId=team-b')).status()).toBe(404);
     const matches = await page.request.get('/api/matches');
     expect(matches.status()).toBe(200);
     const payload = await matches.json();
