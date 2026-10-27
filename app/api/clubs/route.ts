@@ -7,6 +7,11 @@ const clubInput = z.object({
   name: z.string().trim().min(2).max(160),
   slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80),
   isActive: z.boolean().optional(),
+  address: z.string().trim().max(250).nullable().optional(),
+  email: z.union([z.email().max(160), z.literal('')]).nullable().optional(),
+  phone: z.string().trim().max(50).nullable().optional(),
+  website: z.union([z.url().max(250).refine(v => /^https:\/\//.test(v)), z.literal('')]).nullable().optional(),
+  logoUrl: z.union([z.url().max(2048).refine(v => /^https:\/\//.test(v)), z.literal('')]).nullable().optional(),
 });
 const memberInput = z.object({
   clubId: z.string().min(1),
@@ -47,6 +52,11 @@ export async function PATCH(req: NextRequest) {
   const { id, ...data } = parsed.data;
   if (Object.keys(data).length === 0) return bad();
   try {
+    if (data.isActive === false) {
+      const activeCount = await prisma.club.count({ where: { isActive: true } });
+      const existing = await prisma.club.findUnique({ where: { id }, select: { isActive: true } });
+      if (existing?.isActive && activeCount <= 1) return NextResponse.json({ error: 'Não é possível desativar o último clube ativo.' }, { status: 409 });
+    }
     const club = await prisma.club.update({ where: { id }, data });
     return NextResponse.json({ club });
   } catch {
@@ -63,6 +73,11 @@ export async function PUT(req: NextRequest) {
     prisma.user.findUnique({ where: { id: userId }, select: { id: true, isActive: true } }),
   ]);
   if (!club || !user || !user.isActive) return NextResponse.json({ error: 'Clube ou utilizador inválido.' }, { status: 404 });
+  const previous = await prisma.clubMembership.findUnique({ where: { clubId_userId: { clubId, userId } } });
+  if (previous?.role === 'ADMIN' && previous.isActive && (role !== 'ADMIN' || isActive === false)) {
+    const admins = await prisma.clubMembership.count({ where: { clubId, role: 'ADMIN', isActive: true } });
+    if (admins <= 1) return NextResponse.json({ error: 'Não é possível remover o último administrador do clube.' }, { status: 409 });
+  }
   const member = await prisma.clubMembership.upsert({
     where: { clubId_userId: { clubId, userId } },
     create: { clubId, userId, role, isActive: isActive ?? true },
