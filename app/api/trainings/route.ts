@@ -1,15 +1,17 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
-import {currentUser} from '../../../lib/session';
-import {currentClubScope,multiClubEnabled} from '../../../lib/tenant-context';
+import {sessionContext} from '../../../lib/session';
+import {currentClubScope} from '../../../lib/tenant-context';
 import {validateAttendance} from '../../../lib/training-policy';
 import {summarizeAthleteTraining, type TrainingRecord} from '../../../lib/training-analytics';
 async function context(){
- const user=await currentUser();
- if(!user)return null;
- const scope=multiClubEnabled()?await currentClubScope(user.id):null;
- if(multiClubEnabled()&&!scope)return null;
- const role=scope?.role??user.role;
+ const session=await sessionContext();
+ if(!session)return null;
+ const {user,impersonator}=session;
+ const globalAdmin=user.role==='ADMIN'&&!impersonator;
+ const scope=globalAdmin?null:await currentClubScope(user.id);
+ if(!globalAdmin&&!scope)return null;
+ const role=globalAdmin?'ADMIN':scope!.role;
  if(!['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return null;
  const where={...(scope?{clubId:scope.clubId}:{}),...(role==='COACH'?{coaches:{some:{userId:user.id}}}:{})};
  const teams=await prisma.team.findMany({where,orderBy:[{season:'desc'},{name:'asc'}],select:{id:true,name:true,season:true}});
