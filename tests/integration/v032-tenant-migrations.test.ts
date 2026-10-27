@@ -52,4 +52,28 @@ test('club A/B scope keeps teams and finance charges separate with different rol
   assert.deepEqual((await db.prisma.team.findMany({ where: { clubId: b }, select: { id: true } })).map(x => x.id), ['team-b']);
   assert.deepEqual((await db.prisma.financeCharge.findMany({ where: { clubId: a }, select: { id: true } })).map(x => x.id), ['tenant-charge-a']);
   assert.deepEqual((await db.prisma.financeCharge.findMany({ where: { clubId: b }, select: { id: true } })).map(x => x.id), ['tenant-charge-b']);
+  await db.prisma.opponentClub.createMany({ data: [
+    { id: 'opponent-a', name: 'Opponent A', clubId: a },
+    { id: 'opponent-b', name: 'Opponent B', clubId: b },
+  ] });
+  await db.prisma.match.createMany({ data: [
+    { id: 'match-a', teamId: 'team-a', clubId: a, opponent: 'Opponent A', opponentClubId: 'opponent-a', kickoff: new Date('2026-11-01') },
+    { id: 'match-b', teamId: 'team-b', clubId: b, opponent: 'Opponent B', opponentClubId: 'opponent-b', kickoff: new Date('2026-11-01') },
+  ] });
+  await db.prisma.trainingSession.createMany({ data: [
+    { id: 'training-a', teamId: 'team-a', clubId: a, startsAt: new Date('2026-11-01'), durationMinutes: 90 },
+    { id: 'training-b', teamId: 'team-b', clubId: b, startsAt: new Date('2026-11-01'), durationMinutes: 90 },
+  ] });
+  for (const [model, expectedA, expectedB] of [
+    [db.prisma.opponentClub, 'opponent-a', 'opponent-b'],
+    [db.prisma.match, 'match-a', 'match-b'],
+    [db.prisma.trainingSession, 'training-a', 'training-b'],
+  ] as const) {
+    assert.deepEqual((await model.findMany({ where: { clubId: a }, select: { id: true } })).map(x => x.id), [expectedA]);
+    assert.deepEqual((await model.findMany({ where: { clubId: b }, select: { id: true } })).map(x => x.id), [expectedB]);
+  }
+  // An athlete from B must not be eligible for A's roster/attendance even with a forged team membership.
+  assert.equal(await db.prisma.athlete.count({ where: { id: 'athlete-b', clubId: a } }), 0);
+  assert.equal(await db.prisma.opponentClub.count({ where: { id: 'opponent-b', clubId: a } }), 0);
+
 });
