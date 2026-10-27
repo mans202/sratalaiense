@@ -75,3 +75,23 @@ test('club A/B scope keeps teams and finance charges separate with different rol
   assert.equal(await db.prisma.opponentClub.count({ where: { id: 'opponent-b', clubId: a } }), 0);
 
 });
+
+test('PostgreSQL rejects cross-club finance, match and roster references', async () => {
+  const reject = async (sql: string, params: unknown[]) => {
+    await assert.rejects(db.client.query(sql, params), (error: unknown) =>
+      !!error && typeof error === 'object' && 'code' in error &&
+      ['23503', '23514'].includes(String(error.code)));
+  };
+  await reject(
+    'INSERT INTO "FinanceCharge" ("id","athleteId","clubId","description","amountCents","dueAt","updatedAt") VALUES ($1,$2,$3,$4,$5,NOW(),NOW())',
+    ['cross-club-charge','athlete-b','sra-legacy-club','Rejected',100],
+  );
+  await reject(
+    'INSERT INTO "Match" ("id","teamId","clubId","opponent","kickoff","updatedAt") VALUES ($1,$2,$3,$4,NOW(),NOW())',
+    ['cross-club-match','team-b','sra-legacy-club','Rejected'],
+  );
+  await reject(
+    'INSERT INTO "TeamMembership" ("teamId","athleteId") VALUES ($1,$2)',
+    ['team-a','athlete-b'],
+  );
+});
