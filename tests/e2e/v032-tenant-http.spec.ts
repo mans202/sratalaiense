@@ -56,7 +56,7 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     const notices = await page.request.get('/api/announcements');
     expect(notices.status()).toBe(200);
     expect((await notices.json()).items.every((n: { clubId?: string }) => !n.clubId || n.clubId === 'sra-legacy-club')).toBe(true);
-    const publish = await page.request.post('/api/announcements', { data: { title: 'Cross tenant notice' } });
+    const publish = await page.request.post('/api/announcements', { headers: { 'idempotency-key': 'crossclubnotice001' }, data: { title: 'Cross tenant notice', body: 'Synthetic isolation test', audience: 'TEAM', teamId: 'team-b', intent: 'DRAFT' } });
     expect(publish.status()).toBe(403);
   });
 
