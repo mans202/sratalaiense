@@ -121,3 +121,23 @@ test('monthly activation only opens same-club recurring charges in synthetic Pos
     else process.env.SRA_MULTICLUB_ENABLED = old;
   }
 });
+
+test('email tenant gate rejects revoked memberships and inactive clubs', async () => {
+  const { recipientTenantEligible } = await import('../../lib/email/worker');
+  const clubId = 'synthetic-club-b';
+  const userId = 'test-coordinator';
+  const active = async () => {
+    const [membership, club] = await Promise.all([
+      db.prisma.clubMembership.findFirst({ where: { clubId, userId, isActive: true } }),
+      db.prisma.club.findFirst({ where: { id: clubId, isActive: true } }),
+    ]);
+    return recipientTenantEligible(!!membership, !!club);
+  };
+  assert.equal(await active(), true);
+  await db.prisma.clubMembership.update({ where: { clubId_userId: { clubId, userId } }, data: { isActive: false } });
+  assert.equal(await active(), false, 'revoked membership must not receive mail');
+  await db.prisma.clubMembership.update({ where: { clubId_userId: { clubId, userId } }, data: { isActive: true } });
+  await db.prisma.club.update({ where: { id: clubId }, data: { isActive: false } });
+  assert.equal(await active(), false, 'inactive club must not receive mail');
+  await db.prisma.club.update({ where: { id: clubId }, data: { isActive: true } });
+});
