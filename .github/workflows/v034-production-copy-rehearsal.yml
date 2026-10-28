@@ -80,11 +80,21 @@ jobs:
 
           # Fail closed on unexpected schema, already-applied migration, or missing tenancy.
           test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
-            "SELECT count(*) FROM \"_prisma_migrations\" WHERE migration_name = '20261027193000_v034_club_roles_branding' AND finished_at IS NOT NULL")" = 0
+            "SELECT count(*) FROM \"_prisma_migrations\" WHERE migration_name = '20261027193000_v034_club_roles_branding'")" = 0
           test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
             "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='Club' AND column_name IN ('primaryColor','secondaryColor')")" = 0
           test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
             "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name IN ('FinanceCharge','FinancePayment') AND column_name='clubId'")" = 2
+          # The production-copy must contain the completed predecessor migration.
+          # Refuse drifted or partially migrated databases rather than compensating.
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM \"_prisma_migrations\" WHERE migration_name = '20261027124500_club_profile' AND finished_at IS NOT NULL AND rolled_back_at IS NULL")" = 1
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='Club' AND column_name IN ('address','email','phone','website','logoUrl')")" = 5
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM pg_enum e JOIN pg_type t ON e.enumtypid=t.oid WHERE t.typname='Role' AND e.enumlabel IN ('SUPER_ADMIN','CLUB_MANAGER')")" = 0
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM pg_constraint WHERE connamespace='public'::regnamespace AND NOT convalidated")" = 0
           psql -XAt -v ON_ERROR_STOP=1 -c \
             "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/tables"
           snapshot() {
