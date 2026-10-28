@@ -16,9 +16,13 @@ ensure(database.hostname === 'restore' && database.port === '5432' &&
 ensure(!process.env.SOURCE_DATABASE_URL && !process.env.BACKUP_PASSPHRASE, 'SOURCE_SECRETS_MUST_BE_UNSET');
 ensure(process.env.SRA_ADMIN_SELECTION === 'UNIQUE_ACTIVE_ADMIN', 'IDENTITY_SELECTION_REQUIRED');
 const prisma = new PrismaClient();
-const result = process.env.SRA_REHEARSAL_RESULT;
-const work = process.env.SRA_REHEARSAL_WORK;
-ensure(result && work, 'PRIVATE_WORK_DIRECTORY_REQUIRED');
+function requiredEnvironment(name: string): string {
+  const value = process.env[name];
+  ensure(value, 'PRIVATE_WORK_DIRECTORY_REQUIRED');
+  return value;
+}
+const result = requiredEnvironment('SRA_REHEARSAL_RESULT');
+const work = requiredEnvironment('SRA_REHEARSAL_WORK');
 let app: ReturnType<typeof spawn> | undefined;
 let logFd: number | undefined;
 const pass = (text: string) => appendFileSync(result, text + ': PASS\n');

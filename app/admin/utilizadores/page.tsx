@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import './users-admin.css';
-type Role='ADMIN'|'COORDINATOR' | 'ADMINISTRATIVE'|'COACH'|'GUARDIAN';
+type Role='SUPER_ADMIN'|'CLUB_MANAGER'|'ADMIN'|'COORDINATOR' | 'ADMINISTRATIVE'|'COACH'|'GUARDIAN';
 type User={id:string;email:string;name:string|null;role:Role;isActive:boolean};
 const labels:Record<Role,string>={ADMIN:'Administrador',COORDINATOR:'Coordenador',ADMINISTRATIVE:'Administrativo',COACH:'Treinador',GUARDIAN:'Encarregado de educação'};
 export default function UsersPage(){
