@@ -4,7 +4,7 @@ import {currentUser,sessionContext} from '../../../../lib/session';
 import {currentClubScope} from '../../../../lib/tenant-context';
 export async function PATCH(req:NextRequest){
  const admin=await currentUser();
- if(!admin||!['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(admin.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+ if(!admin||!['SUPER_ADMIN','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(admin.role))return NextResponse.json({error:'Acesso negado'},{status:403});
  const session=await sessionContext();
  const globalAdmin=admin.role==='SUPER_ADMIN'&&!session?.impersonator;
  const scope=globalAdmin?null:await currentClubScope(admin.id);
