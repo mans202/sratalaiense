@@ -121,6 +121,7 @@ async function main() {
       { id: "training-a", teamId: "team-a", clubId: clubA, startsAt: new Date("2026-11-01"), durationMinutes: 90 },
       { id: "training-b", teamId: "team-b", clubId: clubB, startsAt: new Date("2026-11-01"), durationMinutes: 90 },
     ] });
+    await db.prisma.financeCharge.create({ data: { id: "tenant-charge-b", clubId: clubB, athleteId: "athlete-b", description: "Synthetic B only", amountCents: 500, dueAt: new Date("2026-10-28T12:00:00Z"), status: "OPEN" } });
   }
   // The rollout-OFF fixture also needs a tenant on its seeded team and athletes.
   // Preserve the composite team/announcement FK instead of bypassing isolation.
