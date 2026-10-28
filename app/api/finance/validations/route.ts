@@ -12,7 +12,7 @@ export async function GET() {
   const scope = user && !globalAdmin ? await currentClubScope(user.id) : null;
   if (user && !globalAdmin && (!scope || !canValidateFinancePayment(scope.role))) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
   if (!user) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-  if (!canValidateFinancePayment(user.role)) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
+  if (!canValidateFinancePayment(globalAdmin ? user.role : scope!.role)) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
   const payments = await prisma.financePayment.findMany({
     where: { validationStatus: 'PENDING', ...(scope ? { clubId: scope.clubId } : {}) },
     select: { id: true, amountCents: true, paidAt: true, method: true, reference: true,
@@ -26,9 +26,13 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const user = await currentUser();
+  const session = await sessionContext();
+  const user = session?.user;
   if (!user) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-  if (!canValidateFinancePayment(user.role) || !financeOriginAllowed(request))
+  const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
+  const scope = globalAdmin ? null : await currentClubScope(user.id);
+  if (!globalAdmin && (!scope || !canValidateFinancePayment(scope.role))) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
+  if (!financeOriginAllowed(request))
     return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
   const body = await request.json().catch(() => null);
   if (!body || typeof body.paymentId !== 'string' || !['CONFIRMED', 'REJECTED'].includes(body.decision))
