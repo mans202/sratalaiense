@@ -35,7 +35,11 @@ jobs:
       - name: Prepare synthetic pre-v0.34 schema
         run: |
           set -euo pipefail
+          mv prisma/migrations/20261027193000_v034_club_roles_branding /tmp/v034_club_roles_branding
+          trap 'mv /tmp/v034_club_roles_branding prisma/migrations/20261027193000_v034_club_roles_branding' EXIT
           npx prisma migrate deploy
+          mv /tmp/v034_club_roles_branding prisma/migrations/20261027193000_v034_club_roles_branding
+          trap - EXIT
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM \"Club\";"
       - name: Verify additive migration and preserved synthetic records
         run: |
