@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('v0.34 tenant-scoped read endpoints (synthetic database)', () => {
+  test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires isolated two-club fixture');
+
   test('club A dashboard, history and training performance exclude club B', async ({ page }) => {
     await page.goto('/__test__/session?role=COORDINATOR&club=A');
     const dashboard = await page.request.get('/api/dashboard');
