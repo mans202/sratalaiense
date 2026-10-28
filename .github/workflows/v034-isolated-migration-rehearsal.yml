@@ -40,7 +40,7 @@ jobs:
       - name: Verify additive migration and preserved synthetic records
         run: |
           set -euo pipefail
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO \"Club\" (\"id\",\"name\",\"createdAt\",\"updatedAt\") VALUES ('rehearsal-club','Synthetic rehearsal club',now(),now()) ON CONFLICT DO NOTHING;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO \"Club\" (\"id\",\"slug\",\"name\",\"createdAt\",\"updatedAt\") VALUES ('rehearsal-club','rehearsal-club','Synthetic rehearsal club',now(),now()) ON CONFLICT DO NOTHING;"
           before="$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "Club"')"
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 --single-transaction -f prisma/migrations/20261027193000_v034_club_roles_branding/migration.sql
           after="$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "Club"')"
