@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
 
-test('finance manager can activate monthly charges on desktop and mobile', async ({ page }) => {
+test('club finance manager cannot trigger global monthly activation on desktop and mobile', async ({ page }) => {
   await page.goto('/__test__/session?role=ADMIN');
   await page.goto('/financeiro');
   const action = page.getByRole('button', { name: 'Atualizar mensalidades do mês' });
   await expect(action).toBeVisible();
   await action.click();
-  await expect(page.getByRole('status').filter({ hasText: /mensalidades atualizadas|mensalidade\(s\) passaram/i })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: /acesso negado/i })).toBeVisible();
   const sizes = await page.evaluate(() => ({ viewport: innerWidth, scroll: document.documentElement.scrollWidth }));
   expect(sizes.scroll).toBeLessThanOrEqual(sizes.viewport + 1);
 });
