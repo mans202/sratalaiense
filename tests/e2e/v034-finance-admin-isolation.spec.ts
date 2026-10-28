@@ -17,7 +17,7 @@ test.describe('v0.34 administrative and financial tenant authorization', () => {
     test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires two synthetic clubs');
     await page.goto('/__test__/session?role=COORDINATOR&club=A');
     expect((await page.request.patch('/api/admin/access', { data: { type: 'athlete', id: 'athlete-b', isActive: false } })).status()).toBe(404);
-    expect((await page.request.patch('/api/admin/access', { data: { type: 'user', id: 'test-other-guardian', isActive: false } })).status()).toBe(404);
+    expect((await page.request.patch('/api/admin/access', { data: { type: 'user', id: 'test-b-guardian', isActive: false } })).status()).toBe(404);
   });
 
   test('club A guardian cannot submit a receipt against club B charge', async ({ page }) => {
