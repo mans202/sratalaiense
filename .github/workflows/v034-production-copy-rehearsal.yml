@@ -42,7 +42,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-          ref: 1726a9142595f0716142bda3815be7c177e8802c
+          ref: 273096399284c7978bc907350113d738cca0e541
       - name: Install encryption tool before exposing backup secrets
         run: apt-get update -qq && apt-get install -y --no-install-recommends gnupg >/dev/null
       - name: Set up reviewed Node runtime before exposing source secrets
@@ -102,7 +102,7 @@ jobs:
 
           test "$(psql -XAt -v ON_ERROR_STOP=1 -c "SHOW server_version_num")" -ge 170000
           test "$(psql -XAt -v ON_ERROR_STOP=1 -c "SHOW server_version_num")" -lt 180000
-          printf 'Reviewed application commit: 1726a9142595f0716142bda3815be7c177e8802c\nSource access: pg_dump only, read-only transactions\n' >> evidence/RESULT.txt
+          printf 'Reviewed application commit: 273096399284c7978bc907350113d738cca0e541\nSource access: pg_dump only, read-only transactions\n' >> evidence/RESULT.txt
 
           # Fail closed on unexpected schema, already-applied migration, or missing tenancy.
           test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
