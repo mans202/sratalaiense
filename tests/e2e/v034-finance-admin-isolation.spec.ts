@@ -20,6 +20,24 @@ test.describe('v0.34 administrative and financial tenant authorization', () => {
     expect((await page.request.patch('/api/admin/access', { data: { type: 'user', id: 'test-b-guardian', isActive: false } })).status()).toBe(404);
   });
 
+  test('club A finance manager cannot list or validate club B payment', async ({ page }) => {
+    test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires two synthetic clubs');
+    await page.goto('/__test__/session?role=COORDINATOR&club=A');
+    const list = await page.request.get('/api/finance/validations');
+    expect(list.status()).toBe(200);
+    expect((await list.json()).payments.some((payment: { id: string }) => payment.id === 'tenant-payment-b')).toBe(false);
+    expect((await page.request.post('/api/finance/validations', { data: { paymentId: 'tenant-payment-b', decision: 'CONFIRMED' } })).status()).toBe(404);
+  });
+
+  test('legacy ADMIN cannot globally enumerate or create users', async ({ page }) => {
+    await page.goto('/__test__/session?role=ADMIN&club=A');
+    const users = await page.request.get('/api/admin/users');
+    expect(users.status()).toBe(200);
+    expect((await users.json()).users.some((u: { id: string }) => u.id === 'test-b-guardian')).toBe(false);
+    const creation = await page.request.post('/api/admin/users', { data: { email: 'global-create@example.invalid', name: 'Forbidden global create', role: 'COACH' } });
+    expect(creation.status()).toBe(403);
+  });
+
   test('club A guardian cannot submit a receipt against club B charge', async ({ page }) => {
     test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires two synthetic clubs');
     await page.goto('/__test__/session?role=GUARDIAN&club=A');
