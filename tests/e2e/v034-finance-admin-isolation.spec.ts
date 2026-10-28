@@ -38,6 +38,27 @@ test.describe('v0.34 administrative and financial tenant authorization', () => {
     expect(creation.status()).toBe(403);
   });
 
+  test('club A cannot reconcile, preview or retrieve club B financial records', async ({ page }) => {
+    test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires two synthetic clubs');
+    await page.goto('/__test__/session?role=COORDINATOR&club=A');
+    expect((await page.request.post('/api/finance/reconciliation', {
+      data: { paymentId: 'tenant-payment-b', bankReference: 'SYNTHETIC-B-REF', amountCents: 200 },
+    })).status()).toBe(404);
+    expect((await page.request.get('/api/finance/receipts/tenant-payment-b')).status()).toBe(404);
+    const preview = await page.request.post('/api/finance/bank-statement', {
+      headers: { 'content-type': 'text/csv' }, data: 'data;referencia;valor\\n2026-10-28;SYNTHETIC-B-REF;2,00',
+    });
+    expect(preview.status()).toBe(200);
+    expect(JSON.stringify(await preview.json())).not.toContain('tenant-payment-b');
+  });
+
+  test('club-scoped roles cannot trigger global monthly activation or edit users of another club', async ({ page }) => {
+    test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires two synthetic clubs');
+    await page.goto('/__test__/session?role=ADMIN&club=A');
+    expect((await page.request.post('/api/finance/activate-month')).status()).toBe(403);
+    expect((await page.request.patch('/api/admin/users/test-b-guardian', { data: { name: 'Should never change' } })).status()).toBe(404);
+  });
+
   test('club A guardian cannot submit a receipt against club B charge', async ({ page }) => {
     test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires two synthetic clubs');
     await page.goto('/__test__/session?role=GUARDIAN&club=A');
