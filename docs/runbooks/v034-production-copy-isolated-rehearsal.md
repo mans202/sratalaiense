@@ -15,6 +15,14 @@ A migração a ensaiar é `prisma/migrations/20261027193000_v034_club_roles_bran
 5. Não misturar o ensaio de v0.34 com migrações v0.23/v0.33: a cópia deve representar a versão efetivamente existente em produção e ter todas as migrações anteriores aplicadas. Se a origem já tiver v0.34, parar e registar divergência.
 6. `prisma_postgres` é uma extensão específica do fornecedor: pode ser omitida **apenas do restauro isolado** usando a lista de objetos do arquivo; o dump original deve preservá-la. Qualquer outra incompatibilidade de restauro implica NO-GO.
 
+## Workflow manual preparado (não executado)
+
+O workflow `.github/workflows/v034-production-copy-rehearsal.yml` foi preparado **apenas na branch do PR #102**. Requer `workflow_dispatch`, a confirmação textual `REHEARSE-V034-ISOLATED`, a branch exata `feat/v0.34-club-rbac-branding`, o ambiente protegido `production-backup` e os dois secrets existentes. Não possui triggers de push, pull_request ou schedule. Usa o mesmo grupo de concorrência dos backups existentes.
+
+**Bloqueio operacional:** o GitHub Actions só permite invocar `workflow_dispatch` de workflows registados na branch por omissão. Como a v0.34 deve permanecer Draft e não é autorizado fazer merge, **não tentar contornar este bloqueio nem criar um PR de bootstrap sem autorização**. O workflow fica preparado para revisão e posterior registo controlado na branch por omissão, com a proteção do ambiente confirmada, antes de qualquer execução manual.
+
+A execução protegida deverá produzir somente `RESULT.txt`, `SHA256SUMS` e o backup cifrado `source.dump.gpg` (retenção de 30 dias). Não deverá publicar os snapshots de contagens por tabela ou totais por clube; apenas resultados de comparação. Se falhar qualquer passo, o job deve falhar sem prosseguir para deploy.
+
 ## Sequência reprodutível (executar exclusivamente no runner isolado)
 
 1. Checkout de um commit imutável do PR; confirmar SHA e hash SHA-256 do SQL da migração. Verificar o estado de `_prisma_migrations` na **cópia restaurada** e confirmar que a migração v0.34 ainda não está aplicada.
