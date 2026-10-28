@@ -1,8 +1,12 @@
-# v0.34 — rehearsal sobre cópia isolada de produção (NÃO EXECUTADO)
+# v0.34 — rehearsal sobre cópia isolada de produção
 
 ## Estado e autorização
 
-Preparado para o PR #102, sem merge nem deploy. A CI #40679813972 e o rehearsal **sintético** #40679813990 passaram no commit `f9f2d4d1cf8da3206604de32c810df9b12b99a26`. **O ensaio com cópia de produção ainda não foi executado.** Não utilizar este documento como prova de execução.
+O rehearsal real inicial foi concluído em 2026-10-28: workflow **399545317**, execução **40712610632**, artefacto **12827475980**. O backup AES-256 foi desencriptado, comparado byte a byte e restaurado em PostgreSQL 17. Todas as 28 contagens de tabelas, totais financeiros por clube, perfis e memberships foram preservados; as verificações de FK passaram. A migração foi aplicada apenas à cópia. Nenhum utilizador foi promovido nesse ensaio.
+
+A transição administrativa está **em validação**, sem merge, deploy ou escrita em produção. O decisor selecionou explicitamente **o único ADMIN ativo**; o ensaio deve parar se não existir exatamente um ou já existir um SUPER_ADMIN ativo. O script fixa o User.id em memória e só publica a sua impressão SHA-256. Executa a promoção real e idempotente apenas em `restore:5432/restore_test`, verifica todos os campos de utilizador, memberships e acessos HTTP, incluindo impersonação e regresso à conta preservada.
+
+Foram encontrados e corrigidos guardas antigos que rejeitavam os novos perfis e consultas de atletas/avisos que não aplicavam o clube. Os testes E2E cobrem a sessão SUPER_ADMIN e regressões de isolamento. **Não considerar esta documentação aprovação de release antes da CI e do ensaio administrativo concluírem.**
 
 A migração a ensaiar é `prisma/migrations/20261027193000_v034_club_roles_branding/migration.sql`. É aditiva: acrescenta os valores `SUPER_ADMIN` e `CLUB_MANAGER` ao enum `Role` e duas cores à tabela `Club`; **não** promove nenhum utilizador.
 
@@ -15,11 +19,11 @@ A migração a ensaiar é `prisma/migrations/20261027193000_v034_club_roles_bran
 5. Não misturar o ensaio de v0.34 com migrações v0.23/v0.33: a cópia deve representar a versão efetivamente existente em produção e ter todas as migrações anteriores aplicadas. Se a origem já tiver v0.34, tiver um registo de migração v0.34 parcialmente aplicado, não tiver a migração v0.33 concluída ou apresentar alterações inesperadas ao esquema, parar e registar divergência.
 6. `prisma_postgres` é uma extensão específica do fornecedor: pode ser omitida **apenas do restauro isolado** usando a lista de objetos do arquivo; o dump original deve preservá-la. Qualquer outra incompatibilidade de restauro implica NO-GO.
 
-## Workflow manual preparado (não executado)
+## Workflow manual protegido
 
-O workflow `.github/workflows/v034-production-copy-rehearsal.yml` foi preparado **apenas na branch do PR #102**. Requer `workflow_dispatch`, a confirmação textual `REHEARSE-V034-ISOLATED`, a branch exata `feat/v0.34-club-rbac-branding`, o ambiente protegido `production-backup` e os dois secrets existentes. Não possui triggers de push, pull_request ou schedule. Usa o mesmo grupo de concorrência dos backups existentes.
+O workflow `.github/workflows/v034-production-copy-rehearsal.yml` está registado na main. A execução usa checkout de um SHA imutável revisto do PR #102. Requer `workflow_dispatch`, a confirmação textual `REHEARSE-V034-ISOLATED`, a branch `main`, o ambiente protegido `production-backup` e os dois secrets existentes. Não possui triggers de push, pull_request ou schedule. Usa o mesmo grupo de concorrência dos backups existentes.
 
-**Bloqueio operacional:** o GitHub Actions só permite invocar `workflow_dispatch` de workflows registados na branch por omissão. Como a v0.34 deve permanecer Draft e não é autorizado fazer merge, **não tentar contornar este bloqueio nem criar um PR de bootstrap sem autorização**. O workflow fica preparado para revisão e posterior registo controlado na branch por omissão, com a proteção do ambiente confirmada, antes de qualquer execução manual.
+O registo inicial na main foi autorizado e realizado com os builds Vercel previamente bloqueados por `exit 0`; os registos automáticos ficaram CANCELED. As permissões originais do ambiente foram repostas após o primeiro rehearsal. O ensaio administrativo usa a main já permitida, sem alargar novamente acesso a secrets.
 
 A execução protegida deverá produzir somente `RESULT.txt`, `SHA256SUMS` e o backup cifrado `source.dump.gpg` (retenção de 30 dias). Não deverá publicar os snapshots de contagens por tabela ou totais por clube; apenas resultados de comparação. Se falhar qualquer passo, o job deve falhar sem prosseguir para deploy.
 
