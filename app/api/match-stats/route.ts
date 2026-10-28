@@ -6,7 +6,7 @@ export async function GET(req:NextRequest){
  const user=await currentUser();
  if(!user)return NextResponse.json({error:'Acesso negado'},{status:403});
  const session=await sessionContext();
- const globalAdmin=session?.user.id===user.id&&user.role==='ADMIN'&&!session.impersonator;
+ const globalAdmin=session?.user.id===user.id&&user.role === 'SUPER_ADMIN'&&!session.impersonator;
  const scope=globalAdmin?null:await currentClubScope(user.id);
  if(!globalAdmin&&!scope)return NextResponse.json({error:'Clube não autorizado'},{status:403});
  const role=scope?.role??user.role;
