@@ -17,6 +17,7 @@ export async function PATCH(req:NextRequest){
   if(!target)return NextResponse.json({error:'Utilizador não encontrado'},{status:404});
   if(target.role!=='GUARDIAN')return NextResponse.json({error:'Esta ação está disponível apenas para encarregados de educação'},{status:403});
   if(scope&&await prisma.clubMembership.count({where:{clubId:scope.clubId,userId:target.id,isActive:true}})===0)return NextResponse.json({error:'Utilizador não encontrado'},{status:404});
+  if(scope&&await prisma.clubMembership.count({where:{userId:target.id,isActive:true}})>1)return NextResponse.json({error:'Conta partilhada entre clubes; gestão global necessária'},{status:409});
   if(target.id===admin.id)return NextResponse.json({error:'Não podes alterar o teu próprio acesso'},{status:403});
   const user=await prisma.user.update({where:{id:b.id},data:{isActive:b.isActive},select:{id:true,isActive:true}});
   return NextResponse.json({user});
