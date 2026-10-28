@@ -122,6 +122,7 @@ async function main() {
       { id: "training-b", teamId: "team-b", clubId: clubB, startsAt: new Date("2026-11-01"), durationMinutes: 90 },
     ] });
     await db.prisma.financeCharge.create({ data: { id: "tenant-charge-b", clubId: clubB, athleteId: "athlete-b", description: "Synthetic B only", amountCents: 500, dueAt: new Date("2026-10-28T12:00:00Z"), status: "OPEN" } });
+    await db.prisma.financePayment.create({ data: { id: "tenant-payment-b", clubId: clubB, chargeId: "tenant-charge-b", amountCents: 200, method: "BANK_TRANSFER", paidAt: new Date(), validationStatus: "PENDING", recordedById: "test-admin", submittedById: "test-b-guardian" } });
   }
   // The rollout-OFF fixture also needs a tenant on its seeded team and athletes.
   // Preserve the composite team/announcement FK instead of bypassing isolation.
