@@ -28,6 +28,6 @@ test.describe('v0.34 administrative and financial tenant authorization', () => {
       multipart: { chargeId: 'tenant-charge-b', amountCents: '100', method: 'BANK_TRANSFER',
         file: { name: 'proof.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\\n1 0 obj\\n') } },
     });
-    expect(response.status()).not.toBe(201);
+    expect(response.status()).toBe(404);
   });
 });
