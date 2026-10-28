@@ -10,7 +10,7 @@ test('sports roles have a direct link to games', () => {
 });
 
 test('finance navigation is restricted to authorized management roles', () => {
-  assert.match(page, /\['ADMIN','COORDINATOR','ADMINISTRATIVE'\]\.includes\(user\.role\)\?\[\{href:'\/financeiro'/);
+  assert.match(page, /\['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'\]\.includes\(user\.role\)\?\[\{href:'\/financeiro'/);
   assert.doesNotMatch(page, /sport\?\[\{href:'\/financeiro'/);
 });
 
