@@ -51,6 +51,9 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       const target = await tx.user.findUnique({ where: { id }, select });
       if (!target) return null;
       if (scope && await tx.clubMembership.count({ where: { clubId: scope.clubId, userId: id, isActive: true } }) === 0) return null;
+      // User fields and the legacy role are global, not per-club. Prevent a local
+      // administrator from mutating a shared account used by another club.
+      if (scope && await tx.clubMembership.count({ where: { userId: id, isActive: true } }) > 1) throw new Error('SHARED_ACCOUNT');
       if (!canManageUser(scope?.role ?? actor.role, target.role) ||
           !mayChangeOwnAccess(actor.id, id, changes, target.role))
         throw new Error('FORBIDDEN');
@@ -65,6 +68,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   } catch (error) {
     if (error instanceof Error && error.message === 'FORBIDDEN')
       return NextResponse.json({ error: 'Não podes alterar esta conta ou os teus próprios privilégios' }, { status: 403 });
+    if (error instanceof Error && error.message === 'SHARED_ACCOUNT')
+      return NextResponse.json({ error: 'Conta partilhada entre clubes; gestão global necessária' }, { status: 409 });
     if (error instanceof Error && error.message === 'LAST_ADMIN')
       return NextResponse.json({ error: 'É obrigatório manter um administrador ativo' }, { status: 409 });
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
