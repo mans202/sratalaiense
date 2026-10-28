@@ -4,6 +4,12 @@ name: SRA — v0.34 protected production-copy rehearsal (manual only)
 on:
   workflow_dispatch:
     inputs:
+      admin_selection:
+        description: 'Promote only the unique active ADMIN in the isolated copy; fail on ambiguity'
+        required: true
+        default: UNIQUE_ACTIVE_ADMIN
+        type: choice
+        options: [UNIQUE_ACTIVE_ADMIN]
       approval_phrase:
         description: 'Type exactly REHEARSE-V034-ISOLATED to confirm a read-only source dump'
         required: true
@@ -16,7 +22,7 @@ concurrency:
 jobs:
   rehearse:
     # Branch guard and manual opt-in; never run on a pull_request/push/schedule.
-    if: github.ref == 'refs/heads/feat/v0.34-club-rbac-branding' && inputs.approval_phrase == 'REHEARSE-V034-ISOLATED'
+    if: github.ref == 'refs/heads/main' && inputs.approval_phrase == 'REHEARSE-V034-ISOLATED'
     runs-on: ubuntu-24.04
     container: postgres:17-bookworm
     timeout-minutes: 45
@@ -36,9 +42,23 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-          ref: 2ee904d93cfd05201072b1153fc9fd2b81c637af
+          ref: 1726a9142595f0716142bda3815be7c177e8802c
       - name: Install encryption tool before exposing backup secrets
         run: apt-get update -qq && apt-get install -y --no-install-recommends gnupg >/dev/null
+      - name: Set up reviewed Node runtime before exposing source secrets
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Build reviewed application with disposable target and no production secrets
+        env:
+          DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
+          AUTH_SECRET: isolated-rehearsal-build-only-secret-not-for-production
+          EMAIL_DELIVERY_ENABLED: 'false'
+          PUBLISH_PUBLIC_BRANDING: 'false'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
       - name: Verify read-only dump, encrypted backup, isolated restore and v0.34 migration
         shell: bash
         env:
@@ -82,7 +102,7 @@ jobs:
 
           test "$(psql -XAt -v ON_ERROR_STOP=1 -c "SHOW server_version_num")" -ge 170000
           test "$(psql -XAt -v ON_ERROR_STOP=1 -c "SHOW server_version_num")" -lt 180000
-          printf 'Reviewed application commit: 2ee904d93cfd05201072b1153fc9fd2b81c637af\nSource access: pg_dump only, read-only transactions\n' >> evidence/RESULT.txt
+          printf 'Reviewed application commit: 1726a9142595f0716142bda3815be7c177e8802c\nSource access: pg_dump only, read-only transactions\n' >> evidence/RESULT.txt
 
           # Fail closed on unexpected schema, already-applied migration, or missing tenancy.
           test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
@@ -170,12 +190,23 @@ jobs:
             "SELECT count(*) FROM pg_constraint WHERE connamespace='public'::regnamespace AND NOT convalidated")" = 0
           printf 'Isolated restore: PASS\nAll table counts: PASS\nFinance per-club counts and sums: PASS\nUser role distribution and per-user profiles/memberships: PASS\nConstraints and foreign-key orphan checks: PASS\nNew columns and enum values: PASS\n' >> evidence/RESULT.txt
           printf 'Verified table count: %s\n' "$(wc -l < "$work/tables")" >> evidence/RESULT.txt
+          # The actual reviewed promotion script and HTTP application use only the fixed copy.
+          DATABASE_URL="$restore_url" SRA_ADMIN_SELECTION="${{ inputs.admin_selection }}" \
+            SRA_REHEARSAL_RESULT="$GITHUB_WORKSPACE/evidence/RESULT.txt" SRA_REHEARSAL_WORK="$work" \
+            node --import tsx scripts/rehearse-admin-transition-v034.ts
+          snapshot > "$work/counts-final"
+          finance_snapshot > "$work/finance-final"
+          cmp "$work/counts-before" "$work/counts-final"
+          cmp "$work/finance-before" "$work/finance-final"
+          referential_check >/dev/null
+          printf 'Post-promotion all-table counts, finance totals and FK integrity: PASS\n' >> evidence/RESULT.txt
+          printf 'PostgreSQL version: %s\n' "$(psql -XAt -v ON_ERROR_STOP=1 -c 'SHOW server_version')" >> evidence/RESULT.txt
           # No raw dumps, IDs, individual rows or financial totals in uploaded evidence.
       - name: Upload encrypted backup and non-sensitive evidence only
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: v034-protected-isolated-rehearsal-${{ github.run_id }}
+          name: v034-admin-transition-${{ github.run_id }}
           path: evidence/
           retention-days: 30
           if-no-files-found: error
