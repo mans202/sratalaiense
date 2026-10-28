@@ -21,9 +21,6 @@ export async function POST(request: NextRequest) {
     return fail('Pedido não autorizado.', 403);
   if (Number(request.headers.get('content-length') || 0) > MAX_FINANCE_RECEIPT_BYTES + 1024 * 1024)
     return fail('Ficheiro demasiado grande.', 413);
-  const token = process.env.FINANCE_PRIVATE_BLOB_READ_WRITE_TOKEN;
-  if (!token || token === process.env.BLOB_READ_WRITE_TOKEN)
-    return fail('Armazenamento privado indisponível.', 503);
   const form = await request.formData().catch(() => null);
   const chargeId = form?.get('chargeId');
   const file = form?.get('file');
@@ -33,11 +30,14 @@ export async function POST(request: NextRequest) {
       (method !== 'BANK_TRANSFER' && method !== 'CASH'))
     return fail('Dados de pagamento inválidos.', 400);
   if (file.size < 1 || file.size > MAX_FINANCE_RECEIPT_BYTES) return fail('Ficheiro inválido.', 400);
+  const link = await prisma.guardianLink.findFirst({ where: { userId: user.id, athlete: { clubId: scope.clubId, financeCharges: { some: { id: chargeId, clubId: scope.clubId } } } }, select: { athleteId: true } });
+  if (!link) return fail('Cobrança não encontrada.', 404);
+  const token = process.env.FINANCE_PRIVATE_BLOB_READ_WRITE_TOKEN;
+  if (!token || token === process.env.BLOB_READ_WRITE_TOKEN)
+    return fail('Armazenamento privado indisponível.', 503);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mime = detectReceiptMime(bytes);
   if (!mime || file.type !== mime) return fail('Formato não permitido.', 400);
-  const link = await prisma.guardianLink.findFirst({ where: { userId: user.id, athlete: { clubId: scope.clubId, financeCharges: { some: { id: chargeId, clubId: scope.clubId } } } }, select: { athleteId: true } });
-  if (!link) return fail('Cobrança não encontrada.', 404);
   const paymentId = randomUUID();
   const blobPath = 'finance/receipts/' + paymentId + '/proof.' + receiptExtension(mime);
   const blob = await put(blobPath, Buffer.from(bytes), { access: 'private', token, contentType: mime, addRandomSuffix: false, allowOverwrite: false });
