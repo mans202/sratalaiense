@@ -9,7 +9,7 @@ export async function GET() {
   const session=await sessionContext();
   if(!session)return NextResponse.json({error:'Acesso negado'},{status:403});
   const {user,impersonator}=session;
-  const globalAdmin=user.role==='ADMIN'&&!impersonator;
+  const globalAdmin=user.role==='SUPER_ADMIN'&&!impersonator;
   const scope=globalAdmin?null:await currentClubScope(user.id);
   if(!globalAdmin&&(!scope||!['ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role)))
     return NextResponse.json({error:'Acesso negado'},{status:403});
@@ -18,12 +18,12 @@ export async function GET() {
     select:{id:true,email:true,name:true,role:true,isActive:true,createdAt:true},
     orderBy:{createdAt:'desc'},
   });
-  return NextResponse.json({users,viewerRole:globalAdmin?'ADMIN':scope!.role,viewerId:user.id});
+  return NextResponse.json({users,viewerRole:globalAdmin?'SUPER_ADMIN':scope!.role,viewerId:user.id});
 }
 export async function POST(request: NextRequest) {
   const session = await sessionContext();
   const admin = session?.user;
-  if (!admin || session?.impersonator || admin.role !== 'ADMIN') return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  if (!admin || session?.impersonator || admin.role !== 'SUPER_ADMIN') return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const body = await request.json().catch(() => null);
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
