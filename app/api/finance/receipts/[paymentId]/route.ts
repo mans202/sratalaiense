@@ -32,7 +32,9 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ pa
       });
       if (!link) return fail('Comprovativo não encontrado.', 404);
     }
-    if (!payment.receiptBlobPath.startsWith('finance/receipts/' + paymentId + '/'))
+    const legacyPath = 'finance/receipts/' + paymentId + '/';
+    const tenantPath = scope ? 'finance/receipts/' + scope.clubId + '/' + paymentId + '/' : null;
+    if (!payment.receiptBlobPath.startsWith(legacyPath) && !(tenantPath && payment.receiptBlobPath.startsWith(tenantPath)))
       return fail('Comprovativo não encontrado.', 404);
     const token = process.env.FINANCE_PRIVATE_BLOB_READ_WRITE_TOKEN;
     if (!token || token === process.env.BLOB_READ_WRITE_TOKEN)
