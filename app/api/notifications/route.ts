@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     if (!user)
       throw new NoticeError("Inicia sessão para publicar avisos.", 401);
     const session = await sessionContext();
-    if (user.role !== "ADMIN" || session?.impersonator)
+    if (user.role !== 'SUPER_ADMIN' || session?.impersonator)
       throw new NoticeError("Publicação legada reservada ao administrador global.", 403);
     mutationGuard(req);
     const input = await req.json();
@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
     if (!user)
       throw new NoticeError("Inicia sessão para consultar notificações.", 401);
     const session = await sessionContext();
-    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
     const page = parsePage(req.nextUrl.searchParams.get("page")),
@@ -120,7 +120,7 @@ export async function PATCH(req: NextRequest) {
     if (!user)
       throw new NoticeError("Inicia sessão para alterar notificações.", 401);
     const session = await sessionContext();
-    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
     mutationGuard(req);
