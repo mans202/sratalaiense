@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!user)
       throw new NoticeError("Inicia sessão para consultar o aviso.", 401);
     const session = await sessionContext();
-    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const globalAdmin = user.role === "SUPER_ADMIN" && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
     if (!authorsNotices(scope?.role ?? user.role))
@@ -102,7 +102,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const user = await currentUser();
     if (!user) throw new NoticeError("Inicia sessão para alterar avisos.", 401);
     const session = await sessionContext();
-    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const globalAdmin = user.role === "SUPER_ADMIN" && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
     mutationGuard(req);
@@ -156,7 +156,7 @@ export async function DELETE(req: NextRequest, context: Params) {
     if (!user)
       throw new NoticeError("Inicia sessão para arquivar avisos.", 401);
     const session = await sessionContext();
-    const globalAdmin = user.role === "ADMIN" && !session?.impersonator;
+    const globalAdmin = user.role === "SUPER_ADMIN" && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
     mutationGuard(req);

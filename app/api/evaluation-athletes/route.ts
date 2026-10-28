@@ -9,9 +9,9 @@ export async function GET() {
   const scope = user.role === 'SUPER_ADMIN' ? null : await currentClubScope(user.id);
   if (user.role !== 'SUPER_ADMIN' && !scope) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
   const role = scope?.role ?? user.role;
-  if (!['ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH'].includes(role))
+  if (!['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH'].includes(role))
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
-  const privileged = ['ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(role);
+  const privileged = ['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(role);
   const athletes = await prisma.athlete.findMany({
     where: {
       ...(scope ? { clubId: scope.clubId } : {}),

@@ -138,7 +138,9 @@ async function main() {
     where: { clubId: null, OR: [{ teamId: null }, { team: { clubId: "sra-legacy-club" } }] },
     data: { clubId: "sra-legacy-club" },
   });
+  await db.prisma.user.create({ data: { id: "test-super-admin", email: "super-admin@example.invalid", name: "QA Global", role: "SUPER_ADMIN" } });
   const roles: Record<string, string> = {
+    SUPER_ADMIN: "test-super-admin",
     ADMIN: "test-admin",
     CLUB_MANAGER: "test-club-manager",
     COORDINATOR: "test-coordinator",

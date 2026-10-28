@@ -5,7 +5,7 @@ import { currentClubScope } from '../../../lib/tenant-context';
 
 export async function GET(req: NextRequest) {
  const user=await currentUser();
- if(!user || !['ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role)) return NextResponse.json({error:'Acesso negado'},{status:403});
+ if(!user || !['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role)) return NextResponse.json({error:'Acesso negado'},{status:403});
  const session=await sessionContext();
  const globalAdmin=user.role==='SUPER_ADMIN'&&!session?.impersonator;
  const scope=globalAdmin?null:await currentClubScope(user.id);

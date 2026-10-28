@@ -9,8 +9,12 @@ async function main() {
   const user = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true, isActive: true } });
   if (!user || !user.isActive || !['ADMIN', 'SUPER_ADMIN'].includes(user.role))
     throw new Error('Confirmed active administrator ID not found; refusing promotion');
-  const promoted = await prisma.user.update({ where: { id }, data: { role: 'SUPER_ADMIN' }, select: { id: true, role: true } });
-  if (promoted.role !== 'SUPER_ADMIN') throw new Error('Promotion verification failed');
+  if (user.role === 'ADMIN') {
+    const changed = await prisma.user.updateMany({ where: { id, role: 'ADMIN', isActive: true }, data: { role: 'SUPER_ADMIN' } });
+    if (changed.count !== 1) throw new Error('Administrator changed concurrently; refusing promotion');
+  }
+  const promoted = await prisma.user.findUnique({ where: { id }, select: { role: true } });
+  if (promoted?.role !== 'SUPER_ADMIN') throw new Error('Promotion verification failed');
   console.log('Verified SUPER_ADMIN promotion for confirmed user ID.');
 }
 main().catch(e => { console.error(e.message); process.exitCode = 1; }).finally(() => prisma.$disconnect());

@@ -15,7 +15,7 @@ export class NoticeError extends Error {
   }
 }
 export function managesNotices(role: string) {
-  return role === "ADMIN" || (role === "COORDINATOR" || role === "ADMINISTRATIVE");
+  return role === "SUPER_ADMIN" || role === "CLUB_MANAGER" || role === "ADMIN" || (role === "COORDINATOR" || role === "ADMINISTRATIVE");
 }
 export function authorsNotices(role: string) {
   return managesNotices(role) || role === "COACH";

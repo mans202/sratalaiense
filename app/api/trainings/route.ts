@@ -12,7 +12,7 @@ async function context(){
  const scope=globalAdmin?null:await currentClubScope(user.id);
  if(!globalAdmin&&!scope)return null;
  const role=globalAdmin?'ADMIN':scope!.role;
- if(!['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return null;
+ if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return null;
  const where={...(scope?{clubId:scope.clubId}:{}),...(role==='COACH'?{coaches:{some:{userId:user.id}}}:{})};
  const teams=await prisma.team.findMany({where,orderBy:[{season:'desc'},{name:'asc'}],select:{id:true,name:true,season:true}});
  return {user,scope,teams,ids:teams.map(t=>t.id)};

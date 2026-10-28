@@ -68,7 +68,7 @@ export default async function GlobalNavigation() {
               />
             </>
           )}
-          {user && ["GUARDIAN", "SUPER_ADMIN", "CLUB_MANAGER", "SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user.role) && (
+          {user && ["GUARDIAN", "SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user.role) && (
             <NavItem
               href="/meus-atletas"
               icon="athletes"
@@ -171,7 +171,7 @@ export default async function GlobalNavigation() {
           </form>
         </aside>
       )}
-      {user?.role === "ADMIN" && !session?.impersonator && users.length > 0 && (
+      {user?.role === "SUPER_ADMIN" && !session?.impersonator && users.length > 0 && (
         <form
           className="impersonation-picker"
           action="/api/auth/impersonate"
