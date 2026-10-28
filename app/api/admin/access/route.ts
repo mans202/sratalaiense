@@ -6,7 +6,8 @@ export async function PATCH(req:NextRequest){
  const admin=await currentUser();
  if(!admin||!['SUPER_ADMIN','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(admin.role))return NextResponse.json({error:'Acesso negado'},{status:403});
  const session=await sessionContext();
- const globalAdmin=admin.role==='SUPER_ADMIN'&&!session?.impersonator;
+ if(session?.impersonator)return NextResponse.json({error:'Operação indisponível durante impersonação'},{status:403});
+ const globalAdmin=admin.role==='SUPER_ADMIN';
  const scope=globalAdmin?null:await currentClubScope(admin.id);
  if(!globalAdmin&&(!scope||!['ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role)))return NextResponse.json({error:'Clube não autorizado'},{status:403});
  const b=await req.json().catch(()=>null);
