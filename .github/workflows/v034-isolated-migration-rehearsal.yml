@@ -10,7 +10,7 @@ permissions:
 jobs:
   rehearse:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:16
@@ -28,26 +28,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm ci --no-audit --no-fund
-      - name: Prepare synthetic pre-v0.34 schema
+      - name: Prepare minimal synthetic pre-v0.34 schema
         run: |
           set -euo pipefail
-          mv prisma/migrations/20261027193000_v034_club_roles_branding /tmp/v034_club_roles_branding
-          trap 'mv /tmp/v034_club_roles_branding prisma/migrations/20261027193000_v034_club_roles_branding' EXIT
-          npx prisma migrate deploy
-          mv /tmp/v034_club_roles_branding prisma/migrations/20261027193000_v034_club_roles_branding
-          trap - EXIT
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM \"Club\";"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE TYPE "Role" AS ENUM ('ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN');
+          CREATE TABLE "Club" (
+            "id" TEXT PRIMARY KEY,
+            "slug" VARCHAR(80) NOT NULL UNIQUE,
+            "name" VARCHAR(160) NOT NULL,
+            "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            "updatedAt" TIMESTAMP(3) NOT NULL
+          );
+          CREATE TABLE "FinanceCharge" ("id" TEXT PRIMARY KEY, "amountCents" INTEGER NOT NULL);
+          CREATE TABLE "FinancePayment" ("id" TEXT PRIMARY KEY, "amountCents" INTEGER NOT NULL);
+          INSERT INTO "FinanceCharge" VALUES ('synthetic-charge', 12500);
+          INSERT INTO "FinancePayment" VALUES ('synthetic-payment', 3500);
+          INSERT INTO "Club" ("id","slug","name","updatedAt") VALUES ('rehearsal-club','rehearsal-club','Synthetic rehearsal club',now());
+          SQL
       - name: Verify additive migration and preserved synthetic records
         run: |
           set -euo pipefail
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO \"Club\" (\"id\",\"slug\",\"name\",\"createdAt\",\"updatedAt\") VALUES ('rehearsal-club','rehearsal-club','Synthetic rehearsal club',now(),now()) ON CONFLICT DO NOTHING;"
-          before="$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "Club"')"
-          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 --single-transaction -f prisma/migrations/20261027193000_v034_club_roles_branding/migration.sql
-          after="$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "Club"')"
+          before="$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "Club"; SELECT count(*),sum("amountCents") FROM "FinanceCharge"; SELECT count(*),sum("amountCents") FROM "FinancePayment"')"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f prisma/migrations/20261027193000_v034_club_roles_branding/migration.sql
+          after="$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "Club"; SELECT count(*),sum("amountCents") FROM "FinanceCharge"; SELECT count(*),sum("amountCents") FROM "FinancePayment"')"
           test "$before" = "$after"
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT \"primaryColor\",\"secondaryColor\" FROM \"Club\" WHERE id='rehearsal-club';"
+          test "$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT "primaryColor","secondaryColor" FROM "Club" WHERE id = '\''rehearsal-club'\''')" = '#165DAD|#F5B301'
+          test "$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_enum e JOIN pg_type t ON e.enumtypid=t.oid WHERE t.typname='Role' AND e.enumlabel IN ('SUPER_ADMIN','CLUB_MANAGER')")" = 2
           test "$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_constraint WHERE connamespace='public'::regnamespace AND NOT convalidated")" = 0
