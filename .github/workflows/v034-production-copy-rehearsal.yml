@@ -1,0 +1,182 @@
+name: SRA — v0.34 protected production-copy rehearsal (manual only)
+# Manual isolated rehearsal only; production is read-only backup source.
+# GitHub requires workflow_dispatch to be registered on the default branch.
+on:
+  workflow_dispatch:
+    inputs:
+      approval_phrase:
+        description: 'Type exactly REHEARSE-V034-ISOLATED to confirm a read-only source dump'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: production-database-backup
+  cancel-in-progress: false
+jobs:
+  rehearse:
+    # Branch guard and manual opt-in; never run on a pull_request/push/schedule.
+    if: github.ref == 'refs/heads/feat/v0.34-club-rbac-branding' && inputs.approval_phrase == 'REHEARSE-V034-ISOLATED'
+    runs-on: ubuntu-24.04
+    container: postgres:17-bookworm
+    timeout-minutes: 45
+    environment: production-backup
+    services:
+      restore:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: restore_test
+          POSTGRES_PASSWORD: isolated_runner_only
+          POSTGRES_DB: restore_test
+        options: >-
+          --health-cmd "pg_isready -U restore_test -d restore_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - name: Checkout the selected feature commit (no persisted credentials)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          ref: 2ee904d93cfd05201072b1153fc9fd2b81c637af
+      - name: Install encryption tool before exposing backup secrets
+        run: apt-get update -qq && apt-get install -y --no-install-recommends gnupg >/dev/null
+      - name: Verify read-only dump, encrypted backup, isolated restore and v0.34 migration
+        shell: bash
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$SOURCE_DATABASE_URL" || { echo "::error::Read-only backup URL missing"; exit 1; }
+          test "${#BACKUP_PASSPHRASE}" -ge 32 || { echo "::error::Backup passphrase too short"; exit 1; }
+          mkdir -p evidence
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          migration=prisma/migrations/20261027193000_v034_club_roles_branding/migration.sql
+          test -f "$migration"
+          sha256sum "$migration" | awk '{print "Migration SQL SHA256: "$1}' > evidence/RESULT.txt
+          printf 'Commit: %s\nWorkflow: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" >> evidence/RESULT.txt
+
+          # This is the ONLY command connecting to the source. No psql or migration
+          # command ever receives SOURCE_DATABASE_URL. Enforce read-only transactions.
+          PGOPTIONS="-c default_transaction_read_only=on -c lock_timeout=10000" \
+            pg_dump --dbname="$SOURCE_DATABASE_URL" --no-owner --no-acl --format=custom --file="$work/source.dump"
+          pg_restore --list "$work/source.dump" >/dev/null
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output evidence/source.dump.gpg "$work/source.dump"
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --output "$work/decrypted.dump" --decrypt evidence/source.dump.gpg
+          cmp "$work/source.dump" "$work/decrypted.dump"
+          sha256sum evidence/source.dump.gpg > evidence/SHA256SUMS
+          printf 'Backup encryption/decryption: PASS\n' >> evidence/RESULT.txt
+
+          # Fixed disposable service target; never accept a restore URL from input/secrets.
+          restore_url='postgresql://restore_test:isolated_runner_only@restore:5432/restore_test'
+          pg_restore --list "$work/decrypted.dump" | \
+            awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work/restore.list"
+          pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+            --use-list="$work/restore.list" --dbname="$restore_url" "$work/decrypted.dump"
+          unset SOURCE_DATABASE_URL BACKUP_PASSPHRASE
+          export PGHOST=restore PGPORT=5432 PGUSER=restore_test PGPASSWORD=isolated_runner_only PGDATABASE=restore_test
+          export PGOPTIONS="-c lock_timeout=10000 -c statement_timeout=120000"
+
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c "SHOW server_version_num")" -ge 170000
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c "SHOW server_version_num")" -lt 180000
+          printf 'Reviewed application commit: 2ee904d93cfd05201072b1153fc9fd2b81c637af\nSource access: pg_dump only, read-only transactions\n' >> evidence/RESULT.txt
+
+          # Fail closed on unexpected schema, already-applied migration, or missing tenancy.
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM \"_prisma_migrations\" WHERE migration_name = '20261027193000_v034_club_roles_branding'")" = 0
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='Club' AND column_name IN ('primaryColor','secondaryColor')")" = 0
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name IN ('FinanceCharge','FinancePayment') AND column_name='clubId'")" = 2
+          # The production-copy must contain the completed predecessor migration.
+          # Refuse drifted or partially migrated databases rather than compensating.
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM \"_prisma_migrations\" WHERE migration_name = '20261027124500_club_profile' AND finished_at IS NOT NULL AND rolled_back_at IS NULL")" = 1
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='Club' AND column_name IN ('address','email','phone','website','logoUrl')")" = 5
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM pg_enum e JOIN pg_type t ON e.enumtypid=t.oid WHERE t.typname='Role' AND e.enumlabel IN ('SUPER_ADMIN','CLUB_MANAGER')")" = 0
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM pg_constraint WHERE connamespace='public'::regnamespace AND NOT convalidated")" = 0
+          psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work/tables"
+          snapshot() {
+            while IFS= read -r t; do
+              escaped="${t//\"/\"\"}"
+              printf '%s=' "$t"
+              psql -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.\"$escaped\""
+            done < "$work/tables"
+          }
+          finance_snapshot() {
+            psql -XAt -v ON_ERROR_STOP=1 -c \
+              'SELECT "clubId",count(*),coalesce(sum("amountCents"),0) FROM "FinanceCharge" GROUP BY "clubId" ORDER BY "clubId"'
+            psql -XAt -v ON_ERROR_STOP=1 -c \
+              'SELECT "clubId",count(*),coalesce(sum("amountCents"),0) FROM "FinancePayment" GROUP BY "clubId" ORDER BY "clubId"'
+          }
+          roles_snapshot() {
+            psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT "role",count(*) FROM "User" GROUP BY "role" ORDER BY "role"'
+          }
+          profiles_snapshot() {
+            psql -XAt -v ON_ERROR_STOP=1 -c "SELECT md5(coalesce(string_agg(row_to_json(u)::text, chr(10) ORDER BY u.\"id\"),'')) FROM \"User\" u"
+            psql -XAt -v ON_ERROR_STOP=1 -c "SELECT md5(coalesce(string_agg(row_to_json(m)::text, chr(10) ORDER BY row_to_json(m)::text),'')) FROM \"ClubMembership\" m"
+          }
+          referential_check() {
+            psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $check$
+          DECLARE fk record; nonnulls text; equalities text; nulls text; orphans bigint;
+          BEGIN
+            FOR fk IN SELECT c.* FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE c.contype='f' AND n.nspname='public'
+            LOOP
+              SELECT string_agg(format('c.%I IS NOT NULL',a.attname),' AND ' ORDER BY k.ord),
+                     string_agg(format('c.%I = p.%I',a.attname,b.attname),' AND ' ORDER BY k.ord),
+                     string_agg(format('c.%I IS NULL',a.attname),' AND ' ORDER BY k.ord)
+              INTO nonnulls,equalities,nulls
+              FROM unnest(fk.conkey,fk.confkey) WITH ORDINALITY k(child,parent,ord)
+              JOIN pg_attribute a ON a.attrelid=fk.conrelid AND a.attnum=k.child
+              JOIN pg_attribute b ON b.attrelid=fk.confrelid AND b.attnum=k.parent;
+              EXECUTE format('SELECT count(*) FROM %s c WHERE (%s) AND NOT EXISTS (SELECT 1 FROM %s p WHERE %s)',fk.conrelid::regclass,nonnulls,fk.confrelid::regclass,equalities) INTO orphans;
+              IF orphans <> 0 THEN RAISE EXCEPTION 'Foreign-key integrity failure'; END IF;
+              IF fk.confmatchtype='f' THEN
+                EXECUTE format('SELECT count(*) FROM %s c WHERE NOT (%s) AND NOT (%s)',fk.conrelid::regclass,nonnulls,nulls) INTO orphans;
+                IF orphans <> 0 THEN RAISE EXCEPTION 'MATCH FULL integrity failure'; END IF;
+              END IF;
+            END LOOP;
+          END $check$;
+          SQL
+          }
+          referential_check >/dev/null
+          profiles_snapshot > "$work/profiles-before"
+          snapshot > "$work/counts-before"
+          finance_snapshot > "$work/finance-before"
+          roles_snapshot > "$work/roles-before"
+          psql -X -v ON_ERROR_STOP=1 --single-transaction -f "$migration" >/dev/null
+          snapshot > "$work/counts-after"
+          finance_snapshot > "$work/finance-after"
+          roles_snapshot > "$work/roles-after"
+          referential_check >/dev/null
+          profiles_snapshot > "$work/profiles-after"
+          cmp "$work/profiles-before" "$work/profiles-after"
+          cmp "$work/counts-before" "$work/counts-after"
+          cmp "$work/finance-before" "$work/finance-after"
+          cmp "$work/roles-before" "$work/roles-after"
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='Club' AND column_name IN ('primaryColor','secondaryColor')")" = 2
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM pg_enum e JOIN pg_type t ON e.enumtypid=t.oid WHERE t.typname='Role' AND e.enumlabel IN ('SUPER_ADMIN','CLUB_MANAGER')")" = 2
+          test "$(psql -XAt -v ON_ERROR_STOP=1 -c \
+            "SELECT count(*) FROM pg_constraint WHERE connamespace='public'::regnamespace AND NOT convalidated")" = 0
+          printf 'Isolated restore: PASS\nAll table counts: PASS\nFinance per-club counts and sums: PASS\nUser role distribution and per-user profiles/memberships: PASS\nConstraints and foreign-key orphan checks: PASS\nNew columns and enum values: PASS\n' >> evidence/RESULT.txt
+          printf 'Verified table count: %s\n' "$(wc -l < "$work/tables")" >> evidence/RESULT.txt
+          # No raw dumps, IDs, individual rows or financial totals in uploaded evidence.
+      - name: Upload encrypted backup and non-sensitive evidence only
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: v034-protected-isolated-rehearsal-${{ github.run_id }}
+          path: evidence/
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
