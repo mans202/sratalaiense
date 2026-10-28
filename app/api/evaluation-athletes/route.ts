@@ -6,7 +6,6 @@ import { currentClubScope } from '../../../lib/tenant-context';
 export async function GET() {
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
-  const enabled = multiClubEnabled();
   const scope = user.role === 'SUPER_ADMIN' ? null : await currentClubScope(user.id);
   if (user.role !== 'SUPER_ADMIN' && !scope) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
   const role = scope?.role ?? user.role;
