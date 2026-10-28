@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma, Role } from '@prisma/client';
 import { prisma } from '../../../../../lib/db';
-import { currentUser } from '../../../../../lib/session';
+import { sessionContext } from '../../../../../lib/session';
+import { currentClubScope } from '../../../../../lib/tenant-context';
 import { canAssignRole, canManageUser, mayChangeOwnAccess } from '../../../../../lib/user-admin-policy';
 
 const roles: Role[] = ['ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN'];
@@ -9,9 +10,13 @@ const select = { id: true, name: true, email: true, role: true, isActive: true }
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: NextRequest, { params }: Params) {
-  const actor = await currentUser();
-  if (!actor || !['ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(actor.role))
+  const session = await sessionContext();
+  const actor = session?.user;
+  if (!actor || !['SUPER_ADMIN','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(actor.role))
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  const global = actor.role === 'SUPER_ADMIN' && !session?.impersonator;
+  const scope = global ? null : await currentClubScope(actor.id);
+  if (!global && (!scope || !['ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role))) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
   const { id } = await params;
   if (!id || id.length > 100) return NextResponse.json({ error: 'Identificador inválido' }, { status: 400 });
   const body = await request.json().catch(() => null);
@@ -32,7 +37,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     changes.email = body.email.trim().toLowerCase();
   }
   if ('role' in body) {
-    if (!roles.includes(body.role) || !canAssignRole(actor.role, body.role))
+    if (!roles.includes(body.role) || !canAssignRole(scope?.role ?? actor.role, body.role))
       return NextResponse.json({ error: 'Perfil não permitido' }, { status: 403 });
     changes.role = body.role;
   }
@@ -45,7 +50,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     const user = await prisma.$transaction(async tx => {
       const target = await tx.user.findUnique({ where: { id }, select });
       if (!target) return null;
-      if (!canManageUser(actor.role, target.role) ||
+      if (scope && await tx.clubMembership.count({ where: { clubId: scope.clubId, userId: id, isActive: true } }) === 0) return null;
+      if (!canManageUser(scope?.role ?? actor.role, target.role) ||
           !mayChangeOwnAccess(actor.id, id, changes, target.role))
         throw new Error('FORBIDDEN');
       if (target.role === 'ADMIN' && (changes.role && changes.role !== 'ADMIN' || changes.isActive === false) && target.isActive) {
