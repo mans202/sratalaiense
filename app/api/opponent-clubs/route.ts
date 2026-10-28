@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
 import {currentUser,sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
-async function scopeFor(user:{id:string;role:string}){const session=await sessionContext();const globalAdmin=session?.user.id===user.id&&user.role==='ADMIN'&&!session.impersonator;return {globalAdmin,scope:globalAdmin?null:await currentClubScope(user.id)};}
+async function scopeFor(user:{id:string;role:string}){const session=await sessionContext();const globalAdmin=session?.user.id===user.id&&user.role === 'SUPER_ADMIN'&&!session.impersonator;return {globalAdmin,scope:globalAdmin?null:await currentClubScope(user.id)};}
 
 const permitted=(role:string)=>role==='ADMIN'||(role==='COORDINATOR' || role === 'ADMINISTRATIVE');
 function parse(b:any){const name=typeof b.name==='string'?b.name.trim():'';if(!name||name.length>120)throw Error('Nome inválido (máximo 120 caracteres).');const logo=b.logoDataUrl==null||b.logoDataUrl===''?null:b.logoDataUrl;if(logo!==null&&(typeof logo!=='string'||logo.length>350000||!/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(logo)))throw Error('Emblema inválido. Usa JPG, PNG ou WebP até 250 KB.');return {name,logoDataUrl:logo};}
