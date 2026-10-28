@@ -21,7 +21,8 @@ test('only SUPER_ADMIN may start impersonation, and the session can return to th
   const denied = await page.request.post('/api/auth/impersonate', { headers: { Origin: new URL(page.url()).origin }, form: { userId: 'test-coach' }, maxRedirects: 0 });
   expect(denied.status()).toBe(403);
   await page.goto('/__test__/session?role=SUPER_ADMIN');
-  for (const headers of [{}, { Origin: 'https://evil.example' }]) {
+  const rejectedOrigins: Record<string, string>[] = [{}, { Origin: 'https://evil.example' }];
+  for (const headers of rejectedOrigins) {
     const blocked = await page.request.post('/api/auth/impersonate', { headers, form: { userId: 'test-coach' }, maxRedirects: 0 });
     expect(blocked.status()).toBe(403);
   }
