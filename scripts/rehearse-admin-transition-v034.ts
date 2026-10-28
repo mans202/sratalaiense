@@ -14,7 +14,8 @@ ensure(database.hostname === 'restore' && database.port === '5432' &&
   database.pathname === '/restore_test' && database.username === 'restore_test',
   'ISOLATED_TARGET_REQUIRED');
 ensure(!process.env.SOURCE_DATABASE_URL && !process.env.BACKUP_PASSPHRASE, 'SOURCE_SECRETS_MUST_BE_UNSET');
-ensure(process.env.SRA_ADMIN_SELECTION === 'UNIQUE_ACTIVE_ADMIN', 'IDENTITY_SELECTION_REQUIRED');
+const selectedEmail = process.env.SRA_PRESERVE_ADMIN_EMAIL?.trim().toLowerCase();
+ensure(selectedEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(selectedEmail), 'CONFIRMED_ADMIN_EMAIL_REQUIRED');
 const prisma = new PrismaClient();
 function requiredEnvironment(name: string): string {
   const value = process.env[name];
@@ -28,10 +29,11 @@ let logFd: number | undefined;
 const pass = (text: string) => appendFileSync(result, text + ': PASS\n');
 async function main() {
   const usersBefore = await prisma.user.findMany({ orderBy: { id: 'asc' } });
-  const admins = usersBefore.filter(u => u.isActive && u.role === 'ADMIN');
-  ensure(admins.length === 1, 'EXACTLY_ONE_ACTIVE_ADMIN_REQUIRED');
+  const matchingUsers = usersBefore.filter(u => u.email.trim().toLowerCase() === selectedEmail);
+  ensure(matchingUsers.length === 1, 'EXACTLY_ONE_CONFIRMED_EMAIL_REQUIRED');
+  ensure(matchingUsers[0].isActive && matchingUsers[0].role === 'ADMIN', 'CONFIRMED_ACCOUNT_MUST_BE_ACTIVE_ADMIN');
   ensure(!usersBefore.some(u => u.isActive && u.role === 'SUPER_ADMIN'), 'EXISTING_GLOBAL_ADMIN_REQUIRES_REVIEW');
-  const selected = admins[0];
+  const selected = matchingUsers[0];
   // Fix the immutable ID in memory; never log email, ID, password hashes or rows.
   const membershipsBefore = await prisma.clubMembership.findMany({ orderBy: [{ clubId: 'asc' }, { userId: 'asc' }] });
   const invoke = (confirmation: string) => spawnSync(process.execPath,
@@ -53,7 +55,7 @@ async function main() {
     JSON.stringify(membershipsBefore), 'MEMBERSHIPS_UNCHANGED');
   appendFileSync(result, 'Selected immutable User.id SHA256: ' +
     createHash('sha256').update(selected.id).digest('hex') + '\n');
-  pass('Unique active ADMIN selected and preserved');
+  pass('Confirmed email resolved to one active ADMIN; immutable ID preserved');
   pass('Reviewed promotion script, confirmation guard and idempotence');
   pass('All user fields unchanged except selected role; memberships unchanged');
 

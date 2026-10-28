@@ -328,10 +328,10 @@ test("webhook signatures and duplicates are verified; worker endpoint is protect
     expect(response.status(), await response.text()).toBe(200);
   }
 });
-test("public upload rejects SVG and guardian access; no real email transport was called", async ({
+test("public upload rejects SVG and non-global administrators; no real email transport was called", async ({
   page,
 }) => {
-  await signIn(page);
+  await signIn(page, "SUPER_ADMIN");
   expect(
     (
       await page.request.post("/api/admin/public-images", {
@@ -347,6 +347,8 @@ test("public upload rejects SVG and guardian access; no real email transport was
       })
     ).status(),
   ).toBe(400);
+  await signIn(page, "ADMIN");
+  expect((await page.request.post("/api/admin/public-images", { headers: { "X-Sra-Public-Upload": "1" } })).status()).toBe(403);
   await signIn(page, "GUARDIAN");
   expect(
     (

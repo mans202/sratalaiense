@@ -1,10 +1,11 @@
+import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { createImpersonationSession, sessionContext } from '../../../../lib/session';
 
 export async function POST(req: NextRequest) {
   const origin = req.headers.get('origin');
-  if (origin !== req.nextUrl.origin) return NextResponse.json({ error: 'Origem inválida' }, { status: 403 });
+  if (!origin || !financeOriginAllowed(req)) return NextResponse.json({ error: 'Origem inválida' }, { status: 403 });
   const session = await sessionContext();
   if (!session || session.impersonator || session.user.role !== 'SUPER_ADMIN') return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const form = await req.formData().catch(() => null);
