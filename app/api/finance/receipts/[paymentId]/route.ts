@@ -21,7 +21,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ pa
 
     const payment = await prisma.financePayment.findUnique({
       where: { id: paymentId, ...(scope ? { clubId: scope.clubId } : {}) },
-      select: { receiptBlobPath: true, charge: { select: { athleteId: true } } },
+      select: { clubId: true, receiptBlobPath: true, charge: { select: { athleteId: true } } },
     });
     if (!payment || !payment.receiptBlobPath) return fail('Comprovativo não encontrado.', 404);
     if (!canManageFinance(scope?.role ?? user.role)) {
@@ -33,7 +33,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ pa
       if (!link) return fail('Comprovativo não encontrado.', 404);
     }
     const legacyPath = 'finance/receipts/' + paymentId + '/';
-    const tenantPath = scope ? 'finance/receipts/' + scope.clubId + '/' + paymentId + '/' : null;
+    const tenantPath = payment.clubId ? 'finance/receipts/' + payment.clubId + '/' + paymentId + '/' : null;
     if (!payment.receiptBlobPath.startsWith(legacyPath) && !(tenantPath && payment.receiptBlobPath.startsWith(tenantPath)))
       return fail('Comprovativo não encontrado.', 404);
     const token = process.env.FINANCE_PRIVATE_BLOB_READ_WRITE_TOKEN;
