@@ -88,12 +88,16 @@ export async function PUT(req: NextRequest) {
   if (role === 'ADMIN' && !(await authorized())) return denied();
   const [club, user] = await Promise.all([
     prisma.club.findUnique({ where: { id: clubId }, select: { id: true, isActive: true } }),
-    prisma.user.findUnique({ where: { id: userId }, select: { id: true, isActive: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { id: true, isActive: true, role: true } }),
   ]);
   if (!club || !club.isActive || !user || !user.isActive) return NextResponse.json({ error: 'Clube ou utilizador inválido.' }, { status: 404 });
   // Serialize membership changes for a club so two concurrent demotions cannot
   // independently pass the last-admin check. The lock is scoped to this transaction.
   return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+    const account = await tx.user.findUnique({ where: { id: userId }, select: { role: true } });
+    if (account?.role !== 'SUPER_ADMIN' && await tx.clubMembership.count({ where: { userId, clubId: { not: clubId } } }) > 0)
+      return NextResponse.json({ error: 'O utilizador já está associado a outro clube. Cada utilizador só pode pertencer a um clube.' }, { status: 409 });
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${clubId}))::text`;
     const previous = await tx.clubMembership.findUnique({ where: { clubId_userId: { clubId, userId } } });
     if (previous?.role === 'CLUB_MANAGER' && previous.isActive && (role !== 'CLUB_MANAGER' || isActive === false)) {
@@ -109,6 +113,7 @@ export async function PUT(req: NextRequest) {
       create: { clubId, userId, role, isActive: isActive ?? true },
       update: { role, ...(isActive === undefined ? {} : { isActive }) },
     });
+    if (account?.role !== 'SUPER_ADMIN') await tx.user.update({where:{id:userId},data:{role}});
     return NextResponse.json({ member });
   });
 }

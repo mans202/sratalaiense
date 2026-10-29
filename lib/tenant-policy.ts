@@ -5,7 +5,10 @@ export type ClubMembershipScope = Readonly<{ clubId: string; userId: string; rol
 /** Fail closed: never use a caller-supplied club ID as authorization. */
 export function resolveClubMembership(userId: string, requestedClubId: string, memberships: readonly ClubMembershipScope[]): ClubMembershipScope | null {
   if (!userId || !requestedClubId) return null;
-  return memberships.find(m => m.userId === userId && m.clubId === requestedClubId && m.isActive && m.role !== 'SUPER_ADMIN') ?? null;
+  const own = memberships.filter(m => m.userId === userId);
+  if (own.length !== 1) return null;
+  const member = own[0];
+  return member.clubId === requestedClubId && member.isActive && member.role !== 'SUPER_ADMIN' ? member : null;
 }
 
 /** Both parent and child records must belong to the resolved tenant. */
