@@ -12,11 +12,11 @@ type Params = { params: Promise<{ id: string }> };
 export async function PATCH(request: NextRequest, { params }: Params) {
   const session = await sessionContext();
   const actor = session?.user;
-  if (!actor || !['SUPER_ADMIN','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(actor.role))
+  if (!actor || !['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(actor.role))
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const global = actor.role === 'SUPER_ADMIN' && !session?.impersonator;
   const scope = global ? null : await currentClubScope(actor.id);
-  if (!global && (!scope || !['ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role))) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
+  if (!global && (!scope || !['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role))) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
   const { id } = await params;
   if (!id || id.length > 100) return NextResponse.json({ error: 'Identificador inválido' }, { status: 400 });
   const body = await request.json().catch(() => null);
