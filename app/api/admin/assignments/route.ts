@@ -4,13 +4,13 @@ import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 
 const denied = () => NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
-async function access() {
+async function access(edit = false) {
   const session = await sessionContext();
   if (!session || session.impersonator || !session.user.isActive) return null;
-  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null };
+  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true };
   const scope = await currentClubScope(session.user.id);
-  if (!scope || !['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(scope.role)) return null;
-  return { global: false, clubId: scope.clubId };
+  if (!scope || !(edit ? ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'] : ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN']).includes(scope.role)) return null;
+  return { global: false, clubId: scope.clubId, canEdit: ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(scope.role) };
 }
 export async function GET() {
   const scope = await access();
@@ -24,7 +24,7 @@ export async function GET() {
   return NextResponse.json({ memberships, coaches, users });
 }
 async function mutate(req: NextRequest, remove: boolean) {
-  const scope = await access();
+  const scope = await access(remove);
   if (!scope) return denied();
   const b = await req.json().catch(() => null);
   const teamId = typeof b?.teamId === 'string' ? b.teamId : '';
