@@ -24,7 +24,7 @@ export async function GET() {
   return NextResponse.json({ memberships, coaches, users });
 }
 async function mutate(req: NextRequest, remove: boolean) {
-  const scope = await access(true);
+  const scope = await access(remove);
   if (!scope) return denied();
   const b = await req.json().catch(() => null);
   const teamId = typeof b?.teamId === 'string' ? b.teamId : '';
