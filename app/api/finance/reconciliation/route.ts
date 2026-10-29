@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
-import { currentUser } from '../../../../lib/session';
+import { sessionContext } from '../../../../lib/session';
+import { currentClubScope } from '../../../../lib/tenant-context';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { canManageFinance } from '../../../../lib/finance-policy';
 import { normalizeBankReference, reconciliationInputValid } from '../../../../lib/finance-reconciliation';
@@ -14,16 +15,20 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
  */
 export async function POST(request: NextRequest) {
   try {
-    const user = await currentUser();
+    const session = await sessionContext();
+    const user = session?.user;
     if (!user) return fail('Não autenticado.', 401);
-    if (!canManageFinance(user.role) || !financeOriginAllowed(request))
+    const global = user.role === 'SUPER_ADMIN' && !session?.impersonator;
+    const scope = global ? null : await currentClubScope(user.id);
+    if (!global && (!scope || !canManageFinance(scope.role))) return fail('Clube não autorizado.', 403);
+    if (!financeOriginAllowed(request))
       return fail('Acesso negado.', 403);
     const body = await request.json().catch(() => null);
     if (!reconciliationInputValid(body)) return fail('Dados de reconciliação inválidos.', 400);
     const bankReference = normalizeBankReference(body.bankReference);
     const result = await prisma.$transaction(async tx => {
       const payment = await tx.financePayment.findUnique({
-        where: { id: body.paymentId },
+        where: { id: body.paymentId, ...(scope ? { clubId: scope.clubId } : {}) },
         select: { id: true, chargeId: true },
       });
       if (!payment) return 'NOT_FOUND';
@@ -31,7 +36,7 @@ export async function POST(request: NextRequest) {
       await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtext(${bankReference})::bigint)) AS lock_result`;
       await tx.$queryRaw`SELECT "id" FROM "FinanceCharge" WHERE "id" = ${payment.chargeId} FOR UPDATE`;
       const charge = await tx.financeCharge.findUnique({
-        where: { id: payment.chargeId },
+        where: { id: payment.chargeId, ...(scope ? { clubId: scope.clubId } : {}) },
         include: { payments: { select: { id: true, amountCents: true, method: true, reference: true, validationStatus: true } } },
       });
       if (!charge || charge.status === 'CANCELLED') return 'INVALID';
@@ -42,7 +47,7 @@ export async function POST(request: NextRequest) {
       // Preserve guardian-submitted references; never silently overwrite them.
       if (target.reference && normalizeBankReference(target.reference) !== bankReference) return 'REFERENCE';
       const alreadyMatched = await tx.financePayment.findFirst({
-        where: { id: { not: target.id }, method: 'BANK_TRANSFER', validationStatus: 'CONFIRMED', reference: { equals: bankReference, mode: 'insensitive' } },
+        where: { id: { not: target.id }, ...(scope ? { clubId: scope.clubId } : {}), method: 'BANK_TRANSFER', validationStatus: 'CONFIRMED', reference: { equals: bankReference, mode: 'insensitive' } },
         select: { id: true },
       });
       if (alreadyMatched) return 'DUPLICATE';

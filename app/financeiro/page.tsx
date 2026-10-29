@@ -53,7 +53,7 @@ export default function FinancePage() {
   const [guardianFile, setGuardianFile] = useState<File | null>(null);
   const [receiptPaymentId, setReceiptPaymentId] = useState('');
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
-  const manager = role === 'ADMIN' || role === 'COORDINATOR' || role === 'ADMINISTRATIVE';
+  const manager = role === 'SUPER_ADMIN' || role === 'CLUB_MANAGER' || role === 'ADMIN' || role === 'COORDINATOR' || role === 'ADMINISTRATIVE';
 
   useEffect(() => {
     let active = true;

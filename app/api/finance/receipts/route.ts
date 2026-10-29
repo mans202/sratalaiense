@@ -1,10 +1,10 @@
-import { currentClubScope, multiClubEnabled } from '../../../../lib/tenant-context';
+import { currentClubScope } from '../../../../lib/tenant-context';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { NextRequest, NextResponse } from 'next/server';
 import { put, del } from '@vercel/blob';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../../../lib/db';
-import { currentUser } from '../../../../lib/session';
+import { currentUser, sessionContext } from '../../../../lib/session';
 import { canManageFinance } from '../../../../lib/finance-policy';
 import { MAX_FINANCE_RECEIPT_BYTES, detectReceiptMime, receiptExtension } from '../../../../lib/finance-receipt';
 
@@ -15,8 +15,11 @@ export async function POST(request: NextRequest) {
   try {
     const user = await currentUser();
     if (!user) return fail('Não autenticado.', 401);
-    const scope = multiClubEnabled() ? await currentClubScope(user.id) : null;
-    if (multiClubEnabled() && !scope) return fail('Clube não autorizado.', 403);
+    const session = await sessionContext();
+    if (!session || session.impersonator) return fail('Acesso negado.', 403);
+    const global = user.role === 'SUPER_ADMIN';
+    const scope = global ? null : await currentClubScope(user.id);
+    if (!global && !scope) return fail('Clube não autorizado.', 403);
     if (!canManageFinance(scope?.role ?? user.role)) return fail('Acesso negado.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
     if (request.headers.get('x-sra-finance-upload') !== '1') return fail('Pedido não autorizado.', 403);

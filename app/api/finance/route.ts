@@ -11,7 +11,8 @@ import { canManageFinance, canViewAthleteFinance, validAmountCents } from '../..
 async function secureClubScope(userId:string){
  const session=await sessionContext();
  if(!session||session.user.id!==userId)return {allowed:false,scope:null};
- if(session.user.role==='ADMIN'&&!session.impersonator)return {allowed:true,scope:null};
+ if(session.impersonator)return {allowed:false,scope:null};
+ if(session.user.role==='SUPER_ADMIN')return {allowed:true,scope:null};
  const scope=await currentClubScope(userId);
  return {allowed:!!scope,scope};
 }
@@ -64,6 +65,7 @@ export async function POST(request: NextRequest) {
     const {scope,allowed} = await secureClubScope(user.id);
     if (!allowed) return fail('Clube não autorizado.', 403);
     if (!canManageFinance(scope?.role ?? user.role)) return fail('Acesso negado.', 403);
+    if (!scope && user.role !== 'SUPER_ADMIN') return fail('Clube obrigatório.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
     const key = request.headers.get('idempotency-key');
     if (!key || !/^[A-Za-z0-9_-]{8,100}$/.test(key)) return fail('Chave de cobrança obrigatória.', 400);

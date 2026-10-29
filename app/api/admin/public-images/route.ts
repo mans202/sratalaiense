@@ -11,7 +11,7 @@ import {
 } from "../../../../lib/public-image-policy";
 export async function POST(req: NextRequest) {
   const user = await currentUser();
-  if (!user || user.role !== "ADMIN")
+  if (!user || user.role !== "SUPER_ADMIN")
     return NextResponse.json(
       {
         error: "Apenas administradores podem publicar imagens institucionais.",

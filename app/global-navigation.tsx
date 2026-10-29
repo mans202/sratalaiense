@@ -26,9 +26,9 @@ export default async function GlobalNavigation() {
   const session = await sessionContext(),
     user = session?.user;
   const users =
-    user?.role === "ADMIN" && !session?.impersonator
+    user?.role === "SUPER_ADMIN" && !session?.impersonator
       ? await prisma.user.findMany({
-          where: { role: { not: "ADMIN" } },
+          where: { role: { not: "SUPER_ADMIN" } },
           select: { id: true, name: true, email: true, role: true },
           orderBy: { email: "asc" },
         })
@@ -68,7 +68,7 @@ export default async function GlobalNavigation() {
               />
             </>
           )}
-          {user && ["GUARDIAN", "ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user.role) && (
+          {user && ["GUARDIAN", "SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user.role) && (
             <NavItem
               href="/meus-atletas"
               icon="athletes"
@@ -79,7 +79,7 @@ export default async function GlobalNavigation() {
               }
             />
           )}
-          {user && ["ADMIN", "COORDINATOR", "ADMINISTRATIVE", "COACH"].includes(user.role) && (
+          {user && ["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE", "COACH"].includes(user.role) && (
             <>
               <div className="sidebar-heading">GESTÃO DESPORTIVA</div>
               <NavItem href="/dashboard" icon="dashboard" label="Dashboard" />
@@ -106,14 +106,14 @@ export default async function GlobalNavigation() {
               />
             </>
           )}
-          {user && ["ADMIN", "COORDINATOR", "ADMINISTRATIVE", "GUARDIAN"].includes(user.role) && (
+          {user && ["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE", "GUARDIAN"].includes(user.role) && (
             <>
               <div className="sidebar-heading">FINANCEIRO</div>
               <NavItem href="/financeiro" icon="finance" label={user.role === "GUARDIAN" ? "Os meus pagamentos" : "Cobranças e pagamentos"} />
               {user.role !== "GUARDIAN" && <><NavItem href="/financeiro/validacoes" icon="finance" label="Validar pagamentos" /><NavItem href="/financeiro/relatorios" icon="finance" label="Relatórios financeiros" /></>}
             </>
           )}
-          {["ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user?.role || "") && (
+          {["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user?.role || "") && (
             <>
               <div className="sidebar-heading">ADMINISTRAÇÃO</div>
               <NavItem
@@ -121,7 +121,7 @@ export default async function GlobalNavigation() {
                 icon="teams"
                 label="Atletas e equipas"
               />
-              {user?.role === "ADMIN" && !session?.impersonator && <NavItem href="/admin/clubes" icon="teams" label="Clubes" />}
+              {user?.role === "SUPER_ADMIN" && !session?.impersonator && <NavItem href="/admin/clubes" icon="teams" label="Clubes" />}
               <NavItem
                 href="/admin/utilizadores"
                 icon="users"
@@ -171,7 +171,7 @@ export default async function GlobalNavigation() {
           </form>
         </aside>
       )}
-      {user?.role === "ADMIN" && !session?.impersonator && users.length > 0 && (
+      {user?.role === "SUPER_ADMIN" && !session?.impersonator && users.length > 0 && (
         <form
           className="impersonation-picker"
           action="/api/auth/impersonate"

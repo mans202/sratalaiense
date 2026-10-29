@@ -8,7 +8,7 @@ import {parseMatch,parseMatchPlayer} from '../../../lib/match-validation';
 async function secureClubScope(userId:string){
  const session=await sessionContext();
  if(!session||session.user.id!==userId)return {allowed:false,scope:null};
- if(session.user.role==='ADMIN'&&!session.impersonator)return {allowed:true,scope:null};
+ if(session.user.role === 'SUPER_ADMIN'&&!session.impersonator)return {allowed:true,scope:null};
  const scope=await currentClubScope(userId);
  return {allowed:!!scope,scope};
 }
@@ -17,12 +17,12 @@ async function access(teamId:string,write:boolean){
  const {scope,allowed}=await secureClubScope(user.id);
  if(!allowed)return false;
  const role=scope?.role??user.role;
- if(!['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return false;
+ if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return false;
  if(scope){
   const team=await prisma.team.findFirst({where:{id:teamId,clubId:scope.clubId},select:{id:true}});
   if(!team)return false;
  }
- if(['ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role))return true;
+ if(['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role))return true;
  return !!(await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId,userId:user.id}}}));
 }
 export async function GET(req:NextRequest){
@@ -30,7 +30,7 @@ export async function GET(req:NextRequest){
  const {scope,allowed}=await secureClubScope(user.id);
  if(!allowed)return NextResponse.json({error:'Clube não autorizado'},{status:403});
  const role=scope?.role??user.role;
- if(!['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return NextResponse.json({error:'Acesso negado'},{status:403});
+ if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return NextResponse.json({error:'Acesso negado'},{status:403});
  const teamId=req.nextUrl.searchParams.get('teamId')||'';
  const teams=await prisma.team.findMany({where:{...(scope?{clubId:scope.clubId}:{}),...(role==='COACH'?{coaches:{some:{userId:user.id}}}:{})},orderBy:[{season:'desc'},{name:'asc'}]});
  const allowedTeamIds=teams.map(t=>t.id);

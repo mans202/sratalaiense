@@ -1,22 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../lib/db';
-import { currentUser } from '../../../lib/session';
-import { canAccessAthlete } from '../../../lib/sports-policy';
+import { currentUser, sessionContext } from '../../../lib/session';
+import { currentClubScope } from '../../../lib/tenant-context';
 
 export async function GET(req: NextRequest) {
  const user=await currentUser();
- if(!user || !['ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role)) return NextResponse.json({error:'Acesso negado'},{status:403});
+ if(!user || !['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role)) return NextResponse.json({error:'Acesso negado'},{status:403});
+ const session=await sessionContext();
+ const globalAdmin=user.role==='SUPER_ADMIN'&&!session?.impersonator;
+ const scope=globalAdmin?null:await currentClubScope(user.id);
+ if(!globalAdmin&&!scope)return NextResponse.json({error:'Clube não autorizado'},{status:403});
+ const role=scope?.role??user.role;
+ if(!['SUPER_ADMIN','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return NextResponse.json({error:'Acesso negado'},{status:403});
  const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
  if(!athleteId) return NextResponse.json({error:'Atleta obrigatório'},{status:400});
  const athlete=await prisma.athlete.findUnique({
-  where:{id:athleteId},
-  select:{id:true,name:true,photoDataUrl:true,memberships:{select:{team:{select:{id:true,name:true,season:true,coaches:{select:{userId:true}}}}}}}
+  where:{id:athleteId,...(scope?{clubId:scope.clubId}:{})},
+  select:{id:true,name:true,photoDataUrl:true,memberships:{where:scope?{team:{clubId:scope.clubId}}:{},select:{team:{select:{id:true,name:true,season:true,coaches:{select:{userId:true}}}}}}}
  });
  if(!athlete)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
- if(!canAccessAthlete(user,athlete.memberships.flatMap(m=>m.team.coaches.map(c=>c.userId))))
+ if(role==='COACH'&&!athlete.memberships.some(m=>m.team.coaches.some(c=>c.userId===user.id)))
   return NextResponse.json({error:'Acesso negado'},{status:403});
  const evaluations=await prisma.evaluation.findMany({
-  where:{athleteId,...(['ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(user.role)?{}:{OR:[{status:'PUBLISHED'},{authorId:user.id}]})},
+  where:{athleteId,...(scope?{team:{clubId:scope.clubId}}:{}),...(['SUPER_ADMIN','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(role)?{}:{OR:[{status:'PUBLISHED'},{authorId:user.id}]})},
   select:{id:true,status:true,createdAt:true,author:{select:{name:true}},team:{select:{name:true,season:true}},scores:{select:{criterion:true,score:true}}},
   orderBy:{createdAt:'asc'}
  });

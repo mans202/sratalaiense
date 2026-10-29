@@ -8,6 +8,8 @@ datasource db {
 }
 
 enum Role {
+  SUPER_ADMIN
+  CLUB_MANAGER
   ADMIN
   COORDINATOR
   ADMINISTRATIVE
@@ -529,6 +531,8 @@ model Club {
   phone String? @db.VarChar(50)
   website String? @db.VarChar(250)
   logoUrl String? @db.Text
+  primaryColor String @default("#165DAD") @db.VarChar(7)
+  secondaryColor String @default("#F5B301") @db.VarChar(7)
   isActive Boolean @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

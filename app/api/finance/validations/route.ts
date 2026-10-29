@@ -1,15 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { prisma } from '../../../../lib/db';
-import { currentUser } from '../../../../lib/session';
+import { sessionContext } from '../../../../lib/session';
+import { currentClubScope } from '../../../../lib/tenant-context';
 import { canValidateFinancePayment } from '../../../../lib/finance-policy';
 
 export async function GET() {
-  const user = await currentUser();
+  const session = await sessionContext();
+  const user = session?.user;
+  const globalAdmin = user?.role === 'SUPER_ADMIN' && !session?.impersonator;
+  const scope = user && !globalAdmin ? await currentClubScope(user.id) : null;
+  if (user && !globalAdmin && (!scope || !canValidateFinancePayment(scope.role))) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
   if (!user) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-  if (!canValidateFinancePayment(user.role)) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
+  if (!canValidateFinancePayment(globalAdmin ? user.role : scope!.role)) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
   const payments = await prisma.financePayment.findMany({
-    where: { validationStatus: 'PENDING' },
+    where: { validationStatus: 'PENDING', ...(scope ? { clubId: scope.clubId } : {}) },
     select: { id: true, amountCents: true, paidAt: true, method: true, reference: true,
       charge: { select: { id: true, description: true, period: true, athlete: { select: { id: true, name: true } } } },
       submittedBy: { select: { name: true, email: true } },
@@ -21,9 +26,13 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  const user = await currentUser();
+  const session = await sessionContext();
+  const user = session?.user;
   if (!user) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-  if (!canValidateFinancePayment(user.role) || !financeOriginAllowed(request))
+  const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
+  const scope = globalAdmin ? null : await currentClubScope(user.id);
+  if (!globalAdmin && (!scope || !canValidateFinancePayment(scope.role))) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
+  if (!financeOriginAllowed(request))
     return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
   const body = await request.json().catch(() => null);
   if (!body || typeof body.paymentId !== 'string' || !['CONFIRMED', 'REJECTED'].includes(body.decision))
@@ -33,10 +42,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Indica o motivo da rejeição.' }, { status: 400 });
   try {
     const result = await prisma.$transaction(async tx => {
-      const payment = await tx.financePayment.findUnique({ where: { id: body.paymentId }, select: { chargeId: true } });
+      const payment = await tx.financePayment.findFirst({ where: { id: body.paymentId, ...(scope ? { clubId: scope.clubId } : {}) }, select: { chargeId: true } });
       if (!payment) return 'NOT_FOUND';
       await tx.$queryRaw`SELECT "id" FROM "FinanceCharge" WHERE "id" = ${payment.chargeId} FOR UPDATE`;
-      const charge = await tx.financeCharge.findUnique({ where: { id: payment.chargeId },
+      const charge = await tx.financeCharge.findUnique({ where: { id: payment.chargeId, ...(scope ? { clubId: scope.clubId } : {}) },
         include: { payments: { select: { id: true, amountCents: true, validationStatus: true } } } });
       if (!charge || charge.status === 'CANCELLED') return 'INVALID';
       const target = charge.payments.find(p => p.id === body.paymentId);

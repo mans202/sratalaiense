@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { currentUser } from '../../../../lib/session';
+import { sessionContext } from '../../../../lib/session';
+import { currentClubScope } from '../../../../lib/tenant-context';
 import { canManageFinance } from '../../../../lib/finance-policy';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { prisma } from '../../../../lib/db';
@@ -7,9 +8,13 @@ import { suggestBankMatches } from '../../../../lib/finance-bank-matching';
 import { previewBankStatementCsv } from '../../../../lib/finance-bank-csv';
 
 export async function POST(request: NextRequest) {
-  const user = await currentUser();
+  const session = await sessionContext();
+  const user = session?.user;
   if (!user) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-  if (!canManageFinance(user.role) || !financeOriginAllowed(request))
+  const global = user.role === 'SUPER_ADMIN' && !session?.impersonator;
+  const scope = global ? null : await currentClubScope(user.id);
+  if (!global && (!scope || !canManageFinance(scope.role))) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
+  if (!financeOriginAllowed(request))
     return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
   const size = Number(request.headers.get('content-length') || 0);
   if (size > 512_000) return NextResponse.json({ error: 'O ficheiro excede 512 KB.' }, { status: 413 });
@@ -17,7 +22,7 @@ export async function POST(request: NextRequest) {
   try {
     const preview = previewBankStatementCsv(csv);
     const pending = await prisma.financePayment.findMany({
-      where: { validationStatus: 'PENDING', method: 'BANK_TRANSFER' },
+      where: { validationStatus: 'PENDING', method: 'BANK_TRANSFER', ...(scope ? { clubId: scope.clubId } : {}) },
       select: { id: true, amountCents: true, reference: true,
         charge: { select: { description: true, athlete: { select: { name: true } } } } },
       take: 200,

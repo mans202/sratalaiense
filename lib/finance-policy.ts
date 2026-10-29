@@ -1,6 +1,6 @@
-export type FinanceRole = 'ADMIN' | 'COORDINATOR' | 'ADMINISTRATIVE' | 'COACH' | 'GUARDIAN';
+export type FinanceRole = 'SUPER_ADMIN' | 'CLUB_MANAGER' | 'ADMIN' | 'COORDINATOR' | 'ADMINISTRATIVE' | 'COACH' | 'GUARDIAN';
 export function canManageFinance(role: string): boolean {
-  return role === 'ADMIN' || role === 'COORDINATOR' || role === 'ADMINISTRATIVE';
+  return role === 'SUPER_ADMIN' || role === 'CLUB_MANAGER' || role === 'ADMIN' || role === 'COORDINATOR' || role === 'ADMINISTRATIVE';
 }
 export function canViewAthleteFinance(role: string, linkedAthleteIds: readonly string[], athleteId: string): boolean {
   return canManageFinance(role) || (role === 'GUARDIAN' && linkedAthleteIds.includes(athleteId));

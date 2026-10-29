@@ -4,13 +4,14 @@ import { uploadClubLogo } from '../../../../lib/club-logo-upload';
 import { sessionContext } from '../../../../lib/session';
 import { prisma } from '../../../../lib/db';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
+import { canAccessClub } from '../../../../lib/club-authorization-v034';
 
 export const runtime = 'nodejs';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function POST(request: NextRequest) {
   const session = await sessionContext();
-  if (!session || session.impersonator || session.user.role !== 'ADMIN') return fail('Acesso reservado ao administrador global.', 403);
+  if (!session || session.impersonator) return fail('Acesso negado.', 403);
   if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
   const token = process.env.SRA_PUBLIC_BLOB_READ_WRITE_TOKEN || process.env.BLOB_READ_WRITE_TOKEN;
   if (!token || token === process.env.FINANCE_PRIVATE_BLOB_READ_WRITE_TOKEN) return fail('Armazenamento público não configurado.', 503);
@@ -21,8 +22,10 @@ export async function POST(request: NextRequest) {
     const file = form.get('file');
     if (typeof clubId !== 'string' || !(file instanceof File) || file.size < 1 || file.size > 512 * 1024)
       return fail('Clube e imagem até 512 KB obrigatórios.', 400);
-    const club = await prisma.club.findUnique({ where: { id: clubId }, select: { id: true } });
-    if (!club) return fail('Clube inexistente.', 404);
+    const memberships = await prisma.clubMembership.findMany({ where: { userId: session.user.id, isActive: true, club: { isActive: true } }, select: { clubId: true, role: true, isActive: true } });
+    if (!canAccessClub({ id: session.user.id, role: session.user.role, isActive: session.user.isActive, memberships }, clubId, 'manage_brand')) return fail('Sem permissão para o emblema deste clube.', 403);
+    const club = await prisma.club.findUnique({ where: { id: clubId }, select: { id: true, isActive: true } });
+    if (!club || (!club.isActive && session.user.role !== 'SUPER_ADMIN')) return fail('Clube inexistente.', 404);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const isPng = bytes.length > 8 && [137,80,78,71,13,10,26,10].every((v,i) => bytes[i] === v);
     const isJpeg = bytes.length > 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;

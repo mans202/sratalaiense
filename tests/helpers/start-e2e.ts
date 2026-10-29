@@ -71,11 +71,13 @@ async function main() {
       ),
     );
   });
+  await db.prisma.user.create({ data: { id: "test-club-manager", email: "club-manager@example.invalid", name: "QA Gestor Clube", role: "CLUB_MANAGER" } });
   await db.prisma.user.create({ data: { id: "test-administrative", email: "administrative@example.invalid", name: "QA Administrativo", role: "ADMINISTRATIVE" } });
   // Tenant authorization is always enforced, including with the rollout flag OFF.
   // Seed explicit memberships in this disposable test database before browser sessions.
   await db.prisma.clubMembership.createMany({ data: [
     { userId: "test-admin", clubId: "sra-legacy-club", role: "ADMIN" },
+    { userId: "test-club-manager", clubId: "sra-legacy-club", role: "CLUB_MANAGER" },
     { userId: "test-coordinator", clubId: "sra-legacy-club", role: "COORDINATOR" },
     { userId: "test-administrative", clubId: "sra-legacy-club", role: "ADMINISTRATIVE" },
     { userId: "test-coach", clubId: "sra-legacy-club", role: "COACH" },
@@ -85,6 +87,7 @@ async function main() {
   if (process.env.SRA_MULTICLUB_ENABLED === "true") {
     const clubA = "sra-legacy-club", clubB = "synthetic-club-b";
     await db.prisma.club.create({ data: { id: clubB, slug: "synthetic-b", name: "Synthetic B" } });
+    await db.prisma.user.create({ data: { id: "test-b-guardian", email: "guardian-b@example.invalid", name: "QA Guardian B", role: "GUARDIAN" } });
     await db.prisma.clubMembership.upsert({
       where: { clubId_userId: { clubId: clubA, userId: "test-admin" } },
       create: { userId: "test-admin", clubId: clubA, role: "ADMIN" },
@@ -95,6 +98,7 @@ async function main() {
       { userId: "test-coordinator", clubId: clubB, role: "GUARDIAN" },
       { userId: "test-coach", clubId: clubA, role: "COACH" },
       { userId: "test-guardian", clubId: clubA, role: "GUARDIAN" },
+      { userId: "test-b-guardian", clubId: clubB, role: "GUARDIAN" },
     ], skipDuplicates: true });
     await db.prisma.teamMembership.deleteMany({ where: { teamId: { in: ["team-a", "team-b"] } } });
     await db.prisma.team.update({ where: { id: "team-a" }, data: { clubId: clubA } });
@@ -117,6 +121,8 @@ async function main() {
       { id: "training-a", teamId: "team-a", clubId: clubA, startsAt: new Date("2026-11-01"), durationMinutes: 90 },
       { id: "training-b", teamId: "team-b", clubId: clubB, startsAt: new Date("2026-11-01"), durationMinutes: 90 },
     ] });
+    await db.prisma.financeCharge.create({ data: { id: "tenant-charge-b", clubId: clubB, athleteId: "athlete-b", description: "Synthetic B only", amountCents: 500, dueAt: new Date("2026-10-28T12:00:00Z"), status: "OPEN" } });
+    await db.prisma.financePayment.create({ data: { id: "tenant-payment-b", clubId: clubB, chargeId: "tenant-charge-b", amountCents: 200, method: "BANK_TRANSFER", paidAt: new Date(), validationStatus: "PENDING", recordedById: "test-admin", submittedById: "test-b-guardian" } });
   }
   // The rollout-OFF fixture also needs a tenant on its seeded team and athletes.
   // Preserve the composite team/announcement FK instead of bypassing isolation.
@@ -132,8 +138,11 @@ async function main() {
     where: { clubId: null, OR: [{ teamId: null }, { team: { clubId: "sra-legacy-club" } }] },
     data: { clubId: "sra-legacy-club" },
   });
+  await db.prisma.user.create({ data: { id: "test-super-admin", email: "super-admin@example.invalid", name: "QA Global", role: "SUPER_ADMIN" } });
   const roles: Record<string, string> = {
+    SUPER_ADMIN: "test-super-admin",
     ADMIN: "test-admin",
+    CLUB_MANAGER: "test-club-manager",
     COORDINATOR: "test-coordinator",
     ADMINISTRATIVE: "test-administrative",
     COACH: "test-coach",
@@ -171,11 +180,11 @@ async function main() {
       if (url.pathname === "/__test__/pending-bank-transfer" && req.method === "POST") {
         const reference = "BANK-" + randomUUID().slice(0, 12);
         const charge = await db.prisma.financeCharge.create({
-          data: { athleteId: "athlete-a", description: "Transferência QA " + reference,
+          data: { clubId: "sra-legacy-club", athleteId: "athlete-a", description: "Transferência QA " + reference,
             amountCents: 2500, dueAt: new Date("2026-10-08T12:00:00Z"), status: "OPEN" },
         });
         const payment = await db.prisma.financePayment.create({
-          data: { chargeId: charge.id, amountCents: 2500, method: "BANK_TRANSFER",
+          data: { clubId: "sra-legacy-club", chargeId: charge.id, amountCents: 2500, method: "BANK_TRANSFER",
             paidAt: new Date(), reference: null, validationStatus: "PENDING",
             recordedById: "test-admin", submittedById: "test-guardian" },
         });

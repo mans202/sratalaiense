@@ -2,15 +2,14 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { currentUser } from '../../../../lib/session';
 import { canManageFinance } from '../../../../lib/finance-policy';
-import { currentClubScope, multiClubEnabled } from '../../../../lib/tenant-context';
+import { currentClubScope } from '../../../../lib/tenant-context';
 
 export async function GET() {
   try {
     const user = await currentUser();
     if (!user) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-    const enabled = multiClubEnabled();
-    const scope = enabled ? await currentClubScope(user.id) : null;
-    if (enabled && !scope) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
+    const scope = user.role === 'SUPER_ADMIN' ? null : await currentClubScope(user.id);
+    if (user.role !== 'SUPER_ADMIN' && !scope) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
     const role = scope?.role ?? user.role;
     if (role !== 'GUARDIAN' && !canManageFinance(role))
       return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });

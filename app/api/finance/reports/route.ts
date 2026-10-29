@@ -1,25 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
-import { currentUser } from '../../../../lib/session';
+import { currentUser, sessionContext } from '../../../../lib/session';
 import { canManageFinance } from '../../../../lib/finance-policy';
+import { currentClubScope } from '../../../../lib/tenant-context';
 import { financeReportRows } from '../../../../lib/finance-report';
 
 export async function GET(request: NextRequest) {
   try {
     const user = await currentUser();
     if (!user) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
-    if (!canManageFinance(user.role)) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
+    const session = await sessionContext();
+    if (!session || session.impersonator) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
+    const global = user.role === 'SUPER_ADMIN';
+    const scope = global ? null : await currentClubScope(user.id);
+    if (!global && !scope) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
+    if (!canManageFinance(scope?.role ?? user.role)) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
     const season = request.nextUrl.searchParams.get('season');
     if (season && !/^\d{4}\/\d{4}$/.test(season))
       return NextResponse.json({ error: 'Época inválida.' }, { status: 400 });
     const charges = await prisma.financeCharge.findMany({
-      where: season ? { recurrence: { season } } : {},
+      where: { ...(season ? { recurrence: { season } } : {}), ...(scope ? { clubId: scope.clubId } : {}) },
       select: {
         id: true, athleteId: true, description: true, period: true, amountCents: true,
         dueAt: true, status: true, recurrenceId: true,
         athlete: { select: { name: true } },
         recurrence: { select: { season: true } },
-        payments: { select: { amountCents: true, validationStatus: true } },
+        payments: { ...(scope ? { where: { clubId: scope.clubId } } : {}), select: { amountCents: true, validationStatus: true } },
       },
       orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
       take: 5000,
