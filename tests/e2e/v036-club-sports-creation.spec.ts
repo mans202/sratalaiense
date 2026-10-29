@@ -10,12 +10,20 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   expect(teamResponse.status()).toBe(201);
   const {team}=await teamResponse.json();
   expect(team.clubId).toBe('sra-legacy-club');
-  const athleteResponse=await page.request.post('/api/admin/athletes',{data:{name:unique,photoDataUrl:null,clubId:'forged-club'}});
+  await page.getByLabel('Nome completo',{exact:true}).fill(unique);
+  const [athleteResponse]=await Promise.all([
+   page.waitForResponse(r=>r.url().endsWith('/api/admin/athletes')&&r.request().method()==='POST'),
+   page.getByRole('button',{name:'Registar atleta',exact:true}).click()
+  ]);
   expect(athleteResponse.status()).toBe(201);
   const {athlete}=await athleteResponse.json();
   expect(athlete.clubId).toBe('sra-legacy-club');
   expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:team.id,targetId:athlete.id}})).status()).toBe(200);
   expect((await page.request.post('/api/admin/assignments',{data:{kind:'coach',teamId:team.id,targetId:'test-coach'}})).status()).toBe(200);
+  await page.getByRole('tab',{name:'Equipas',exact:true}).click();
+  await expect(page.getByRole('button',{name:'+ Criar equipa',exact:true})).toBeEnabled();
+  await page.getByRole('tab',{name:'Associações',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Associar atleta',exact:true})).toBeVisible();
   const assignments=await (await page.request.get('/api/admin/assignments')).json();
   expect(assignments.memberships).toContainEqual(expect.objectContaining({teamId:team.id,athleteId:athlete.id}));
   if(role==='COACH'||role==='GUARDIAN'){
