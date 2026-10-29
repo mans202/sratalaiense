@@ -14,3 +14,14 @@ test('administrator can manage roles but cannot revoke own access', () => {
   assert.equal(mayChangeOwnAccess('a', 'a', { role: 'COACH' }, 'ADMIN'), false);
   assert.equal(mayChangeOwnAccess('a', 'b', { isActive: false }, 'ADMIN'), true);
 });
+
+test('club manager can create and manage local roles without granting global or club manager access', () => {
+  for (const role of ['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'] as const) {
+    assert.equal(canAssignRole('CLUB_MANAGER', role), true);
+    assert.equal(canManageUser('CLUB_MANAGER', role), true);
+  }
+  assert.equal(canAssignRole('CLUB_MANAGER','SUPER_ADMIN'), false);
+  assert.equal(canAssignRole('CLUB_MANAGER','CLUB_MANAGER'), false);
+  assert.equal(canManageUser('CLUB_MANAGER','SUPER_ADMIN'), false);
+  assert.equal(canManageUser('CLUB_MANAGER','CLUB_MANAGER'), false);
+});
