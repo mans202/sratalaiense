@@ -11,10 +11,11 @@ test('tenant scope denies forged club and inactive membership', () => {
   assert.equal(resolveClubMembership('user-2', 'club-b', memberships), null);
   assert.equal(resolveClubMembership('user-1', '', memberships), null);
 });
-test('same user has independent permissions in different clubs', () => {
-  const admin = resolveClubMembership('user-1', 'club-a', memberships);
+test('scope only resolves a unique association', () => {
+  const admin = resolveClubMembership('user-1', 'club-a', [memberships[0]]);
   const guardian = resolveClubMembership('user-1', 'club-b', memberships);
   assert.equal(canManageClubFinance(admin), true);
+  assert.equal(guardian, null);
   assert.equal(canManageClubFinance(guardian), false);
   assert.equal(sameClub(admin, 'club-a', 'club-a'), true);
   assert.equal(sameClub(admin, 'club-a', 'club-b'), false);

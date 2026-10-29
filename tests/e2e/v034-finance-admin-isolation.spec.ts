@@ -57,7 +57,7 @@ test.describe('v0.34 administrative and financial tenant authorization', () => {
     await page.goto('/__test__/session?role=ADMIN&club=A');
     expect((await page.request.post('/api/finance/activate-month')).status()).toBe(403);
     expect((await page.request.patch('/api/admin/users/test-b-guardian', { data: { name: 'Should never change' } })).status()).toBe(404);
-    expect((await page.request.patch('/api/admin/users/test-coordinator', { data: { name: 'Shared account must stay unchanged' } })).status()).toBe(409);
+    expect((await page.request.patch('/api/admin/users/test-coordinator', { data: { name: 'Local coordinator may be edited' } })).status()).toBe(200);
   });
 
   test('club A guardian cannot submit a receipt against club B charge', async ({ page }) => {

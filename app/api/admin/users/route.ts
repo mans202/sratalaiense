@@ -4,7 +4,7 @@ import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { sendPasswordSetup } from '../../../../lib/password-reset';
 import { canAssignRole } from '../../../../lib/user-admin-policy';
-const roles = ['ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'] as const;
+const roles = ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'] as const;
 export async function GET() {
   const session=await sessionContext();
   if(!session)return NextResponse.json({error:'Acesso negado'},{status:403});
@@ -15,10 +15,11 @@ export async function GET() {
     return NextResponse.json({error:'Acesso negado'},{status:403});
   const users=await prisma.user.findMany({
     where:scope?{clubMemberships:{some:{clubId:scope.clubId,isActive:true}}}:{},
-    select:{id:true,email:true,name:true,role:true,isActive:true,createdAt:true},
+    select:{id:true,email:true,name:true,role:true,isActive:true,createdAt:true,clubMemberships:{select:{clubId:true}}},
     orderBy:{createdAt:'desc'},
   });
-  return NextResponse.json({users,viewerRole:globalAdmin?'SUPER_ADMIN':scope!.role,viewerId:user.id});
+  const clubs = await prisma.club.findMany({ where: globalAdmin ? {isActive:true} : {id:scope!.clubId,isActive:true}, select:{id:true,name:true},orderBy:{name:'asc'} });
+  return NextResponse.json({clubs,users,viewerRole:globalAdmin?'SUPER_ADMIN':scope!.role,viewerId:user.id});
 }
 export async function POST(request: NextRequest) {
   const session = await sessionContext();
@@ -28,12 +29,14 @@ export async function POST(request: NextRequest) {
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const role = body?.role;
+  const clubId = typeof body?.clubId === 'string' ? body.clubId : '';
+  if (!clubId || !await prisma.club.findFirst({where:{id:clubId,isActive:true}})) return NextResponse.json({error:'Seleciona um clube ativo'},{status:400});
   if (!email.includes('@') || email.length > 254 || name.length > 120 || !roles.includes(role) || !canAssignRole(admin.role, role))
     return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 });
   const exists = await prisma.user.findUnique({ where: { email } });
   if (exists) return NextResponse.json({ error: 'Utilizador já existe' }, { status: 409 });
-  const user = await prisma.user.create({ data: { email, name, role } });
+  const user = await prisma.user.create({ data: { email, name, role, clubMemberships: {create:{clubId,role}} } });
   try { await sendPasswordSetup(user.id, email); }
-  catch { await prisma.user.delete({ where: { id: user.id } }); return NextResponse.json({ error: 'Não foi possível enviar o convite' }, { status: 503 }); }
+  catch { await prisma.$transaction([prisma.clubMembership.deleteMany({where:{userId:user.id}}),prisma.user.delete({ where: { id: user.id } })]); return NextResponse.json({ error: 'Não foi possível enviar o convite' }, { status: 503 }); }
   return NextResponse.json({ id: user.id }, { status: 201 });
 }

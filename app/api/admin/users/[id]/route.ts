@@ -61,6 +61,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         const count = await tx.user.count({ where: { role: 'ADMIN', isActive: true } });
         if (count <= 1) throw new Error('LAST_ADMIN');
       }
+      if (changes.role) await tx.clubMembership.updateMany({where:{userId:id},data:{role:changes.role}});
       return tx.user.update({ where: { id }, data: changes, select });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (!user) return NextResponse.json({ error: 'Utilizador não encontrado' }, { status: 404 });

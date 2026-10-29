@@ -4,7 +4,7 @@ import { canAccessClub, sameClub, type ClubAction, type TenantActor } from './cl
 /** Resolve membership from the database, never from a caller-controlled role or club. */
 export async function resolveTenantActor(user: { id: string; role: TenantActor['role']; isActive: boolean }): Promise<TenantActor> {
   const memberships = await prisma.clubMembership.findMany({
-    where: { userId: user.id, isActive: true, club: { isActive: true } },
+    where: { userId: user.id },
     select: { clubId: true, role: true, isActive: true },
   });
   return { ...user, memberships };

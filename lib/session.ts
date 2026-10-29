@@ -27,6 +27,10 @@ export async function sessionContext() {
     if (!payload.sub) return null;
     const user = await prisma.user.findUnique({ where: { id: payload.sub }, select: { id: true, name: true, email: true, role: true, isActive: true } });
     if (!user || !user.isActive) return null;
+    if (user.role !== 'SUPER_ADMIN') {
+      const memberships = await prisma.clubMembership.findMany({ where: { userId: user.id }, include: { club: { select: { isActive: true } } } });
+      if (memberships.length !== 1 || !memberships[0].isActive || !memberships[0].club.isActive) return null;
+    }
     const impersonatorId = typeof payload.impersonatorId === 'string' ? payload.impersonatorId : null;
     if (!impersonatorId) return { user, impersonator: null };
     if (impersonatorId === user.id || user.role === 'SUPER_ADMIN') return null;

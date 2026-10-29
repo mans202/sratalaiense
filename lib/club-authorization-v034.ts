@@ -20,6 +20,7 @@ const CLUB_ACTIONS: Readonly<Record<ClubRole, readonly ClubAction[]>> = {
 export function canAccessClub(actor: TenantActor | null | undefined, clubId: string | null | undefined, action: ClubAction): boolean {
   if (!actor?.isActive || !clubId) return false;
   if (actor.role === "SUPER_ADMIN") return true;
+  if (actor.memberships.length !== 1) return false;
   const membership = actor.memberships.find(m => m.clubId === clubId && m.isActive);
   if (!membership) return false;
   // A club membership can never grant global authority.
