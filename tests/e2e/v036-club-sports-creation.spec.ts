@@ -34,6 +34,11 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:'team-a',targetId:'athlete-b'}})).status()).toBe(403);
   expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:'team-b',targetId:'athlete-a'}})).status()).toBe(404);
   expect((await page.request.post('/api/admin/assignments',{data:{kind:'coach',teamId:'team-b',targetId:'test-coach'}})).status()).toBe(404);
-  for(const endpoint of ['athletes','teams','assignments']) expect((await page.request.get('/api/admin/'+endpoint)).status()).toBe(200);
+  const athletes=await (await page.request.get('/api/admin/athletes')).json();
+  expect(athletes.athletes.some((a:{id:string})=>a.id==='athlete-b')).toBe(false);
+  const teams=await (await page.request.get('/api/admin/teams')).json();
+  expect(teams.teams.some((t:{id:string})=>t.id==='team-b')).toBe(false);
+  const assignments=await (await page.request.get('/api/admin/assignments')).json();
+  expect(assignments.memberships.some((m:{teamId:string})=>m.teamId==='team-b')).toBe(false);
  });
 }
