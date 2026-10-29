@@ -19,7 +19,7 @@ export async function GET() {
   return NextResponse.json({teams});
 }
 export async function POST(req:NextRequest) {
-  const scope=await access();
+  const scope=await access(true);
   if(!scope) return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const name=typeof b?.name==='string'?b.name.trim():'';
