@@ -1,0 +1,71 @@
+name: SRA v0.34 authorized production migration and administrator
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type APPLY-V034-PRODUCTION'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: sra-production-prisma-migrations
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY-V034-PRODUCTION'
+    runs-on: ubuntu-24.04
+    environment: production-db
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 8e41cc393341cfe26a6d975e0d260d1a51741d6a
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --no-audit --no-fund
+      - name: Apply only rehearsed migration and promote only confirmed account
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          node --input-type=module <<'JS'
+          import { PrismaClient } from '@prisma/client';
+          import { createHash } from 'node:crypto';
+          import { readdirSync, readFileSync } from 'node:fs';
+          import { spawnSync } from 'node:child_process';
+          const p = new PrismaClient();
+          const check = (ok, message) => { if (!ok) throw new Error(message); };
+          try {
+            const users = await p.user.findMany({orderBy:{id:'asc'}});
+            const selected = users.filter(u => u.email.trim().toLowerCase() === 'mans202+sra@gmail.com');
+            check(selected.length === 1 && selected[0].isActive && selected[0].role === 'ADMIN', 'Account preflight failed');
+            const id = selected[0].id;
+            check(createHash('sha256').update(id).digest('hex') === 'bd8d93d3777d770b2b71534ff2211a36d112a00c9828d262b2be56f5f8c4fb40', 'Rehearsal ID mismatch');
+            const migration = '20261027193000_v034_club_roles_branding';
+            const sql = readFileSync('prisma/migrations/'+migration+'/migration.sql');
+            check(createHash('sha256').update(sql).digest('hex') === '9fb380521d0c678a87d9cb83c5ea9784a77a5ee2d9a59741a4ffe6b401e98049', 'Migration checksum mismatch');
+            const ledger = await p.$queryRawUnsafe('SELECT migration_name, finished_at, rolled_back_at FROM "_prisma_migrations"');
+            check(!ledger.some(r=>!r.finished_at && !r.rolled_back_at), 'Unfinished migration');
+            const applied = new Set(ledger.filter(r=>r.finished_at&&!r.rolled_back_at).map(r=>r.migration_name));
+            const pending = readdirSync('prisma/migrations',{withFileTypes:true}).filter(e=>e.isDirectory()&&!applied.has(e.name)).map(e=>e.name);
+            check(pending.length === 1 && pending[0] === migration, 'Unexpected pending migrations');
+            const memberships = JSON.stringify(await p.clubMembership.findMany({orderBy:[{clubId:'asc'},{userId:'asc'}]}));
+            const finance = async () => JSON.stringify(await p.$queryRawUnsafe('SELECT "clubId",count(*)::text,sum("amountCents")::text FROM "FinanceCharge" GROUP BY "clubId" ORDER BY "clubId"')) + JSON.stringify(await p.$queryRawUnsafe('SELECT "clubId",count(*)::text,sum("amountCents")::text FROM "FinancePayment" GROUP BY "clubId" ORDER BY "clubId"'));
+            const beforeFinance = await finance();
+            const tables = await p.$queryRawUnsafe("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations' ORDER BY tablename");
+            const counts = async () => { const out=[]; for(const {tablename:t} of tables) out.push([t,String((await p.$queryRawUnsafe('SELECT count(*)::text AS n FROM public."'+t.replaceAll('"','""')+'"'))[0].n)]); return JSON.stringify(out); };
+            const beforeCounts = await counts();
+            console.log('Account hash, SQL hash, pending migration and data preflight: PASS');
+            check(spawnSync(process.execPath,['scripts/migrate-reviewed.cjs'],{stdio:'inherit'}).status === 0,'Migration failed');
+            check(JSON.stringify(await p.user.findMany({orderBy:{id:'asc'}}))===JSON.stringify(users),'Migration changed users');
+            check(spawnSync(process.execPath,['--import','tsx','scripts/promote-super-admin-v034.ts'],{env:{...process.env,SRA_PRESERVE_ADMIN_USER_ID:id,SRA_CONFIRM_ADMIN_PROMOTION:id},stdio:'inherit'}).status===0,'Promotion failed');
+            const after = await p.user.findMany({orderBy:{id:'asc'}});
+            check(after.find(u=>u.id===id)?.role==='SUPER_ADMIN','Promotion verification failed');
+            check(JSON.stringify(after.map(u=>u.id===id?{...u,role:'ADMIN'}:u))===JSON.stringify(users),'Unexpected user changes');
+            check(JSON.stringify(await p.clubMembership.findMany({orderBy:[{clubId:'asc'},{userId:'asc'}]}))===memberships,'Membership changed');
+            check(await finance()===beforeFinance && await counts()===beforeCounts,'Data preservation failed');
+            console.log('v0.34 production migration, selected SUPER_ADMIN, all app-table counts, financial totals and other user fields: PASS');
+          } catch(e) { console.error('Production release stopped: '+(e.message?.includes('failed')||e.message?.includes('mismatch')||e.message?.includes('changed')||e.message?.includes('migration')?e.message:'protected diagnostic suppressed')); process.exitCode=1; } finally { await p.$disconnect(); }
+          JS
