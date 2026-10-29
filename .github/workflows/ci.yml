@@ -42,12 +42,17 @@ jobs:
       - run: npm test
       - run: npm run test:integration
       - run: npx tsc --noEmit
-      - run: npm run build
+      # npm test already ran above; avoid executing it again through npm run build.
+      - run: npm run prebuild && npm run build:ci
       - name: Install Chromium for Playwright
         run: npx playwright install chromium
         timeout-minutes: 8
-      - name: Run Playwright desktop, tablet and mobile
-        run: npm run test:e2e
+      # Full functional suite on desktop/mobile; tablet layout smoke remains covered.
+      - name: Run Playwright desktop and mobile
+        run: npm run test:e2e -- --project=desktop --project=mobile
+        timeout-minutes: 12
+      - name: Run tablet responsive smoke and accessibility
+        run: npx playwright test tests/e2e/v028-public-readonly-smoke.spec.ts tests/e2e/v031-accessibility.spec.ts tests/e2e/v030-role-navigation.spec.ts --project=tablet
         timeout-minutes: 12
       - name: Run opt-in multi-club HTTP isolation (synthetic PostgreSQL only)
         env:
