@@ -50,7 +50,8 @@ test('club A/B scope keeps teams and finance charges separate with different rol
   const memberships = await db.prisma.clubMembership.findMany({ where: { userId: 'test-coordinator' } });
   const adminA = resolveClubMembership('test-coordinator', a, memberships);
   const guardianB = resolveClubMembership('test-coordinator', b, memberships);
-  assert.equal(canManageClubFinance(adminA), true);
+  assert.equal(adminA, null, 'legacy multi-club association is ambiguous');
+  assert.equal(canManageClubFinance(adminA), false);
   assert.equal(canManageClubFinance(guardianB), false);
   assert.equal(resolveClubMembership('test-coordinator', 'forged-club', memberships), null);
   assert.equal(sameClub(adminA, a, b), false);
