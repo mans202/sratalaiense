@@ -34,7 +34,7 @@ export async function GET(){
  return NextResponse.json({athletes,guardians,canEdit:scope.canEdit});
 }
 export async function POST(req:NextRequest){
- const scope=await access(true);if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
+ const scope=await access();if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
  try{
   const b=await req.json();const p=parseProfile(b,true);const ids=p.guardianIds||[];
   if(scope.global)return NextResponse.json({error:'Seleciona um clube para criar o atleta.'},{status:400});
