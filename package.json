@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "npm test && next build --webpack",
+    "build:ci": "next build --webpack",
     "test": "node --import tsx --test --test-concurrency=1 tests/*.test.ts",
     "start": "next start",
     "postinstall": "prisma generate",
