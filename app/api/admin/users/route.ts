@@ -11,7 +11,7 @@ export async function GET() {
   const {user,impersonator}=session;
   const globalAdmin=user.role==='SUPER_ADMIN'&&!impersonator;
   const scope=globalAdmin?null:await currentClubScope(user.id);
-  if(!globalAdmin&&(!scope||!['ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role)))
+  if(!globalAdmin&&(!scope||!['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role)))
     return NextResponse.json({error:'Acesso negado'},{status:403});
   const users=await prisma.user.findMany({
     where:scope?{clubMemberships:{some:{clubId:scope.clubId,isActive:true}}}:{},
@@ -24,14 +24,19 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await sessionContext();
   const admin = session?.user;
-  if (!admin || session?.impersonator || admin.role !== 'SUPER_ADMIN') return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  if (!admin) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  const globalAdmin = admin.role === 'SUPER_ADMIN' && !session?.impersonator;
+  const scope = globalAdmin ? null : await currentClubScope(admin.id);
+  if (!globalAdmin && (!scope || !['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role))) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const body = await request.json().catch(() => null);
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const role = body?.role;
-  const clubId = typeof body?.clubId === 'string' ? body.clubId : '';
+  const requestedClubId = typeof body?.clubId === 'string' ? body.clubId : '';
+  if (!globalAdmin && requestedClubId && requestedClubId !== scope!.clubId) return NextResponse.json({error:'Clube não autorizado'},{status:403});
+  const clubId = globalAdmin ? requestedClubId : scope!.clubId;
   if (!clubId || !await prisma.club.findFirst({where:{id:clubId,isActive:true}})) return NextResponse.json({error:'Seleciona um clube ativo'},{status:400});
-  if (!email.includes('@') || email.length > 254 || name.length > 120 || !roles.includes(role) || !canAssignRole(admin.role, role))
+  if (!email.includes('@') || email.length > 254 || name.length > 120 || !roles.includes(role) || !canAssignRole(globalAdmin ? 'SUPER_ADMIN' : scope!.role, role))
     return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 });
   const exists = await prisma.user.findUnique({ where: { email } });
   if (exists) return NextResponse.json({ error: 'Utilizador já existe' }, { status: 409 });
