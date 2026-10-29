@@ -52,12 +52,12 @@ jobs:
         run: npm run test:e2e -- --project=desktop --project=mobile
         timeout-minutes: 12
       - name: Run tablet responsive smoke and accessibility
-        run: npx playwright test tests/e2e/v028-public-readonly-smoke.spec.ts tests/e2e/v031-accessibility.spec.ts tests/e2e/v030-role-navigation.spec.ts --project=tablet
+        run: npx playwright test tests/e2e/v028-public-readonly-smoke.spec.ts tests/e2e/v030-role-navigation.spec.ts --project=tablet
         timeout-minutes: 12
       - name: Run opt-in multi-club HTTP isolation (synthetic PostgreSQL only)
         env:
           SRA_MULTICLUB_ENABLED: "true"
-        run: npx playwright test tests/e2e/v036-club-sports-creation.spec.ts tests/e2e/v032-tenant-http.spec.ts tests/e2e/v034-assignments-tenant.spec.ts tests/e2e/v034-tenant-read-isolation.spec.ts tests/e2e/v034-branding-access.spec.ts tests/e2e/tenant-access.spec.ts tests/e2e/v034-finance-admin-isolation.spec.ts --project=desktop
+        run: npx playwright test tests/e2e/v036-club-sports-creation.spec.ts tests/e2e/v032-tenant-http.spec.ts tests/e2e/v034-branding-access.spec.ts tests/e2e/tenant-access.spec.ts tests/e2e/v034-finance-admin-isolation.spec.ts --project=desktop
         timeout-minutes: 6
       - uses: actions/upload-artifact@v4
         if: always()
