@@ -3,13 +3,13 @@ import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 
-async function access() {
+async function access(edit = false) {
  const session = await sessionContext();
  if (!session || session.impersonator || !session.user.isActive) return null;
- if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null };
+ if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true };
  const scope = await currentClubScope(session.user.id);
- if (!scope || !['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role)) return null;
- return { global: false, clubId: scope.clubId };
+ if (!scope || !(edit ? ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'] : ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN']).includes(scope.role)) return null;
+ return { global: false, clubId: scope.clubId, canEdit: ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(scope.role) };
 }
 const include={memberships:{include:{team:true}},guardians:{include:{user:{select:{id:true,name:true,email:true}}}}} as const;
 function parseProfile(b:any,requiredName:boolean){
@@ -31,7 +31,7 @@ async function guardianValid(ids:string[],clubId:string){if(!ids.length)return t
 export async function GET(){
  const scope=await access();if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
  const [athletes,guardians]=await Promise.all([prisma.athlete.findMany({where:scope.global?{}:{clubId:scope.clubId!},include,orderBy:{name:'asc'}}),prisma.user.findMany({where:{role:'GUARDIAN',...(scope.global?{}:{clubMemberships:{some:{clubId:scope.clubId!,isActive:true}}})},select:{id:true,name:true,email:true},orderBy:{email:'asc'}})]);
- return NextResponse.json({athletes,guardians});
+ return NextResponse.json({athletes,guardians,canEdit:scope.canEdit});
 }
 export async function POST(req:NextRequest){
  const scope=await access();if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
@@ -44,7 +44,7 @@ export async function POST(req:NextRequest){
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400});}
 }
 export async function PATCH(req:NextRequest){
- const scope=await access();if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
+ const scope=await access(true);if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
  try{
   const b=await req.json();const id=typeof b?.id==='string'?b.id:'';
   if(!id)return NextResponse.json({error:'Atleta inválido'},{status:400});
