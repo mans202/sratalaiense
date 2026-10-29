@@ -99,7 +99,7 @@ jobs:
           SELECT count(*) FILTER (WHERE n>1) AS non_global_users_with_multiple_clubs,
                  count(*) FILTER (WHERE n=0 AND active) AS active_non_global_users_without_club
           FROM (SELECT u.id,u."isActive" AS active,count(m."clubId") AS n FROM "User" u LEFT JOIN "ClubMembership" m ON m."userId"=u.id WHERE u.role<>'SUPER_ADMIN' GROUP BY u.id,u."isActive") s;
-          DO $ BEGIN
+          DO $$ BEGIN
             IF EXISTS (SELECT u.id FROM "User" u LEFT JOIN "ClubMembership" m ON m."userId"=u.id WHERE u.role<>'SUPER_ADMIN' GROUP BY u.id,u."isActive" HAVING count(m."clubId")>1 OR (u."isActive" AND count(m."clubId")=0))
             THEN RAISE EXCEPTION 'CLUB_ASSOCIATION_AMBIGUITY: duplicate associations or active users without a club'; END IF;
           END $$;
