@@ -79,9 +79,14 @@ export default async function GlobalNavigation() {
               }
             />
           )}
-          {user && ["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE", "COACH"].includes(user.role) && (
+          {user && (
             <>
               <div className="sidebar-heading">GESTÃO DESPORTIVA</div>
+              <NavItem href="/admin/desporto" icon="teams" label="Atletas e equipas" />
+            </>
+          )}
+          {user && ["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE", "COACH"].includes(user.role) && (
+            <>
               <NavItem href="/dashboard" icon="dashboard" label="Dashboard" />
               <NavItem
                 href="/jogos"
@@ -113,7 +118,6 @@ export default async function GlobalNavigation() {
               {user.role !== "GUARDIAN" && <><NavItem href="/financeiro/validacoes" icon="finance" label="Validar pagamentos" /><NavItem href="/financeiro/relatorios" icon="finance" label="Relatórios financeiros" /></>}
             </>
           )}
-          {user && <NavItem href="/admin/desporto" icon="teams" label="Atletas e equipas" />}
           {["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user?.role || "") && (
             <>
               <div className="sidebar-heading">ADMINISTRAÇÃO</div>
