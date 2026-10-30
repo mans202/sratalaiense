@@ -72,3 +72,15 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   ]) expect((await page.request.post('/api/admin/assignments',{data})).status()).toBe(400);
  });
 }
+
+for(const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN']){
+ test(role+' validates invalid sports season in UI',async({page})=>{
+  await page.goto('/__test__/session?role='+role);
+  await page.goto('/admin/desporto');
+  await page.getByRole('tab',{name:'Equipas',exact:true}).click();
+  await page.getByLabel('Época', {exact:true}).fill('2026/2028');
+  await expect(page.getByRole('button',{name:'+ Criar equipa',exact:true})).toBeDisabled();
+  await page.getByLabel('Época',{exact:true}).fill('2026/2027');
+  await expect(page.getByRole('button',{name:'+ Criar equipa',exact:true})).toBeEnabled();
+ });
+}
