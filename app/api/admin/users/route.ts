@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
    if (scope && requestedClubId && requestedClubId !== scope.clubId) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
    const clubId = scope?.clubId ?? requestedClubId;
   if (!clubId || !await prisma.club.findFirst({where:{id:clubId,isActive:true}})) return NextResponse.json({error:'Seleciona um clube ativo'},{status:400});
-  if (!email.includes('@') || email.length > 254 || name.length > 120 || !roles.includes(role) || !canAssignRole(scope?.role ?? admin.role, role))
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || name.length < 2 || name.length > 120 || !roles.includes(role) || !canAssignRole(scope?.role ?? admin.role, role))
     return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 });
   const exists = await prisma.user.findUnique({ where: { email } });
   if (exists) return NextResponse.json({ error: 'Utilizador já existe' }, { status: 409 });
