@@ -50,3 +50,13 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   expect(assignments.memberships.some((m:{teamId:string})=>m.teamId==='team-b')).toBe(false);
  });
 }
+
+for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN']) {
+ test(role+' rejects invalid sports seasons without creating teams', async ({page}) => {
+  await page.goto('/__test__/session?role='+role);
+  for (const season of ['2026/2026','2026/2028','2027/2026','2026-2027']) {
+   const response=await page.request.post('/api/admin/teams',{data:{name:'Invalid season',season}});
+   expect(response.status(),season).toBe(400);
+  }
+ });
+}
