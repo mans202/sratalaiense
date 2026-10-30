@@ -24,7 +24,7 @@ function parseProfile(b:any,requiredName:boolean){
  const photoDataUrl=b?.photoDataUrl===null||b?.photoDataUrl===''?null:b?.photoDataUrl;
  if(photoDataUrl!==null&&(typeof photoDataUrl!=='string'||photoDataUrl.length>350000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(photoDataUrl)))throw Error('Fotografia inválida. Usa JPG, PNG ou WebP até 250 KB.');
  const guardianIds=b?.guardianIds;
- if(guardianIds!==undefined&&(!Array.isArray(guardianIds)||guardianIds.length>10||guardianIds.some((id:unknown)=>typeof id!=='string'||id.length>100)))throw Error('Encarregados de educação inválidos.');
+ if(guardianIds!==undefined&&(!Array.isArray(guardianIds)||guardianIds.length>10||guardianIds.some((id:unknown)=>typeof id!=='string'||!id.trim()||id!==id.trim()||id.length>100)))throw Error('Encarregados de educação inválidos.');
  return {name,birthDate,licenseNumber:licenseNumber||null,biography:biography||null,jerseyNumber,photoDataUrl,guardianIds:guardianIds===undefined?undefined:[...new Set(guardianIds as string[])]};
 }
 async function guardianValid(ids:string[],clubId:string){if(!ids.length)return true;return await prisma.clubMembership.count({where:{clubId,userId:{in:ids},role:'GUARDIAN',isActive:true,club:{isActive:true},user:{isActive:true}}})===ids.length;}
@@ -46,8 +46,8 @@ export async function POST(req:NextRequest){
 export async function PATCH(req:NextRequest){
  const scope=await access(true);if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
  try{
-  const b=await req.json();const id=typeof b?.id==='string'?b.id:'';
-  if(!id)return NextResponse.json({error:'Atleta inválido'},{status:400});
+  const b=await req.json();const id=typeof b?.id==='string'?b.id.trim():'';
+  if(!id||id.length>100)return NextResponse.json({error:'Atleta inválido'},{status:400});
   const old=await prisma.athlete.findUnique({where:{id}});if(!old || (!scope.global && old.clubId!==scope.clubId))return NextResponse.json({error:'Atleta não encontrado'},{status:404});
   const p=parseProfile(b,true);const ids=p.guardianIds;
   if(ids&&(!old.clubId || !await guardianValid(ids,old.clubId)))return NextResponse.json({error:'Encarregado de educação não encontrado ou sem perfil GUARDIAN.'},{status:400});
