@@ -60,3 +60,15 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   }
  });
 }
+
+for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN']) {
+ test(role+' rejects malformed assignment identifiers without mutation',async({page})=>{
+  await page.goto('/__test__/session?role='+role);
+  for(const data of [
+   {kind:'athlete',teamId:'',targetId:'test-athlete'},
+   {kind:'athlete',teamId:'a'.repeat(101),targetId:'test-athlete'},
+   {kind:'coach',teamId:'test-team',targetId:'b'.repeat(101)},
+   {kind:'invalid',teamId:'test-team',targetId:'test-athlete'}
+  ]) expect((await page.request.post('/api/admin/assignments',{data})).status()).toBe(400);
+ });
+}
