@@ -27,9 +27,9 @@ async function mutate(req: NextRequest, remove: boolean) {
   const scope = await access(remove);
   if (!scope) return denied();
   const b = await req.json().catch(() => null);
-  const teamId = typeof b?.teamId === 'string' ? b.teamId : '';
-  const targetId = typeof b?.targetId === 'string' ? b.targetId : '';
-  if (!teamId || !targetId || !['athlete', 'coach'].includes(b?.kind)) return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 });
+  const teamId = typeof b?.teamId === 'string' ? b.teamId.trim() : '';
+  const targetId = typeof b?.targetId === 'string' ? b.targetId.trim() : '';
+  if (!teamId || teamId.length > 100 || !targetId || targetId.length > 100 || !['athlete', 'coach'].includes(b?.kind)) return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 });
   const team = await prisma.team.findUnique({ where: { id: teamId }, select: { clubId: true } });
   if (!team || !team.clubId || (!scope.global && team.clubId !== scope.clubId)) return NextResponse.json({ error: 'Equipa não encontrada' }, { status: 404 });
   if (b.kind === 'coach') {
