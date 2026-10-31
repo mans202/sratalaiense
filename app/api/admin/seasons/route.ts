@@ -58,3 +58,18 @@ export async function PATCH(req: NextRequest) {
   });
   return NextResponse.json({ season: updated });
 }
+
+export async function DELETE(req: NextRequest) {
+  const scope = await scopeForSeasons();
+  if (!scope?.canWrite) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  const body = await req.json().catch(() => null);
+  const id = typeof body?.id === 'string' ? body.id : '';
+  if (!id) return NextResponse.json({ error: 'Época obrigatória' }, { status: 400 });
+  const season = await prisma.sportsSeason.findUnique({ where: { id }, select: { clubId: true, isActive: true } });
+  if (!season || (!scope.global && season.clubId !== scope.clubId)) return NextResponse.json({ error: 'Época não encontrada' }, { status: 404 });
+  if (season.isActive) return NextResponse.json({ error: 'Desativa a época antes de a eliminar' }, { status: 409 });
+  const used = await prisma.team.count({ where: { OR: [{ sportsSeasonId: id }, { clubId: season.clubId, season: (await prisma.sportsSeason.findUniqueOrThrow({ where: { id }, select: { label: true } })).label }] } });
+  if (used) return NextResponse.json({ error: 'Época com equipas ou histórico associado; não pode ser eliminada' }, { status: 409 });
+  await prisma.sportsSeason.delete({ where: { id } });
+  return NextResponse.json({ ok: true });
+}
