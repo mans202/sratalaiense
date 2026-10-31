@@ -14,7 +14,7 @@ test('v0.39 migration preserves historical team seasons and permits structured s
   const season = await db.prisma.sportsSeason.create({
     data: { clubId, label: '2026/2027', startsAt: new Date('2026-07-01'), endsAt: new Date('2027-06-30') },
   });
-  await db.prisma.team.update({ where: { id: historic.id }, data: { sportsSeasonId: season.id } });
+  await db.prisma.team.update({ where: { id: historic.id }, data: { sportsSeasonId: season.id, clubId } });
   const linked = await db.prisma.team.findUniqueOrThrow({ where: { id: historic.id } });
   assert.equal(linked.season, historic.season);
   assert.equal(linked.sportsSeasonId, season.id);
