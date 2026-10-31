@@ -19,6 +19,8 @@ export default function PlanningPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date().toISOString().slice(0,7));
+  const [selectedMicrocycle, setSelectedMicrocycle] = useState('');
+  const [trainingId, setTrainingId] = useState('');
   const [events, setEvents] = useState<{id:string;teamId:string;date:string;title:string;type:'training'|'game'}[]>([]);
   useEffect(() => {
     let alive = true;
@@ -90,6 +92,27 @@ export default function PlanningPage() {
       <ul aria-live="polite">{events.sort((a,b) => a.date.localeCompare(b.date)).map(e => <li key={e.type + e.id}><time dateTime={e.date}>{e.date}</time> — {e.title}</li>)}</ul>
       {!events.length && <p>Sem treinos ou jogos neste mês.</p>}
     </section>
+    {canWrite && cycles.some(c => c.kind === 'MICRO') && <section style={{ marginBottom: 24 }}>
+      <h2>Associar treino a microciclo</h2>
+      <p>Seleciona um treino existente e o microciclo correspondente. A API valida equipa, clube e datas.</p>
+      <label>Treino <select value={trainingId} onChange={e => setTrainingId(e.target.value)}><option value="">Selecionar treino</option>{events.filter(e => e.type === 'training').map(e => <option key={e.id} value={e.id}>{e.date} · {e.title}</option>)}</select></label>
+      <label>Microciclo <select value={selectedMicrocycle} onChange={e => setSelectedMicrocycle(e.target.value)}><option value="">Selecionar microciclo</option>{cycles.filter(c => c.kind === 'MICRO').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <button disabled={!trainingId || !selectedMicrocycle || busy} onClick={async () => {
+        setBusy(true); setError('');
+        try {
+          const existing = await fetch('/api/trainings?teamId=' + encodeURIComponent(teamId) + '&month=' + encodeURIComponent(calendarMonth));
+          if (!existing.ok) throw Error('Não foi possível consultar os treinos');
+          const data = await existing.json();
+          const training = (data.sessions || []).find((t: {id:string}) => t.id === trainingId);
+          if (!training) throw Error('Treino não encontrado');
+          const response = await fetch('/api/trainings', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...training, planningCycleId: selectedMicrocycle }) });
+          const result = await response.json();
+          if (!response.ok) throw Error(result.error || 'Não foi possível associar o treino');
+          setTrainingId(''); setSelectedMicrocycle('');
+        } catch(e) { setError(e instanceof Error ? e.message : 'Erro de ligação'); }
+        finally { setBusy(false); }
+      }}>Associar treino</button>
+    </section>}
     <h2>Ciclos da equipa</h2>
     {!loading && !cycles.length && <p>Sem ciclos registados. Cria um macrociclo para começar.</p>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 12 }}>
