@@ -100,7 +100,7 @@ export async function PATCH(req:NextRequest){
   const attendance=await prisma.trainingAttendance.upsert({where:{trainingId_athleteId:{trainingId:id,athleteId}},create:{trainingId:id,athleteId,present,participation,minutes,volumeValue,coachNotes:coachNotes||null,updatedById:ctx.user.id},update:{present,participation,minutes,volumeValue,coachNotes:coachNotes||null,updatedById:ctx.user.id}});
   return NextResponse.json({attendance});
  }
- const data=fields({...b,teamId:old.teamId});
+ const data=fields({...b,teamId:old.teamId,planningCycleId:b?.planningCycleId===undefined?old.planningCycleId:b.planningCycleId});
  const planningError=await validateTrainingCycle(old.teamId,data.planningCycleId,data.startsAt);if(planningError)return fail(planningError,400);
  const session=await prisma.trainingSession.update({where:{id},data});return NextResponse.json({session});
  }catch(e){return mutationError(e)}
