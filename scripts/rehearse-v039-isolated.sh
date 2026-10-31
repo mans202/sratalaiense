@@ -9,7 +9,7 @@ work_dir="$(mktemp -d)"
 trap 'rm -rf "$work_dir"' EXIT
 test "$(psql -XAt -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.\"SportsSeason\"') IS NULL")" = t
 test "$(psql -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_constraint WHERE connamespace='public'::regnamespace AND NOT convalidated")" = 0
-psql -XAt -v ON_ERROR_STOP=1 -c "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename" > "$work_dir/tables"
+psql -XAt -v ON_ERROR_STOP=1 -c "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations' ORDER BY tablename" > "$work_dir/tables"
 snapshot() {
   while IFS= read -r table_name; do
     escaped="${table_name//\"/\"\"}"
@@ -52,7 +52,7 @@ snapshot > "$work_dir/before"
 finance_snapshot > "$work_dir/finance-before"
 psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT "clubId", season, count(*) FROM "Team" GROUP BY "clubId", season ORDER BY "clubId", season' > "$work_dir/history-before"
 migration=prisma/migrations/20261031130000_v039_sports_seasons_foundation/migration.sql
-psql -X -v ON_ERROR_STOP=1 --single-transaction -f "$migration" >/dev/null
+DATABASE_URL="postgresql://restore_test:isolated_runner_only@restore:5432/restore_test" node scripts/migrate-reviewed.cjs
 snapshot > "$work_dir/after"
 finance_snapshot > "$work_dir/finance-after"
 psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT "clubId", season, count(*) FROM "Team" GROUP BY "clubId", season ORDER BY "clubId", season' > "$work_dir/history-after"
