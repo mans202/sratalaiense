@@ -27,7 +27,8 @@ export async function POST(req:NextRequest) {
   const season=typeof b?.season==='string'?b.season.trim():'';
   if(!name||name.length>100||!isValidSportsSeason(season)) return NextResponse.json({error:'Nome ou época inválidos (ex.: 2026/2027)'},{status:400});
   if (scope.global) return NextResponse.json({error:'Seleciona um clube para criar a equipa.'},{status:400});
-  const team=await prisma.team.create({data:{name,season,clubId:scope.clubId}});
+  const sportsSeason = await prisma.sportsSeason.findUnique({ where: { clubId_label: { clubId: scope.clubId!, label: season } } });
+  const team=await prisma.team.create({data:{name,season,clubId:scope.clubId,sportsSeasonId:sportsSeason?.id ?? null}});
   return NextResponse.json({team},{status:201});
 }
 export async function PATCH(req:NextRequest) {
@@ -40,5 +41,6 @@ export async function PATCH(req:NextRequest) {
   if(!id||!name||name.length>100||!isValidSportsSeason(season)) return NextResponse.json({error:'Dados inválidos'},{status:400});
   const found=await prisma.team.findUnique({where:{id}});
   if(!found || (!scope.global && found.clubId !== scope.clubId))return NextResponse.json({error:'Equipa não encontrada'},{status:404});
-  return NextResponse.json({team:await prisma.team.update({where:{id},data:{name,season}})});
+  const sportsSeason = found.clubId ? await prisma.sportsSeason.findUnique({ where: { clubId_label: { clubId: found.clubId, label: season } } }) : null;
+  return NextResponse.json({team:await prisma.team.update({where:{id},data:{name,season,sportsSeasonId:sportsSeason?.id ?? null}})});
 }
