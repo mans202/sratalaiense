@@ -18,6 +18,8 @@ export default function PlanningPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(new Date().toISOString().slice(0,7));
+  const [events, setEvents] = useState<{id:string;teamId:string;date:string;title:string;type:'training'|'game'}[]>([]);
   useEffect(() => {
     let alive = true;
     fetch('/api/admin/teams', { cache: 'no-store' }).then(async response => {
@@ -38,6 +40,18 @@ export default function PlanningPage() {
     }).catch(e => { if (alive) setError(e.message); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [teamId]);
+  useEffect(() => {
+    if (!teamId) { setEvents([]); return; }
+    let alive = true;
+    fetch('/api/trainings?teamId=' + encodeURIComponent(teamId) + '&month=' + encodeURIComponent(calendarMonth), { cache: 'no-store' })
+      .then(async response => { const data = await response.json(); if (!response.ok) throw Error(data.error || 'Calendário indisponível'); return data; })
+      .then(data => { if (alive) setEvents([
+        ...(data.sessions || []).map((x: {id:string;teamId:string;startsAt:string}) => ({id:x.id,teamId:x.teamId,date:x.startsAt.slice(0,10),title:'Treino',type:'training' as const})),
+        ...(data.games || []).map((x: {id:string;teamId:string;kickoff:string;opponent:string}) => ({id:x.id,teamId:x.teamId,date:x.kickoff.slice(0,10),title:'Jogo · '+x.opponent,type:'game' as const}))
+      ]); })
+      .catch(e => { if (alive) setError(e.message); });
+    return () => { alive = false; };
+  }, [teamId, calendarMonth]);
   async function create(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try {
@@ -70,6 +84,12 @@ export default function PlanningPage() {
       <label>Objetivos <textarea maxLength={3000} rows={3} value={objectives} onChange={e => setObjectives(e.target.value)} /></label>
       <button type="submit" disabled={busy}>{busy ? 'A guardar…' : 'Criar ciclo'}</button>
     </form>}
+    <section aria-label="Calendário desportivo" style={{ marginBottom: 24 }}>
+      <h2>Calendário de treinos e jogos</h2>
+      <label>Mês <input type="month" value={calendarMonth} onChange={e => setCalendarMonth(e.target.value)} /></label>
+      <ul aria-live="polite">{events.sort((a,b) => a.date.localeCompare(b.date)).map(e => <li key={e.type + e.id}><time dateTime={e.date}>{e.date}</time> — {e.title}</li>)}</ul>
+      {!events.length && <p>Sem treinos ou jogos neste mês.</p>}
+    </section>
     <h2>Ciclos da equipa</h2>
     {!loading && !cycles.length && <p>Sem ciclos registados. Cria um macrociclo para começar.</p>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 12 }}>
