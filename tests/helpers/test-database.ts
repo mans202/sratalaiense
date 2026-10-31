@@ -43,6 +43,8 @@ export async function createTestDatabase() {
   await client.query(await readFile('prisma/migrations/20261027193000_v034_club_roles_branding/migration.sql', 'utf8'));
   // v0.39 expand-only migration must precede any Prisma Team reads or writes.
   await client.query(await readFile('prisma/migrations/20261031130000_v039_sports_seasons_foundation/migration.sql', 'utf8'));
+  // v0.40 optional planning relation must exist before generated Prisma reads training sessions.
+  await client.query(await readFile('prisma/migrations/20261031210000_v040_sports_planning/migration.sql', 'utf8'));
   const migrationSnapshot = await client.query(
     `SELECT a.title,a.body,a.status,a."publishedAt",n."readAt",to_char(a."publishedAt",'YYYY-MM-DD HH24:MI') AS published_civil,to_char(n."readAt",'YYYY-MM-DD HH24:MI') AS read_civil,(SELECT count(*) FROM "EmailDelivery") AS emails FROM "Announcement" a JOIN "Notification" n ON n."announcementId"=a.id WHERE a.id='legacy-notice'`,
   );
