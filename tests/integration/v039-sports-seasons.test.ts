@@ -14,8 +14,10 @@ test('v0.39 migration preserves historical team seasons and permits structured s
   const season = await db.prisma.sportsSeason.create({
     data: { clubId, label: '2026/2027', startsAt: new Date('2026-07-01'), endsAt: new Date('2027-06-30') },
   });
-  await db.prisma.team.update({ where: { id: historic.id }, data: { sportsSeasonId: season.id, clubId } });
-  const linked = await db.prisma.team.findUniqueOrThrow({ where: { id: historic.id } });
+  const isolatedTeam = await db.prisma.team.create({ data: { id: 'season-qa-team', name: 'Season QA', season: historic.season, clubId } });
+  await db.prisma.team.update({ where: { id: isolatedTeam.id }, data: { sportsSeasonId: season.id } });
+  assert.deepEqual(await db.prisma.team.findUniqueOrThrow({ where: { id: historic.id } }), historic);
+  const linked = await db.prisma.team.findUniqueOrThrow({ where: { id: isolatedTeam.id } });
   assert.equal(linked.season, historic.season);
   assert.equal(linked.sportsSeasonId, season.id);
   await assert.rejects(db.prisma.sportsSeason.create({
@@ -33,7 +35,7 @@ test('v0.39 season uniqueness is per club, not global', async () => {
 });
 
 test('structured season rejects foreign club, null owner and mismatched historical label', async () => {
-  const team = await db.prisma.team.findUniqueOrThrow({ where: { id: 'team-a' } });
+  const team = await db.prisma.team.findUniqueOrThrow({ where: { id: 'season-qa-team' } });
   const other = await db.prisma.club.create({ data: { slug: 'foreign-season-owner', name: 'Foreign season owner' } });
   const foreignSeason = await db.prisma.sportsSeason.create({ data: {
     clubId: other.id, label: team.season, startsAt: new Date('2026-07-01'), endsAt: new Date('2027-06-30'),

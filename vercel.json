@@ -10,5 +10,19 @@
       ]
     }
   },
-  "crons": [{ "path": "/api/email/worker", "schedule": "0 7 * * *" }, { "path": "/api/finance/monthly-worker", "schedule": "0 1 1 * *" }]
+  "crons": [
+    {
+      "path": "/api/email/worker",
+      "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/finance/monthly-worker",
+      "schedule": "0 1 1 * *"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  }
 }
