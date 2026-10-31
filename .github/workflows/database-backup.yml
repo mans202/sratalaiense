@@ -104,9 +104,11 @@ jobs:
             "$GITHUB_SHA" "$GITHUB_RUN_ID" > backup/RESTORE_VERIFIED.txt
       - name: Rehearse v0.39 on isolated restored production copy
         if: inputs.rehearse_v039 == true
+        env:
+          REVIEWED_SHA: ${{ inputs.release_sha }}
         shell: bash
         run: |
-          export GITHUB_SHA="$(git rev-parse HEAD)"
+          export GITHUB_SHA="$REVIEWED_SHA"
           bash scripts/rehearse-v039-isolated.sh
       - name: Rehearse reviewed v0.23 migrations on isolated restore only
         if: inputs.rehearse_v023 == true
