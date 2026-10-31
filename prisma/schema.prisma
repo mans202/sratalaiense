@@ -79,6 +79,8 @@ model Team {
   id      String @id @default(cuid())
   name    String
   season  String
+  sportsSeasonId String?
+  sportsSeason SportsSeason? @relation(fields: [sportsSeasonId], references: [id], onDelete: Restrict)
   members TeamMembership[]
   coaches CoachAssignment[]
   evaluations Evaluation[]
