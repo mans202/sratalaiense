@@ -43,3 +43,18 @@ export async function POST(req: NextRequest) {
   const season = await prisma.sportsSeason.create({ data: { clubId, label, startsAt, endsAt } });
   return NextResponse.json({ season }, { status: 201 });
 }
+
+export async function PATCH(req: NextRequest) {
+  const scope = await scopeForSeasons();
+  if (!scope?.canWrite) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  const body = await req.json().catch(() => null);
+  const id = typeof body?.id === 'string' ? body.id : '';
+  if (!id || typeof body?.isActive !== 'boolean') return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 });
+  const existing = await prisma.sportsSeason.findUnique({ where: { id }, select: { clubId: true } });
+  if (!existing || (!scope.global && existing.clubId !== scope.clubId)) return NextResponse.json({ error: 'Época não encontrada' }, { status: 404 });
+  const updated = await prisma.$transaction(async tx => {
+    if (body.isActive) await tx.sportsSeason.updateMany({ where: { clubId: existing.clubId, isActive: true }, data: { isActive: false } });
+    return tx.sportsSeason.update({ where: { id }, data: { isActive: body.isActive } });
+  });
+  return NextResponse.json({ season: updated });
+}
