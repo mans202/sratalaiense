@@ -80,7 +80,7 @@ model Team {
   name    String
   season  String
   sportsSeasonId String?
-  sportsSeason SportsSeason? @relation(fields: [sportsSeasonId], references: [id], onDelete: Restrict)
+  sportsSeason SportsSeason? @relation(fields: [sportsSeasonId, clubId, season], references: [id, clubId, label], onDelete: Restrict)
   members TeamMembership[]
   coaches CoachAssignment[]
   evaluations Evaluation[]
@@ -553,6 +553,7 @@ model SportsSeason {
   club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
   teams Team[]
   @@unique([clubId, label])
+  @@unique([id, clubId, label])
   @@index([clubId, isActive])
 }
 

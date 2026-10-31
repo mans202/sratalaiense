@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   backup:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/v0.39-seasons-squads' && inputs.rehearse_v023 == false)
     runs-on: ubuntu-latest
     container: postgres:17-bookworm
     timeout-minutes: 30
@@ -33,6 +33,11 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     steps:
+      - name: Checkout exact reviewed workflow commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Check backup credentials
         shell: bash
         env:
@@ -82,6 +87,10 @@ jobs:
           (cd backup && sha256sum sra.dump.gpg > SHA256SUMS)
           printf 'Source commit: %s\nRun: %s\nEncrypted artifact decrypted byte-for-byte and restored successfully to isolated PostgreSQL 17 (provider-only prisma_postgres extension omitted from rehearsal, retained in archive).\n' \
             "$GITHUB_SHA" "$GITHUB_RUN_ID" > backup/RESTORE_VERIFIED.txt
+      - name: Rehearse v0.39 on isolated restored production copy
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/v0.39-seasons-squads'
+        shell: bash
+        run: bash scripts/rehearse-v039-isolated.sh
       - name: Rehearse reviewed v0.23 migrations on isolated restore only
         if: inputs.rehearse_v023 == true
         shell: bash
