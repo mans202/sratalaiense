@@ -22,7 +22,7 @@ async function teamAccess(ctx: NonNullable<Awaited<ReturnType<typeof scope>>>, t
 function parseDate(value: unknown) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(NaN);
   const date = new Date(value + 'T00:00:00.000Z');
-  return date.toISOString?.() && date.toISOString().slice(0, 10) === value ? date : new Date(NaN);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? date : new Date(NaN);
 }
 export async function GET(req: NextRequest) {
   const ctx = await scope();
