@@ -53,6 +53,16 @@ jobs:
         with:
           ref: ${{ inputs.release_sha }}
           persist-credentials: false
+      - name: Set up reviewed Node runtime without production credentials
+        if: inputs.rehearse_v039 == true
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install reviewed dependencies without production credentials
+        if: inputs.rehearse_v039 == true
+        env:
+          DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
+        run: npm ci --no-audit --no-fund
       - name: Check backup credentials
         shell: bash
         env:
