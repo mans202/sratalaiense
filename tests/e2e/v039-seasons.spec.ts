@@ -39,3 +39,14 @@ test('season list, activation and deletion cannot cross clubs', async ({ page })
   await page.goto('/__test__/session?role=SUPER_ADMIN');
   expect((await page.request.delete('/api/admin/seasons', { data: { id: season.id } })).status()).toBe(200);
 });
+
+test('season mutations reject foreign origins and form-compatible content types', async ({ page }) => {
+  await page.goto('/__test__/session?role=CLUB_MANAGER');
+  const before = (await (await page.request.get('/api/admin/seasons')).json()).seasons;
+  for (const method of ['POST', 'PATCH', 'DELETE']) {
+    const data = { label: '2085/2086', id: 'foreign', isActive: true };
+    expect((await page.request.fetch('/api/admin/seasons', { method, data, headers: { origin: 'https://attacker.invalid' } })).status()).toBe(403);
+    expect((await page.request.fetch('/api/admin/seasons', { method, data: JSON.stringify(data), headers: { 'content-type': 'text/plain' } })).status()).toBe(415);
+  }
+  expect((await (await page.request.get('/api/admin/seasons')).json()).seasons).toEqual(before);
+});

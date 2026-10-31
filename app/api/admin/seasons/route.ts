@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
+import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { isValidSportsSeason } from '../../../../lib/sports-season';
 
 const managers = ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'];
@@ -26,6 +27,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!financeOriginAllowed(req)) return NextResponse.json({ error: 'Origem não autorizada' }, { status: 403 });
+  if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return NextResponse.json({ error: 'JSON obrigatório' }, { status: 415 });
   const scope = await scopeForSeasons();
   if (!scope?.canWrite) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const body = await req.json().catch(() => null);
@@ -45,6 +48,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  if (!financeOriginAllowed(req)) return NextResponse.json({ error: 'Origem não autorizada' }, { status: 403 });
+  if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return NextResponse.json({ error: 'JSON obrigatório' }, { status: 415 });
   const scope = await scopeForSeasons();
   if (!scope?.canWrite) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const body = await req.json().catch(() => null);
@@ -60,6 +65,8 @@ export async function PATCH(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  if (!financeOriginAllowed(req)) return NextResponse.json({ error: 'Origem não autorizada' }, { status: 403 });
+  if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return NextResponse.json({ error: 'JSON obrigatório' }, { status: 415 });
   const scope = await scopeForSeasons();
   if (!scope?.canWrite) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const body = await req.json().catch(() => null);
