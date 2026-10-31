@@ -1,0 +1,45 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '../../../../lib/db';
+import { sessionContext } from '../../../../lib/session';
+import { currentClubScope } from '../../../../lib/tenant-context';
+import { isValidSportsSeason } from '../../../../lib/sports-season';
+
+const managers = ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'];
+
+async function scopeForSeasons() {
+  const session = await sessionContext();
+  if (!session || session.impersonator || !session.user.isActive) return null;
+  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null as string | null, canWrite: true };
+  const club = await currentClubScope(session.user.id);
+  if (!club) return null;
+  return { global: false, clubId: club.clubId as string | null, canWrite: managers.includes(club.role) };
+}
+
+export async function GET() {
+  const scope = await scopeForSeasons();
+  if (!scope) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  const seasons = await prisma.sportsSeason.findMany({
+    where: scope.global ? {} : { clubId: scope.clubId! },
+    orderBy: [{ startsAt: 'desc' }, { label: 'desc' }],
+  });
+  return NextResponse.json({ seasons, canWrite: scope.canWrite });
+}
+
+export async function POST(req: NextRequest) {
+  const scope = await scopeForSeasons();
+  if (!scope?.canWrite) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  const body = await req.json().catch(() => null);
+  const label = typeof body?.label === 'string' ? body.label.trim() : '';
+  if (!isValidSportsSeason(label)) return NextResponse.json({ error: 'Época inválida' }, { status: 400 });
+  const clubId = scope.global ? (typeof body?.clubId === 'string' ? body.clubId : '') : scope.clubId;
+  if (!clubId) return NextResponse.json({ error: 'Clube obrigatório' }, { status: 400 });
+  const club = await prisma.club.findFirst({ where: { id: clubId, isActive: true }, select: { id: true } });
+  if (!club) return NextResponse.json({ error: 'Clube inválido' }, { status: 404 });
+  const year = Number(label.slice(0, 4));
+  const startsAt = new Date(Date.UTC(year, 6, 1));
+  const endsAt = new Date(Date.UTC(year + 1, 5, 30));
+  const existing = await prisma.sportsSeason.findUnique({ where: { clubId_label: { clubId, label } } });
+  if (existing) return NextResponse.json({ error: 'Época já existente' }, { status: 409 });
+  const season = await prisma.sportsSeason.create({ data: { clubId, label, startsAt, endsAt } });
+  return NextResponse.json({ season }, { status: 201 });
+}
