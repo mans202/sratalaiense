@@ -88,6 +88,7 @@ model Team {
   trainings TrainingSession[]
   announcements Announcement[]
   @@index([clubId])
+  @@index([sportsSeasonId])
 }
 
 model TeamMembership {
@@ -539,6 +540,20 @@ model Club {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   memberships ClubMembership[]
+  sportsSeasons SportsSeason[]
+}
+
+model SportsSeason {
+  id String @id @default(cuid())
+  clubId String
+  label String @db.VarChar(9)
+  startsAt DateTime @db.Date
+  endsAt DateTime @db.Date
+  isActive Boolean @default(false)
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  teams Team[]
+  @@unique([clubId, label])
+  @@index([clubId, isActive])
 }
 
 model ClubMembership {
