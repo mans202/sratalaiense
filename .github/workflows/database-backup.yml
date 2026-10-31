@@ -2,6 +2,14 @@ name: SRA — encrypted PostgreSQL backups
 on:
   workflow_dispatch:
     inputs:
+      release_sha:
+        description: 'Exact reviewed 40-character release commit for isolated v0.39 rehearsal'
+        type: string
+        default: 'bd87378b9ed97e6e2df05db1ee77ef169c9bfb0e'
+      rehearse_v039:
+        description: 'Rehearse reviewed v0.39 bd87378 on an isolated production restore only'
+        type: boolean
+        default: false
       rehearse_v023:
         description: 'Test the reviewed v0.23 additive migrations on the isolated restore only'
         type: boolean
@@ -15,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   backup:
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/v0.39-seasons-squads' && inputs.rehearse_v023 == false)
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     container: postgres:17-bookworm
     timeout-minutes: 30
@@ -33,10 +41,17 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     steps:
-      - name: Checkout exact reviewed workflow commit
+      - name: Validate immutable rehearsal SHA
+        if: inputs.rehearse_v039 == true
+        shell: bash
+        env:
+          REVIEWED_SHA: ${{ inputs.release_sha }}
+        run: '[[ "$REVIEWED_SHA" =~ ^[0-9a-f]{40}$ ]]'
+      - name: Checkout immutable reviewed rehearsal source
+        if: inputs.rehearse_v039 == true
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ inputs.release_sha }}
           persist-credentials: false
       - name: Check backup credentials
         shell: bash
@@ -88,9 +103,11 @@ jobs:
           printf 'Source commit: %s\nRun: %s\nEncrypted artifact decrypted byte-for-byte and restored successfully to isolated PostgreSQL 17 (provider-only prisma_postgres extension omitted from rehearsal, retained in archive).\n' \
             "$GITHUB_SHA" "$GITHUB_RUN_ID" > backup/RESTORE_VERIFIED.txt
       - name: Rehearse v0.39 on isolated restored production copy
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/v0.39-seasons-squads'
+        if: inputs.rehearse_v039 == true
         shell: bash
-        run: bash scripts/rehearse-v039-isolated.sh
+        run: |
+          export GITHUB_SHA="$(git rev-parse HEAD)"
+          bash scripts/rehearse-v039-isolated.sh
       - name: Rehearse reviewed v0.23 migrations on isolated restore only
         if: inputs.rehearse_v023 == true
         shell: bash
