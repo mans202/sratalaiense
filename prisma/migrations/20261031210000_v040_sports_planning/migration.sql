@@ -1,3 +1,4 @@
+CREATE UNIQUE INDEX IF NOT EXISTS "Team_id_clubId_key" ON "Team"("id", "clubId");
 CREATE TYPE "PlanningCycleKind" AS ENUM ('MACRO', 'MESO', 'MICRO');
 CREATE TABLE "PlanningCycle" (
   "id" TEXT NOT NULL PRIMARY KEY,
@@ -13,8 +14,9 @@ CREATE TABLE "PlanningCycle" (
   "updatedAt" TIMESTAMP(3) NOT NULL
 );
 ALTER TABLE "PlanningCycle" ADD CONSTRAINT "PlanningCycle_clubId_fkey" FOREIGN KEY ("clubId") REFERENCES "Club"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "PlanningCycle" ADD CONSTRAINT "PlanningCycle_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "Team"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "PlanningCycle" ADD CONSTRAINT "PlanningCycle_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "Team"("id", "clubId") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "PlanningCycle" ADD CONSTRAINT "PlanningCycle_parentId_fkey" FOREIGN KEY ("parentId") REFERENCES "PlanningCycle"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+CREATE UNIQUE INDEX "PlanningCycle_id_teamId_clubId_key" ON "PlanningCycle"("id", "teamId", "clubId");
 CREATE INDEX "PlanningCycle_clubId_teamId_startsAt_idx" ON "PlanningCycle"("clubId", "teamId", "startsAt");
 CREATE INDEX "PlanningCycle_parentId_idx" ON "PlanningCycle"("parentId");
 ALTER TABLE "TrainingSession" ADD COLUMN "planningCycleId" TEXT;
