@@ -20,7 +20,7 @@ async function teamAccess(ctx: NonNullable<Awaited<ReturnType<typeof scope>>>, t
   const assigned = ctx.role === 'COACH' && !!(await prisma.coachAssignment.findFirst({ where: { teamId, userId: ctx.userId }, select: { teamId: true } }));
   if (ctx.role === 'GUARDIAN') {
     if (write) return null;
-    const linked = await prisma.teamMembership.findFirst({ where: { teamId, athlete: { guardianLinks: { some: { userId: ctx.userId } } } }, select: { teamId: true } });
+    const linked = await prisma.teamMembership.findFirst({ where: { teamId, athlete: { guardians: { some: { userId: ctx.userId } } } }, select: { teamId: true } });
     if (!linked) return null;
   }
   return (write ? canWritePlanning(ctx.role, assigned) : canReadPlanning(ctx.role, assigned)) ? team : null;
