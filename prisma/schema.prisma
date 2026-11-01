@@ -243,7 +243,7 @@ model TrainingSession {
   status TrainingStatus @default(PLANNED)
   attendance TrainingAttendance[]
   planningCycleId String?
-  planningCycle PlanningCycle? @relation(fields: [planningCycleId], references: [id], onDelete: Restrict)
+  planningCycle PlanningCycle? @relation(fields: [planningCycleId, teamId, clubId], references: [id, teamId, clubId], onDelete: Restrict)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([teamId, startsAt])
@@ -592,7 +592,7 @@ model PlanningCycle {
   endsAt DateTime @db.Date
   objectives String? @db.Text
   parentId String?
-  parent PlanningCycle? @relation("PlanningHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  parent PlanningCycle? @relation("PlanningHierarchy", fields: [parentId, teamId, clubId], references: [id, teamId, clubId], onDelete: Restrict)
   children PlanningCycle[] @relation("PlanningHierarchy")
   trainings TrainingSession[]
   createdAt DateTime @default(now())
