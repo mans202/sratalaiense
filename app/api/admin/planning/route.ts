@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
+import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { validatePlanningCycle, canWritePlanning, canReadPlanning, type PlanningCycleKind } from '../../../../lib/sports-planning';
@@ -17,6 +18,11 @@ async function teamAccess(ctx: NonNullable<Awaited<ReturnType<typeof scope>>>, t
   const team = await prisma.team.findFirst({ where: { id: teamId, ...(ctx.global ? {} : { clubId: ctx.clubId! }) }, select: { id: true, clubId: true } });
   if (!team || !team.clubId) return null;
   const assigned = ctx.role === 'COACH' && !!(await prisma.coachAssignment.findFirst({ where: { teamId, userId: ctx.userId }, select: { teamId: true } }));
+  if (ctx.role === 'GUARDIAN') {
+    if (write) return null;
+    const linked = await prisma.teamMembership.findFirst({ where: { teamId, athlete: { guardianLinks: { some: { userId: ctx.userId } } } }, select: { teamId: true } });
+    if (!linked) return null;
+  }
   return (write ? canWritePlanning(ctx.role, assigned) : canReadPlanning(ctx.role, assigned)) ? team : null;
 }
 function parseDate(value: unknown) {
@@ -33,6 +39,8 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ cycles, canWrite: !!(await teamAccess(ctx, teamId, true)) });
 }
 export async function POST(req: NextRequest) {
+  if (!financeOriginAllowed(req)) return fail('Origem não autorizada', 403);
+  if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return fail('JSON obrigatório', 415);
   const ctx = await scope();
   if (!ctx) return fail('Acesso negado', 403);
   const body = await req.json().catch(() => null);
@@ -53,6 +61,8 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ cycle }, { status: 201 });
 }
 export async function PATCH(req: NextRequest) {
+  if (!financeOriginAllowed(req)) return fail('Origem não autorizada', 403);
+  if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return fail('JSON obrigatório', 415);
   const ctx = await scope();
   if (!ctx) return fail('Acesso negado', 403);
   const body = await req.json().catch(() => null);
@@ -73,6 +83,8 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({ cycle });
 }
 export async function DELETE(req: NextRequest) {
+  if (!financeOriginAllowed(req)) return fail('Origem não autorizada', 403);
+  if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return fail('JSON obrigatório', 415);
   const ctx = await scope();
   if (!ctx) return fail('Acesso negado', 403);
   const body = await req.json().catch(() => null);
