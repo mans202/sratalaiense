@@ -89,6 +89,7 @@ model Team {
   planningCycles PlanningCycle[]
   announcements Announcement[]
   @@index([clubId])
+  @@unique([id, clubId])
   @@index([sportsSeasonId])
 }
 
@@ -584,7 +585,7 @@ model PlanningCycle {
   clubId String
   club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
   teamId String
-  team Team @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  team Team @relation(fields: [teamId, clubId], references: [id, clubId], onDelete: Restrict)
   kind PlanningCycleKind
   name String @db.VarChar(160)
   startsAt DateTime @db.Date
@@ -597,5 +598,6 @@ model PlanningCycle {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([clubId, teamId, startsAt])
+  @@unique([id, teamId, clubId])
   @@index([parentId])
 }
