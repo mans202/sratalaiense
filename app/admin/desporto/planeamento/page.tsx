@@ -38,6 +38,7 @@ export default function PlanningPage() {
     return () => { alive = false; };
   }, []);
   useEffect(() => {
+    setSelectedMicrocycle(''); setTrainingId(''); setEditingCycleId('');
     if (!teamId) { setCycles([]); return; }
     let alive = true;
     setLoading(true); setError('');
@@ -112,8 +113,8 @@ export default function PlanningPage() {
     {!loading && !teams.length && <p>Não existem equipas disponíveis.</p>}
     {canWrite && !!teamId && <form id="planning-cycle-form" onSubmit={create} style={{ display: 'grid', gap: 12, maxWidth: 600, marginBottom: 32 }}>
       <h2>{editingCycleId ? 'Editar ciclo' : 'Novo ciclo'}</h2>
-      <label>Tipo <select value={kind} onChange={e => { setKind(e.target.value as typeof kind); setParentId(''); }}><option value="MACRO">Macrociclo</option><option value="MESO">Mesociclo</option><option value="MICRO">Microciclo</option></select></label>
-      {kind !== 'MACRO' && <label>Ciclo superior <select required value={parentId} onChange={e => setParentId(e.target.value)}><option value="">Selecionar…</option>{parents.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+      <label>Tipo <select value={kind} disabled={!!editingCycleId} onChange={e => { setKind(e.target.value as typeof kind); setParentId(''); }}><option value="MACRO">Macrociclo</option><option value="MESO">Mesociclo</option><option value="MICRO">Microciclo</option></select></label>
+      {kind !== 'MACRO' && <label>Ciclo superior <select required value={parentId} disabled={!!editingCycleId} onChange={e => setParentId(e.target.value)}><option value="">Selecionar…</option>{parents.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
       <label>Designação <input required maxLength={160} value={name} onChange={e => setName(e.target.value)} /></label>
       <label>Início <input required type="date" value={startsAt} onChange={e => setStartsAt(e.target.value)} /></label>
       <label>Fim <input required type="date" min={startsAt || undefined} value={endsAt} onChange={e => setEndsAt(e.target.value)} /></label>
