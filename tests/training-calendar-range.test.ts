@@ -7,7 +7,7 @@ test('default training date range uses the requested UTC month',()=>{
   assert.equal(result.error,null);
   if(!result.range)throw new Error('Expected a valid range');
   assert.equal(result.range.from.toISOString(),'2026-11-01T00:00:00.000Z');
-  assert.equal(result.range.to.toISOString(),'2026-09-30T23:00:00.000Z');
+  assert.equal(result.range.to.toISOString(),'2026-12-01T00:00:00.000Z');
 });
 
 test('explicit local-calendar boundaries preserve a month that starts before UTC midnight',()=>{
