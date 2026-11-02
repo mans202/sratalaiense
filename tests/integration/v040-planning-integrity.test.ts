@@ -9,7 +9,6 @@ after(async () => { await db?.close(); });
 test('v0.40 migration keeps legacy trainings and prevents cross-club cycle relationships', async () => {
   const clubA = 'sra-legacy-club';
   const clubB = await db.prisma.club.create({ data: { slug: 'v040-foreign', name: 'Foreign planning club' } });
-  await db.prisma.team.update({ where: { id: 'team-a' }, data: { clubId: clubA } });
   const teamB = await db.prisma.team.create({ data: { name: 'Foreign team', season: '2026/2027', clubId: clubB.id } });
   const macro = await db.prisma.planningCycle.create({ data: { clubId: clubA, teamId: 'team-a', kind: 'MACRO', name: 'Annual', startsAt: new Date('2026-07-01'), endsAt: new Date('2027-06-30') } });
   const foreign = await db.prisma.planningCycle.create({ data: { clubId: clubB.id, teamId: teamB.id, kind: 'MACRO', name: 'Foreign annual', startsAt: new Date('2026-07-01'), endsAt: new Date('2027-06-30') } });
