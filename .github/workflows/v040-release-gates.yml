@@ -179,7 +179,7 @@ jobs:
           if (!runResponse.ok) throw new Error('Rehearsal run unavailable');
           const run = await runResponse.json();
           if (run.event !== 'workflow_dispatch' || run.head_branch !== 'main' || run.conclusion !== 'success' ||
-              !run.path?.startsWith('.github/workflows/v040-release-gates.yml@refs/heads/main')) {
+              run.path !== '.github/workflows/v040-release-gates.yml') {
             throw new Error('Successful v0.40 main-branch rehearsal required');
           }
           const artifactResponse = await fetch(base + '/actions/runs/' + process.env.REHEARSAL_RUN_ID + '/artifacts', { headers });
