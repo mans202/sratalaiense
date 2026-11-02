@@ -37,8 +37,20 @@ function fields(b:any){
  const volumeUnit=typeof b.volumeUnit==='string'?b.volumeUnit.trim(): 'min';
  const volumeValue=b.volumeValue===null||b.volumeValue===''||b.volumeValue===undefined?null:Number(b.volumeValue);
  if(equipment.length>3000||!['min','km','m','repetições','unidades'].includes(volumeUnit)||volumeValue!==null&&(!Number.isFinite(volumeValue)||volumeValue<0||volumeValue>100000))throw new TrainingInputError('Material ou volume inválido');
+ const planningCycleId=typeof b.planningCycleId==='string'&&b.planningCycleId?b.planningCycleId:null;
  const status=['PLANNED','COMPLETED','CANCELLED'].includes(b.status)?b.status:'PLANNED';
- return {teamId,startsAt,durationMinutes,location:location||null,objectives:objectives||null,equipment:equipment||null,volumeUnit,volumeValue,status};
+ return {teamId,startsAt,durationMinutes,location:location||null,objectives:objectives||null,equipment:equipment||null,volumeUnit,volumeValue,status,planningCycleId};
+}
+async function validateTrainingCycle(teamId:string,cycleId:string|null,startsAt:Date):Promise<string|null>{
+ if(!cycleId)return null;
+ const [team,cycle]=await Promise.all([
+  prisma.team.findUnique({where:{id:teamId},select:{clubId:true}}),
+  prisma.planningCycle.findUnique({where:{id:cycleId},select:{teamId:true,clubId:true,kind:true,startsAt:true,endsAt:true}})
+ ]);
+ if(!team||!cycle||!team.clubId||cycle.teamId!==teamId||cycle.clubId!==team.clubId||cycle.kind!=='MICRO')return 'Microciclo não pertence à equipa e ao clube';
+ const date=new Date(Date.UTC(startsAt.getUTCFullYear(),startsAt.getUTCMonth(),startsAt.getUTCDate()));
+ if(date<cycle.startsAt||date>cycle.endsAt)return 'Treino fora das datas do microciclo';
+ return null;
 }
 export async function GET(req:NextRequest){
  try {
@@ -62,6 +74,7 @@ export async function GET(req:NextRequest){
 export async function POST(req:NextRequest){
  try{
  const ctx=await context();if(!ctx)return fail('Acesso negado',403);const b=await req.json();const data=fields(b);if(!ctx.ids.includes(data.teamId))return fail('Equipa não autorizada',403);
+ const planningError=await validateTrainingCycle(data.teamId,data.planningCycleId,data.startsAt);if(planningError)return fail(planningError,400);
  const session=await prisma.trainingSession.create({data:{...data,...(ctx.scope?{clubId:ctx.scope.clubId}:{})}});return NextResponse.json({session},{status:201});
  }catch(e){return mutationError(e)}
 }
@@ -87,7 +100,8 @@ export async function PATCH(req:NextRequest){
   const attendance=await prisma.trainingAttendance.upsert({where:{trainingId_athleteId:{trainingId:id,athleteId}},create:{trainingId:id,athleteId,present,participation,minutes,volumeValue,coachNotes:coachNotes||null,updatedById:ctx.user.id},update:{present,participation,minutes,volumeValue,coachNotes:coachNotes||null,updatedById:ctx.user.id}});
   return NextResponse.json({attendance});
  }
- const data=fields({...b,teamId:old.teamId});
+ const data=fields({...b,teamId:old.teamId,planningCycleId:b?.planningCycleId===undefined?old.planningCycleId:b.planningCycleId});
+ const planningError=await validateTrainingCycle(old.teamId,data.planningCycleId,data.startsAt);if(planningError)return fail(planningError,400);
  const session=await prisma.trainingSession.update({where:{id},data});return NextResponse.json({session});
  }catch(e){return mutationError(e)}
 }

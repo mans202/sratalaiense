@@ -86,8 +86,10 @@ model Team {
   evaluations Evaluation[]
   matches Match[]
   trainings TrainingSession[]
+  planningCycles PlanningCycle[]
   announcements Announcement[]
   @@index([clubId])
+  @@unique([id, clubId])
   @@index([sportsSeasonId])
 }
 
@@ -240,6 +242,8 @@ model TrainingSession {
   volumeUnit String @default("min") @db.VarChar(24)
   status TrainingStatus @default(PLANNED)
   attendance TrainingAttendance[]
+  planningCycleId String?
+  planningCycle PlanningCycle? @relation(fields: [planningCycleId, teamId, clubId], references: [id, teamId, clubId], onDelete: Restrict)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([teamId, startsAt])
@@ -541,6 +545,7 @@ model Club {
   updatedAt DateTime @updatedAt
   memberships ClubMembership[]
   sportsSeasons SportsSeason[]
+  planningCycles PlanningCycle[]
 }
 
 model SportsSeason {
@@ -567,4 +572,32 @@ model ClubMembership {
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
   @@id([clubId, userId])
   @@index([userId, isActive])
+}
+
+enum PlanningCycleKind {
+  MACRO
+  MESO
+  MICRO
+}
+
+model PlanningCycle {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  teamId String
+  team Team @relation(fields: [teamId, clubId], references: [id, clubId], onDelete: Restrict)
+  kind PlanningCycleKind
+  name String @db.VarChar(160)
+  startsAt DateTime @db.Date
+  endsAt DateTime @db.Date
+  objectives String? @db.Text
+  parentId String?
+  parent PlanningCycle? @relation("PlanningHierarchy", fields: [parentId, teamId, clubId], references: [id, teamId, clubId], onDelete: Restrict)
+  children PlanningCycle[] @relation("PlanningHierarchy")
+  trainings TrainingSession[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([clubId, teamId, startsAt])
+  @@unique([id, teamId, clubId])
+  @@index([parentId])
 }

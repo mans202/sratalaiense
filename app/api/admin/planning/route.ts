@@ -1,0 +1,98 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '../../../../lib/db';
+import { financeOriginAllowed } from '../../../../lib/finance-origin';
+import { sessionContext } from '../../../../lib/session';
+import { currentClubScope } from '../../../../lib/tenant-context';
+import { validatePlanningCycle, canWritePlanning, canReadPlanning, type PlanningCycleKind } from '../../../../lib/sports-planning';
+
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+async function scope() {
+  const session = await sessionContext();
+  if (!session || session.impersonator || !session.user.isActive) return null;
+  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null as string | null, role: 'SUPER_ADMIN', userId: session.user.id };
+  const membership = await currentClubScope(session.user.id);
+  if (!membership) return null;
+  return { global: false, clubId: membership.clubId as string | null, role: membership.role as string, userId: session.user.id };
+}
+async function teamAccess(ctx: NonNullable<Awaited<ReturnType<typeof scope>>>, teamId: string, write: boolean) {
+  const team = await prisma.team.findFirst({ where: { id: teamId, ...(ctx.global ? {} : { clubId: ctx.clubId! }) }, select: { id: true, clubId: true } });
+  if (!team || !team.clubId) return null;
+  const assigned = ctx.role === 'COACH' && !!(await prisma.coachAssignment.findFirst({ where: { teamId, userId: ctx.userId }, select: { teamId: true } }));
+  if (ctx.role === 'GUARDIAN') {
+    if (write) return null;
+    const linked = await prisma.teamMembership.findFirst({ where: { teamId, athlete: { guardians: { some: { userId: ctx.userId } } } }, select: { teamId: true } });
+    if (!linked) return null;
+  }
+  return (write ? canWritePlanning(ctx.role, assigned) : canReadPlanning(ctx.role, assigned)) ? team : null;
+}
+function parseDate(value: unknown) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(NaN);
+  const date = new Date(value + 'T00:00:00.000Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? date : new Date(NaN);
+}
+export async function GET(req: NextRequest) {
+  const ctx = await scope();
+  if (!ctx) return fail('Acesso negado', 403);
+  const teamId = req.nextUrl.searchParams.get('teamId') || '';
+  if (!teamId || !(await teamAccess(ctx, teamId, false))) return fail('Equipa não autorizada', 403);
+  const cycles = await prisma.planningCycle.findMany({ where: { teamId, ...(ctx.global ? {} : { clubId: ctx.clubId! }) }, orderBy: [{ startsAt: 'asc' }, { kind: 'asc' }] });
+  return NextResponse.json({ cycles, canWrite: !!(await teamAccess(ctx, teamId, true)) });
+}
+export async function POST(req: NextRequest) {
+  if (!financeOriginAllowed(req)) return fail('Origem não autorizada', 403);
+  if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return fail('JSON obrigatório', 415);
+  const ctx = await scope();
+  if (!ctx) return fail('Acesso negado', 403);
+  const body = await req.json().catch(() => null);
+  const teamId = typeof body?.teamId === 'string' ? body.teamId : '';
+  const team = await teamAccess(ctx, teamId, true);
+  if (!team) return fail('Equipa não autorizada', 403);
+  const parentId = typeof body?.parentId === 'string' ? body.parentId : null;
+  const parent = parentId ? await prisma.planningCycle.findFirst({ where: { id: parentId, teamId, clubId: team.clubId! } }) : null;
+  if (parentId && !parent) return fail('Ciclo superior inválido', 400);
+  const kind = typeof body?.kind === 'string' ? body.kind : '';
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  const startsAt = parseDate(body?.startsAt), endsAt = parseDate(body?.endsAt);
+  const error = validatePlanningCycle({ kind, name, startsAt, endsAt, parent });
+  if (error) return fail(error, 400);
+  const objectives = typeof body?.objectives === 'string' ? body.objectives.trim() : '';
+  if (objectives.length > 3000) return fail('Objetivos demasiado longos', 400);
+  const cycle = await prisma.planningCycle.create({ data: { teamId, clubId: team.clubId!, kind: kind as PlanningCycleKind, name, startsAt, endsAt, parentId, objectives: objectives || null } });
+  return NextResponse.json({ cycle }, { status: 201 });
+}
+export async function PATCH(req: NextRequest) {
+  if (!financeOriginAllowed(req)) return fail('Origem não autorizada', 403);
+  if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return fail('JSON obrigatório', 415);
+  const ctx = await scope();
+  if (!ctx) return fail('Acesso negado', 403);
+  const body = await req.json().catch(() => null);
+  const id = typeof body?.id === 'string' ? body.id : '';
+  const old = id ? await prisma.planningCycle.findUnique({ where: { id } }) : null;
+  if (!old || !(await teamAccess(ctx, old.teamId, true))) return fail('Ciclo não encontrado', 404);
+  const parent = old.parentId ? await prisma.planningCycle.findUnique({ where: { id: old.parentId } }) : null;
+  const name = typeof body?.name === 'string' ? body.name.trim() : old.name;
+  const startsAt = body?.startsAt === undefined ? old.startsAt : parseDate(body.startsAt);
+  const endsAt = body?.endsAt === undefined ? old.endsAt : parseDate(body.endsAt);
+  const error = validatePlanningCycle({ kind: old.kind, name, startsAt, endsAt, parent });
+  if (error) return fail(error, 400);
+  const objectives = typeof body?.objectives === 'string' ? body.objectives.trim() : old.objectives;
+  if (objectives && objectives.length > 3000) return fail('Objetivos demasiado longos', 400);
+  const children = await prisma.planningCycle.count({ where: { parentId: id, OR: [{ startsAt: { lt: startsAt } }, { endsAt: { gt: endsAt } }] } });
+  if (children) return fail('As novas datas excluem ciclos subordinados', 409);
+  const cycle = await prisma.planningCycle.update({ where: { id }, data: { name, startsAt, endsAt, objectives: objectives || null } });
+  return NextResponse.json({ cycle });
+}
+export async function DELETE(req: NextRequest) {
+  if (!financeOriginAllowed(req)) return fail('Origem não autorizada', 403);
+  if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return fail('JSON obrigatório', 415);
+  const ctx = await scope();
+  if (!ctx) return fail('Acesso negado', 403);
+  const body = await req.json().catch(() => null);
+  const id = typeof body?.id === 'string' ? body.id : '';
+  const old = id ? await prisma.planningCycle.findUnique({ where: { id } }) : null;
+  if (!old || !(await teamAccess(ctx, old.teamId, true))) return fail('Ciclo não encontrado', 404);
+  const [children, trainings] = await Promise.all([prisma.planningCycle.count({ where: { parentId: id } }), prisma.trainingSession.count({ where: { planningCycleId: id } })]);
+  if (children || trainings) return fail('O ciclo tem subciclos ou treinos associados', 409);
+  await prisma.planningCycle.delete({ where: { id } });
+  return NextResponse.json({ ok: true });
+}
