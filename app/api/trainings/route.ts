@@ -3,6 +3,7 @@ import {prisma} from '../../../lib/db';
 import {sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
 import {validateAttendance} from '../../../lib/training-policy';
+import {resolveTrainingDateRange} from '../../../lib/training-calendar-range';
 import {summarizeAthleteTraining, type TrainingRecord} from '../../../lib/training-analytics';
 async function context(){
  const session=await sessionContext();
@@ -58,9 +59,9 @@ export async function GET(req:NextRequest){
  const teamId=req.nextUrl.searchParams.get('teamId')||'';
  if(teamId&&!ctx.ids.includes(teamId))return fail('Equipa não autorizada',403);
  const month=req.nextUrl.searchParams.get('month')||new Date().toISOString().slice(0,7);
- if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return fail('Mês inválido',400);
- const [year,m]=month.split('-').map(Number);
- const from=new Date(Date.UTC(year,m-1,1)),to=new Date(Date.UTC(year,m,1));
+ const dateRange=resolveTrainingDateRange(month,req.nextUrl.searchParams.get('from'),req.nextUrl.searchParams.get('to'));
+ if(!dateRange.range)return fail(dateRange.error,400);
+ const {from,to}=dateRange.range;
  const sessions=await prisma.trainingSession.findMany({where:{...(ctx.scope?{clubId:ctx.scope.clubId}:{}),teamId:teamId||{in:ctx.ids},startsAt:{gte:from,lt:to}},include:{attendance:true},orderBy:{startsAt:'asc'},take:500});
  const games=await prisma.match.findMany({where:{...(ctx.scope?{clubId:ctx.scope.clubId}:{}),teamId:teamId||{in:ctx.ids},kickoff:{gte:from,lt:to}},select:{id:true,teamId:true,kickoff:true,opponent:true,status:true,isHome:true},orderBy:{kickoff:'asc'},take:500});
  const athletes=await prisma.athlete.findMany({where:{...(ctx.scope?{clubId:ctx.scope.clubId}:{}),memberships:{some:{teamId:{in:ctx.ids}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});

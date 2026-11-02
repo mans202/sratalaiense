@@ -32,3 +32,37 @@ test('planning API rejects foreign team and parent IDs', async ({ page }) => {
   } });
   expect(foreignParent.status()).toBe(400);
 });
+
+
+test('training month range includes local midnight when it falls in the previous UTC month', async ({ page }) => {
+  await page.goto('/__test__/session?role=CLUB_MANAGER');
+  const created = await page.request.post('/api/trainings', { data: {
+    teamId: 'team-a',
+    startsAt: '2026-08-31T23:30:00.000Z',
+    durationMinutes: 90,
+    volumeUnit: 'min',
+    volumeValue: 90,
+  } });
+  expect(created.status()).toBe(201);
+  const { session } = await created.json();
+
+  try {
+    const params = new URLSearchParams({
+      month: '2026-09',
+      teamId: 'team-a',
+      from: '2026-08-31T23:00:00.000Z',
+      to: '2026-09-30T23:00:00.000Z',
+    });
+    const response = await page.request.get('/api/trainings?' + params.toString());
+    expect(response.status()).toBe(200);
+    expect((await response.json()).sessions.some((item: { id: string }) => item.id === session.id)).toBe(true);
+
+    const invalidRange = await page.request.get('/api/trainings?' + new URLSearchParams({
+      month: '2026-09',
+      from: '2026-08-31T23:00:00.000Z',
+    }).toString());
+    expect(invalidRange.status()).toBe(400);
+  } finally {
+    expect((await page.request.delete('/api/trainings', { data: { id: session.id } })).status()).toBe(200);
+  }
+});
