@@ -13,6 +13,7 @@ const coordinators = ['CLUB_MANAGER','ADMIN','COORDINATOR'];
 const coaches = ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'];
 const finance = ['CLUB_MANAGER','ADMIN','ADMINISTRATIVE'];
 export function defaultPermission(role: MemberRole, area: Area, action: Action): boolean {
+  if (role === 'GUARDIAN' && area === 'TRAINING' && action === 'VIEW') return true;
   if (area === 'CLUB_SETTINGS') return role === 'CLUB_MANAGER' && ['VIEW','UPDATE','MANAGE'].includes(action);
   if (area === 'USERS') {
     if (action === 'VIEW') return ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role);
