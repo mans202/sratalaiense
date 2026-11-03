@@ -7,16 +7,21 @@ import { isValidSportsSeason } from '../../../../lib/sports-season';
 async function access(edit = false) {
  const session = await sessionContext();
  if (!session || session.impersonator || !session.user.isActive) return null;
- if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true };
+ if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true, role: 'SUPER_ADMIN', userId: session.user.id };
  const scope = await currentClubScope(session.user.id);
  if (!scope || !(edit ? ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'] : ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN']).includes(scope.role)) return null;
- return { global: false, clubId: scope.clubId, canEdit: ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(scope.role) };
+ return { global: false, clubId: scope.clubId, canEdit: ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(scope.role), role: scope.role, userId: session.user.id };
 }
 
 export async function GET() {
   const scope = await access();
   if (!scope) return NextResponse.json({error:'Acesso negado'},{status:403});
-  const teams = await prisma.team.findMany({where: scope.global ? {} : {clubId: scope.clubId!},include:{_count:{select:{members:true,coaches:true}}},orderBy:[{season:'desc'},{name:'asc'}]});
+  const where = scope.global ? {} : {
+    clubId: scope.clubId!,
+    ...(scope.role === 'COACH' ? { coaches: { some: { userId: scope.userId } } } : {}),
+    ...(scope.role === 'GUARDIAN' ? { members: { some: { athlete: { guardians: { some: { userId: scope.userId } } } } } } : {}),
+  };
+  const teams = await prisma.team.findMany({where,include:{_count:{select:{members:true,coaches:true}}},orderBy:[{season:'desc'},{name:'asc'}]});
   return NextResponse.json({teams});
 }
 export async function POST(req:NextRequest) {
