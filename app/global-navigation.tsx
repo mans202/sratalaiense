@@ -123,6 +123,7 @@ export default async function GlobalNavigation() {
               <div className="sidebar-heading">ADMINISTRAÇÃO</div>
 
               {user?.role === "SUPER_ADMIN" && !session?.impersonator && <NavItem href="/admin/clubes" icon="teams" label="Clubes" />}
+              {user?.role === "CLUB_MANAGER" && <NavItem href="/admin/permissoes" icon="users" label="Permissões do clube" />}
               <NavItem
                 href="/admin/utilizadores"
                 icon="users"
