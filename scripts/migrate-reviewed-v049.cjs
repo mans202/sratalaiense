@@ -26,7 +26,7 @@ async function main() {
       for (const { tablename } of tables) {
         const quoted = '"' + tablename.replaceAll('"', '""') + '"';
         const row = (await db.query(
-          "SELECT count(*)::text AS n, md5(coalesce(string_agg((to_jsonb(t) - 'materialChecklist' - 'collectiveReport' - 'periodYear' - 'periodQuarter')::text, chr(10) ORDER BY to_jsonb(t)::text),'')) AS hash FROM public." + quoted + " t",
+          "SELECT count(*)::text AS n, md5(coalesce(string_agg((to_jsonb(t) - 'materialChecklist' - 'collectiveReport' - 'periodYear' - 'periodQuarter')::text, chr(10) ORDER BY (to_jsonb(t) - 'materialChecklist' - 'collectiveReport' - 'periodYear' - 'periodQuarter')::text),'')) AS hash FROM public." + quoted + " t",
         )).rows[0];
         out.push([tablename, row.n, row.hash]);
       }
