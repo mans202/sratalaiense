@@ -26,7 +26,11 @@ export function defaultPermission(role: MemberRole, area: Area, action: Action):
   }
   if (['PLANNING','TRAINING','MATCHES'].includes(area)) return action === 'VIEW' ? staff.includes(role) : (action === 'DELETE' ? coordinators.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
   if (area === 'EVALUATIONS') return ['VIEW','CREATE','UPDATE'].includes(action) ? coaches.includes(role) : coordinators.includes(role) && ['DELETE','PUBLISH','MANAGE'].includes(action);
-  if (area === 'COMMUNICATIONS') return action === 'VIEW' ? staff.includes(role) || role === 'GUARDIAN' : (action === 'DELETE' ? coordinators.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
+  if (area === 'COMMUNICATIONS') {
+    if (action === 'VIEW') return staff.includes(role) || role === 'GUARDIAN';
+    if (['CREATE','UPDATE','PUBLISH'].includes(action)) return staff.includes(role);
+    return ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role) && ['DELETE','MANAGE'].includes(action);
+  }
   if (area === 'FINANCE') {
     if (role === 'GUARDIAN') return ['VIEW','CREATE'].includes(action);
     return ['VIEW','CREATE','UPDATE','VALIDATE'].includes(action) ? finance.includes(role) : managers.includes(role) && ['DELETE','MANAGE'].includes(action);
