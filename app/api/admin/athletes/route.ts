@@ -10,7 +10,8 @@ async function access(action: Action = 'VIEW') {
  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true };
  const scope = await currentClubScope(session.user.id);
  if (!scope || !await canPerformClubAction({userId:session.user.id,clubId:scope.clubId,role:scope.role,area:'ATHLETES',action})) return null;
- return { global: false, clubId: scope.clubId, canEdit: action !== 'VIEW' };
+ const canEdit = action === 'VIEW' ? await canPerformClubAction({userId:session.user.id,clubId:scope.clubId,role:scope.role,area:'ATHLETES',action:'UPDATE'}) : true;
+ return { global: false, clubId: scope.clubId, canEdit };
 }
 const include={memberships:{include:{team:true}},guardians:{include:{user:{select:{id:true,name:true,email:true}}}}} as const;
 function parseProfile(b:any,requiredName:boolean){
