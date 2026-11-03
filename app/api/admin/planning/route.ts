@@ -4,7 +4,7 @@ import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
-import { validatePlanningCycle, canWritePlanning, canReadPlanning, type PlanningCycleKind } from '../../../../lib/sports-planning';
+import { validatePlanningCycle, type PlanningCycleKind } from '../../../../lib/sports-planning';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 async function scope() {
@@ -18,13 +18,15 @@ async function scope() {
 async function teamAccess(ctx: NonNullable<Awaited<ReturnType<typeof scope>>>, teamId: string, write: boolean) {
   const team = await prisma.team.findFirst({ where: { id: teamId, ...(ctx.global ? {} : { clubId: ctx.clubId! }) }, select: { id: true, clubId: true } });
   if (!team || !team.clubId) return null;
-  const assigned = ctx.role === 'COACH' && !!(await prisma.coachAssignment.findFirst({ where: { teamId, userId: ctx.userId }, select: { teamId: true } }));
+  if (ctx.role === 'COACH') {
+    const assigned = await prisma.coachAssignment.findFirst({ where: { teamId, userId: ctx.userId }, select: { teamId: true } });
+    if (!assigned) return null;
+  }
   if (ctx.role === 'GUARDIAN') {
-    if (write) return null;
     const linked = await prisma.teamMembership.findFirst({ where: { teamId, athlete: { guardians: { some: { userId: ctx.userId } } } }, select: { teamId: true } });
     if (!linked) return null;
   }
-  return (write ? canWritePlanning(ctx.role, assigned) : canReadPlanning(ctx.role, assigned)) ? team : null;
+  return team;
 }
 function parseDate(value: unknown) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(NaN);
@@ -38,7 +40,8 @@ export async function GET(req: NextRequest) {
   if (!teamId || !(await teamAccess(ctx, teamId, false))) return fail('Equipa não autorizada', 403);
   if (!ctx.global && !await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'VIEW',teamId})) return fail('Sem permissão para consultar planeamento',403);
   const cycles = await prisma.planningCycle.findMany({ where: { teamId, ...(ctx.global ? {} : { clubId: ctx.clubId! }) }, orderBy: [{ startsAt: 'asc' }, { kind: 'asc' }] });
-  return NextResponse.json({ cycles, canWrite: !!(await teamAccess(ctx, teamId, true)) });
+  const canWrite = ctx.global || await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'CREATE',teamId}) || await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'UPDATE',teamId});
+  return NextResponse.json({ cycles, canWrite });
 }
 export async function POST(req: NextRequest) {
   if (!financeOriginAllowed(req)) return fail('Origem não autorizada', 403);
@@ -72,7 +75,6 @@ export async function PATCH(req: NextRequest) {
   const id = typeof body?.id === 'string' ? body.id : '';
   const old = id ? await prisma.planningCycle.findUnique({ where: { id } }) : null;
   if (!old || !(await teamAccess(ctx, old.teamId, true))) return fail('Ciclo não encontrado', 404);
-  if (!ctx.global && !await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'DELETE',teamId:old.teamId})) return fail('Sem permissão para eliminar planeamento',403);
   if (!ctx.global && !await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'UPDATE',teamId:old.teamId})) return fail('Sem permissão para editar planeamento',403);
   const parent = old.parentId ? await prisma.planningCycle.findUnique({ where: { id: old.parentId } }) : null;
   const name = typeof body?.name === 'string' ? body.name.trim() : old.name;
@@ -96,6 +98,7 @@ export async function DELETE(req: NextRequest) {
   const id = typeof body?.id === 'string' ? body.id : '';
   const old = id ? await prisma.planningCycle.findUnique({ where: { id } }) : null;
   if (!old || !(await teamAccess(ctx, old.teamId, true))) return fail('Ciclo não encontrado', 404);
+  if (!ctx.global && !await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'DELETE',teamId:old.teamId})) return fail('Sem permissão para eliminar planeamento',403);
   const [children, trainings] = await Promise.all([prisma.planningCycle.count({ where: { parentId: id } }), prisma.trainingSession.count({ where: { planningCycleId: id } })]);
   if (children || trainings) return fail('O ciclo tem subciclos ou treinos associados', 409);
   await prisma.planningCycle.delete({ where: { id } });
