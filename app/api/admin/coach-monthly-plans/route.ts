@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
   const requestedCoachId = req.nextUrl.searchParams.get('coachId');
   const coachId = ctx.role === 'COACH' ? ctx.userId : (coordination ? requestedCoachId : ctx.userId);
   const plans = await prisma.coachMonthlyPlan.findMany({
-    where: { teamId, clubId: team.clubId, month, ...(coachId ? { coachId } : {}) },
+    where: { teamId, clubId: team.clubId!, month, ...(coachId ? { coachId } : {}) },
     include: { coach: { select: { id: true, name: true } } },
     orderBy: { coach: { name: 'asc' } },
   });
