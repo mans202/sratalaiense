@@ -5,6 +5,7 @@ import {prisma} from '../../lib/db';
 import {currentClubScope} from '../../lib/tenant-context';
 import '../treinos/training.css';
 import './family-match-stats.css';
+import './family-evaluations.css';
 import { summarizeAthleteMatchStats } from '../../lib/match-summary';
 import { familyEvaluationFilter } from '../../lib/family-evaluation-policy';
 export const dynamic='force-dynamic';
