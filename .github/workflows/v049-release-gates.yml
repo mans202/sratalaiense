@@ -15,7 +15,7 @@ on:
         required: true
         type: string
       confirmation:
-        description: "Type REHEARSE-V048-ISOLATED or APPLY-V048-PRODUCTION for the selected phase"
+        description: "Type REHEARSE-V049-ISOLATED or APPLY-V049-PRODUCTION for the selected phase"
         required: true
         type: string
       rehearsal_run_id:
@@ -32,7 +32,7 @@ concurrency:
 
 jobs:
   rehearse:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.phase == 'rehearse' && inputs.confirmation == 'REHEARSE-V048-ISOLATED' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.phase == 'rehearse' && inputs.confirmation == 'REHEARSE-V049-ISOLATED' }}
     runs-on: ubuntu-24.04
     container: postgres:17-bookworm
     timeout-minutes: 45
@@ -151,7 +151,7 @@ jobs:
           if-no-files-found: error
 
   migrate:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.phase == 'migrate' && inputs.confirmation == 'APPLY-V048-PRODUCTION' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.phase == 'migrate' && inputs.confirmation == 'APPLY-V049-PRODUCTION' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: production-db
