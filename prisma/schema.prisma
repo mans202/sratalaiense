@@ -45,6 +45,7 @@ model User {
   announcementRevisions AnnouncementRevision[]
   clubMemberships ClubMembership[]
   permissionAuditLogs ClubPermissionAudit[] @relation("ClubPermissionActor")
+  coachMonthlyPlans CoachMonthlyPlan[] @relation("MonthlyPlanCoach")
 }
 
 model Athlete {
@@ -88,6 +89,7 @@ model Team {
   matches Match[]
   trainings TrainingSession[]
   planningCycles PlanningCycle[]
+  coachMonthlyPlans CoachMonthlyPlan[]
   announcements Announcement[]
   @@index([clubId])
   @@unique([id, clubId])
@@ -227,6 +229,69 @@ enum TrainingStatus {
   PLANNED
   COMPLETED
   CANCELLED
+}
+
+model CoachMonthlyPlan {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  teamId String
+  team Team @relation(fields: [teamId, clubId], references: [id, clubId], onDelete: Restrict)
+  coachId String
+  coach User @relation("MonthlyPlanCoach", fields: [coachId], references: [id], onDelete: Restrict)
+  month DateTime @db.Date
+  objectives String? @db.Text
+  notes String? @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([teamId, coachId, month])
+  @@index([clubId, month])
+  @@index([coachId, month])
+}
+
+model Exercise {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  name String @db.VarChar(160)
+  category String @db.VarChar(80)
+  description String? @db.Text
+  durationMinutes Int?
+  equipment String? @db.Text
+  coachingPoints String? @db.Text
+  isRecommended Boolean @default(false)
+  recommendationNote String? @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([clubId, isRecommended, category])
+}
+
+model ClubTrainingMethodology {
+  id String @id @default(cuid())
+  clubId String @unique
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  offensiveOrganization String? @db.Text
+  defensiveOrganization String? @db.Text
+  attackingTransitions String? @db.Text
+  defensiveTransitions String? @db.Text
+  attackingSetPieces String? @db.Text
+  defensiveSetPieces String? @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model TechnicalCalendarEvent {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  title String @db.VarChar(160)
+  kind String @db.VarChar(32)
+  description String? @db.Text
+  startsAt DateTime
+  endsAt DateTime
+  location String? @db.VarChar(160)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([clubId, startsAt])
 }
 
 model TrainingSession {
@@ -549,6 +614,10 @@ model Club {
   permissionAuditLogs ClubPermissionAudit[]
   sportsSeasons SportsSeason[]
   planningCycles PlanningCycle[]
+  coachMonthlyPlans CoachMonthlyPlan[]
+  exercises Exercise[]
+  trainingMethodology ClubTrainingMethodology?
+  coordinationEvents TechnicalCalendarEvent[]
 }
 
 model SportsSeason {

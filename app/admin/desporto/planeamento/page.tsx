@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 
 type Team = { id: string; name: string; season: string };
@@ -104,6 +105,7 @@ export default function PlanningPage() {
   return <main style={{ maxWidth: 1000, margin: 'auto', padding: 'clamp(1rem, 3vw, 2rem)' }}>
     <h1>Planeamento desportivo</h1>
     <p>Macrociclos, mesociclos e microciclos por equipa. Os treinos e jogos existentes mantêm-se no calendário.</p>
+    <p><Link href="/admin/desporto/plano-mensal">Abrir plano mensal do treinador</Link></p>
     <label htmlFor="planning-team">Equipa e época</label>
     <select id="planning-team" value={teamId} onChange={e => setTeamId(e.target.value)} style={{ display: 'block', width: '100%', maxWidth: 420, padding: 10, marginBottom: 16 }}>
       {teams.map(team => <option key={team.id} value={team.id}>{team.name} · {team.season}</option>)}
