@@ -2,16 +2,18 @@ import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../../lib/db';
 import {currentUser,sessionContext} from '../../../../lib/session';
 import {currentClubScope} from '../../../../lib/tenant-context';
+import {canPerformClubAction} from '../../../../lib/club-permissions';
 export async function PATCH(req:NextRequest){
  const admin=await currentUser();
- if(!admin||!['SUPER_ADMIN','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(admin.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+ if(!admin||!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(admin.role))return NextResponse.json({error:'Acesso negado'},{status:403});
  const session=await sessionContext();
  if(session?.impersonator)return NextResponse.json({error:'Operação indisponível durante impersonação'},{status:403});
  const globalAdmin=admin.role==='SUPER_ADMIN';
  const scope=globalAdmin?null:await currentClubScope(admin.id);
- if(!globalAdmin&&(!scope||!['ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role)))return NextResponse.json({error:'Clube não autorizado'},{status:403});
+ if(!globalAdmin&&!scope)return NextResponse.json({error:'Clube não autorizado'},{status:403});
  const b=await req.json().catch(()=>null);
  if(!b||!['user','athlete'].includes(b.type)||typeof b.id!=='string'||b.id.length>100||typeof b.isActive!=='boolean')return NextResponse.json({error:'Pedido inválido'},{status:400});
+ if(!globalAdmin&&!await canPerformClubAction({userId:admin.id,clubId:scope!.clubId,role:scope!.role,area:b.type==='user'?'USERS':'ATHLETES',action:'UPDATE'}))return NextResponse.json({error:'Sem permissão'},{status:403});
  if(b.type==='user'){
   const target=await prisma.user.findUnique({where:{id:b.id},select:{id:true,role:true,isActive:true}});
   if(!target)return NextResponse.json({error:'Utilizador não encontrado'},{status:404});

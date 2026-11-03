@@ -17,8 +17,7 @@ export function defaultPermission(role: MemberRole, area: Area, action: Action):
   if (area === 'CLUB_SETTINGS') return role === 'CLUB_MANAGER' && ['VIEW','UPDATE','MANAGE'].includes(action);
   if (area === 'USERS') {
     if (action === 'VIEW') return ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role);
-    if (action === 'CREATE') return role === 'CLUB_MANAGER';
-    return role === 'CLUB_MANAGER' && ['UPDATE','MANAGE'].includes(action);
+    return ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action);
   }
   if (area === 'ATHLETES' || area === 'TEAMS') {
     if (action === 'VIEW') return [...staff,'GUARDIAN'].includes(role);

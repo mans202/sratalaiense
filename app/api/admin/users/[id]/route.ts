@@ -4,6 +4,7 @@ import { prisma } from '../../../../../lib/db';
 import { sessionContext } from '../../../../../lib/session';
 import { currentClubScope } from '../../../../../lib/tenant-context';
 import { canAssignRole, canManageUser, mayChangeOwnAccess } from '../../../../../lib/user-admin-policy';
+import { canPerformClubAction } from '../../../../../lib/club-permissions';
 
 const roles: Role[] = ['ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN'];
 const select = { id: true, name: true, email: true, role: true, isActive: true } as const;
@@ -12,7 +13,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function PATCH(request: NextRequest, { params }: Params) {
   const session = await sessionContext();
   const actor = session?.user;
-  if (!actor || !['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(actor.role))
+  if (!actor || !['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(actor.role))
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const global = actor.role === 'SUPER_ADMIN' && !session?.impersonator;
   const scope = global ? null : await currentClubScope(actor.id);
@@ -25,6 +26,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const keys = Object.keys(body);
   if (!keys.length || keys.some(key => !['name', 'email', 'role', 'isActive'].includes(key)))
     return NextResponse.json({ error: 'Campos inválidos' }, { status: 400 });
+  if (!global && !await canPerformClubAction({userId:actor.id,clubId:scope!.clubId,role:scope!.role,area:'USERS',action:body.role!==undefined?'MANAGE':'UPDATE'}))
+    return NextResponse.json({ error: 'Sem permissão' }, { status: 403 });
   const changes: { name?: string; email?: string; role?: Role; isActive?: boolean } = {};
   if ('name' in body) {
     if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 120)

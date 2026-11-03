@@ -2,15 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
+import { canPerformClubAction, type Action } from '../../../../lib/club-permissions';
 
 const denied = () => NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
-async function access(edit = false) {
+async function access(action: Action = 'VIEW') {
   const session = await sessionContext();
   if (!session || session.impersonator || !session.user.isActive) return null;
   if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true };
   const scope = await currentClubScope(session.user.id);
-  if (!scope || !(edit ? ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'] : ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN']).includes(scope.role)) return null;
-  return { global: false, clubId: scope.clubId, canEdit: ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(scope.role) };
+  if (!scope || !await canPerformClubAction({userId:session.user.id,clubId:scope.clubId,role:scope.role,area:'TEAMS',action})) return null;
+  return { global: false, clubId: scope.clubId, canEdit: action !== 'VIEW' };
 }
 export async function GET() {
   const scope = await access();
@@ -24,7 +25,7 @@ export async function GET() {
   return NextResponse.json({ memberships, coaches, users });
 }
 async function mutate(req: NextRequest, remove: boolean) {
-  const scope = await access(remove);
+  const scope = await access(remove ? 'DELETE' : 'CREATE');
   if (!scope) return denied();
   const b = await req.json().catch(() => null);
   const teamId = typeof b?.teamId === 'string' ? b.teamId.trim() : '';
