@@ -54,6 +54,8 @@ export async function POST(req:NextRequest) {
   const athleteId=typeof b?.athleteId==='string'?b.athleteId:'';
   if(!athleteId||!await canAccess(athleteId,principal!))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
   if(!await prisma.athlete.findUnique({where:{id:athleteId},select:{id:true}}))return NextResponse.json({error:'Atleta inexistente'},{status:404});
+  const periodYear=Number(b?.periodYear),periodQuarter=Number(b?.periodQuarter);
+  if(!Number.isInteger(periodYear)||periodYear<2000||periodYear>2100||!Number.isInteger(periodQuarter)||periodQuarter<1||periodQuarter>4)return NextResponse.json({error:'Indica o ano e o trimestre da avaliação.'},{status:400});
   const teamId=typeof b?.teamId==='string'?b.teamId:'';
   const membership=teamId?await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId,athleteId}},select:{team:{select:{id:true,name:true,season:true,coaches:{select:{userId:true}}}}}}):null;
   if(!membership||!canCreateEvaluationInTeam(user,{id:membership.team.id,name:membership.team.name,season:membership.team.season,coachIds:membership.team.coaches.map(c=>c.userId)}))return NextResponse.json({error:'Seleciona uma equipa autorizada em que o atleta esteja inscrito.'},{status:403});
@@ -61,7 +63,7 @@ export async function POST(req:NextRequest) {
   const birthDate=parseEvaluationBirthDate(b?.birthDate);
   if(birthDate===undefined)return NextResponse.json({error:'Data de nascimento inválida'},{status:400});
   if(!validateEvaluationNotes(b))return NextResponse.json({error:'Posição ou campos de observação inválidos'},{status:400});
-  const evaluation=await prisma.evaluation.create({data:{athleteId,teamId,authorId:user.id,birthDate,observation:b.observation,strengths:b.strengths,improvements:b.improvements,technicalDirector:b.technicalDirector,position:b.position||null,status:'DRAFT',scores:{create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
+  const evaluation=await prisma.evaluation.create({data:{athleteId,teamId,authorId:user.id,birthDate,periodYear,periodQuarter,observation:b.observation,strengths:b.strengths,improvements:b.improvements,technicalDirector:b.technicalDirector,position:b.position||null,status:'DRAFT',scores:{create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
   return NextResponse.json({evaluation},{status:201});
 }
 export async function PATCH(req:NextRequest) {
@@ -80,8 +82,9 @@ export async function PATCH(req:NextRequest) {
     if(!principal||!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal.role)&&evaluation.authorId!==user.id)return NextResponse.json({error:'Só o autor pode editar o rascunho.'},{status:403});
     if(!validateDraftScores(b?.scores))return NextResponse.json({error:'Classificações inválidas'},{status:400});
     const birthDate=parseEvaluationBirthDate(b?.birthDate);
-    if(birthDate===undefined||!validateEvaluationNotes(b))return NextResponse.json({error:'Dados inválidos'},{status:400});
-    const updated=await prisma.evaluation.update({where:{id},data:{birthDate,observation:b.observation,strengths:b.strengths,improvements:b.improvements,technicalDirector:b.technicalDirector,position:b.position||null,scores:{deleteMany:{},create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
+    const periodYear=Number(b?.periodYear),periodQuarter=Number(b?.periodQuarter);
+    if(birthDate===undefined||!validateEvaluationNotes(b)||!Number.isInteger(periodYear)||periodYear<2000||periodYear>2100||!Number.isInteger(periodQuarter)||periodQuarter<1||periodQuarter>4)return NextResponse.json({error:'Dados inválidos'},{status:400});
+    const updated=await prisma.evaluation.update({where:{id},data:{birthDate,periodYear,periodQuarter,observation:b.observation,strengths:b.strengths,improvements:b.improvements,technicalDirector:b.technicalDirector,position:b.position||null,scores:{deleteMany:{},create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
     return NextResponse.json({evaluation:updated});
   }
   if(b?.status==='PUBLISHED'&&evaluation.status==='DRAFT'){
