@@ -20,7 +20,11 @@ export function defaultPermission(role: MemberRole, area: Area, action: Action):
     if (action === 'CREATE') return role === 'CLUB_MANAGER';
     return role === 'CLUB_MANAGER' && ['UPDATE','MANAGE'].includes(action);
   }
-  if (area === 'ATHLETES' || area === 'TEAMS') return action === 'VIEW' ? staff.includes(role) : ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role) && ['CREATE','UPDATE','DELETE','MANAGE'].includes(action);
+  if (area === 'ATHLETES' || area === 'TEAMS') {
+    if (action === 'VIEW') return [...staff,'GUARDIAN'].includes(role);
+    if (action === 'CREATE') return ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'].includes(role);
+    return ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role) && ['UPDATE','DELETE','MANAGE'].includes(action);
+  }
   if (['PLANNING','TRAINING','MATCHES'].includes(area)) return action === 'VIEW' ? staff.includes(role) : (action === 'DELETE' ? coordinators.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
   if (area === 'EVALUATIONS') return ['VIEW','CREATE','UPDATE'].includes(action) ? coaches.includes(role) : coordinators.includes(role) && ['DELETE','PUBLISH','MANAGE'].includes(action);
   if (area === 'COMMUNICATIONS') return action === 'VIEW' ? staff.includes(role) || role === 'GUARDIAN' : (action === 'DELETE' ? coordinators.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
