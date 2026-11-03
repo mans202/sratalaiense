@@ -30,6 +30,7 @@ export default function CoordinationPage() {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [method, setMethod] = useState<Methodology>(emptyMethod);
   const [canWrite, setCanWrite] = useState(false);
+  const [canCreateEvent, setCanCreateEvent] = useState(false);
   const [canRecommend, setCanRecommend] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -63,6 +64,7 @@ export default function CoordinationPage() {
     const rawMethod = Array.isArray(methodData.methodology) ? methodData.methodology[0] : methodData.methodology;
     setMethod({ ...emptyMethod, ...(rawMethod || {}) });
     setEvents(eventData.events || []);
+    setCanCreateEvent(eventData.canCreate === true);
   }
   useEffect(() => { load().catch(e => setError(e instanceof Error ? e.message : 'Erro de ligação')); }, [month]);
 
@@ -130,7 +132,7 @@ export default function CoordinationPage() {
     <section style={{margin:'32px 0'}}>
       <h2>Agenda de coordenação</h2>
       <label>Mês <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
-      {canRecommend && <form onSubmit={createEvent} style={{display:'grid',gap:12,maxWidth:650,marginTop:16}}>
+      {canCreateEvent && <form onSubmit={createEvent} style={{display:'grid',gap:12,maxWidth:650,marginTop:16}}>
         <h3>Novo evento</h3>
         <label>Título <input required maxLength={160} value={eventTitle} onChange={e=>setEventTitle(e.target.value)}/></label>
         <label>Tipo <select value={eventKind} onChange={e=>setEventKind(e.target.value as typeof eventKind)}>{Object.entries(eventKinds).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
