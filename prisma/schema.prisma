@@ -249,6 +249,51 @@ model CoachMonthlyPlan {
   @@index([coachId, month])
 }
 
+model Exercise {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  name String @db.VarChar(160)
+  category String @db.VarChar(80)
+  description String? @db.Text
+  durationMinutes Int?
+  equipment String? @db.Text
+  coachingPoints String? @db.Text
+  isRecommended Boolean @default(false)
+  recommendationNote String? @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([clubId, isRecommended, category])
+}
+
+model ClubTrainingMethodology {
+  id String @id @default(cuid())
+  clubId String @unique
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  offensiveOrganization String? @db.Text
+  defensiveOrganization String? @db.Text
+  attackingTransitions String? @db.Text
+  defensiveTransitions String? @db.Text
+  attackingSetPieces String? @db.Text
+  defensiveSetPieces String? @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model TechnicalCalendarEvent {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  title String @db.VarChar(160)
+  kind String @db.VarChar(32)
+  description String? @db.Text
+  startsAt DateTime
+  endsAt DateTime
+  location String? @db.VarChar(160)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([clubId, startsAt])
+}
+
 model TrainingSession {
   clubId String?
   id String @id @default(cuid())
@@ -570,6 +615,9 @@ model Club {
   sportsSeasons SportsSeason[]
   planningCycles PlanningCycle[]
   coachMonthlyPlans CoachMonthlyPlan[]
+  exercises Exercise[]
+  trainingMethodology ClubTrainingMethodology?
+  coordinationEvents TechnicalCalendarEvent[]
 }
 
 model SportsSeason {
