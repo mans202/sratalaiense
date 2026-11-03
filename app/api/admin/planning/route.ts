@@ -3,6 +3,7 @@ import { prisma } from '../../../../lib/db';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
+import { canPerformClubAction } from '../../../../lib/club-permissions';
 import { validatePlanningCycle, canWritePlanning, canReadPlanning, type PlanningCycleKind } from '../../../../lib/sports-planning';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -35,6 +36,7 @@ export async function GET(req: NextRequest) {
   if (!ctx) return fail('Acesso negado', 403);
   const teamId = req.nextUrl.searchParams.get('teamId') || '';
   if (!teamId || !(await teamAccess(ctx, teamId, false))) return fail('Equipa não autorizada', 403);
+  if (!ctx.global && !await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'VIEW',teamId})) return fail('Sem permissão para consultar planeamento',403);
   const cycles = await prisma.planningCycle.findMany({ where: { teamId, ...(ctx.global ? {} : { clubId: ctx.clubId! }) }, orderBy: [{ startsAt: 'asc' }, { kind: 'asc' }] });
   return NextResponse.json({ cycles, canWrite: !!(await teamAccess(ctx, teamId, true)) });
 }
@@ -47,6 +49,7 @@ export async function POST(req: NextRequest) {
   const teamId = typeof body?.teamId === 'string' ? body.teamId : '';
   const team = await teamAccess(ctx, teamId, true);
   if (!team) return fail('Equipa não autorizada', 403);
+  if (!ctx.global && !await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'CREATE',teamId})) return fail('Sem permissão para criar planeamento',403);
   const parentId = typeof body?.parentId === 'string' ? body.parentId : null;
   const parent = parentId ? await prisma.planningCycle.findFirst({ where: { id: parentId, teamId, clubId: team.clubId! } }) : null;
   if (parentId && !parent) return fail('Ciclo superior inválido', 400);
@@ -69,6 +72,8 @@ export async function PATCH(req: NextRequest) {
   const id = typeof body?.id === 'string' ? body.id : '';
   const old = id ? await prisma.planningCycle.findUnique({ where: { id } }) : null;
   if (!old || !(await teamAccess(ctx, old.teamId, true))) return fail('Ciclo não encontrado', 404);
+  if (!ctx.global && !await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'DELETE',teamId:old.teamId})) return fail('Sem permissão para eliminar planeamento',403);
+  if (!ctx.global && !await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'UPDATE',teamId:old.teamId})) return fail('Sem permissão para editar planeamento',403);
   const parent = old.parentId ? await prisma.planningCycle.findUnique({ where: { id: old.parentId } }) : null;
   const name = typeof body?.name === 'string' ? body.name.trim() : old.name;
   const startsAt = body?.startsAt === undefined ? old.startsAt : parseDate(body.startsAt);
