@@ -14,7 +14,7 @@ const coaches = ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'];
 const finance = ['CLUB_MANAGER','ADMIN','ADMINISTRATIVE'];
 export function defaultPermission(role: MemberRole, area: Area, action: Action): boolean {
   if (area === 'CLUB_SETTINGS') return role === 'CLUB_MANAGER' && ['VIEW','UPDATE','MANAGE'].includes(action);
-  if (area === 'USERS') return role === 'CLUB_MANAGER' ? !['PUBLISH','VALIDATE'].includes(action) : role === 'ADMIN' && ['VIEW','CREATE','UPDATE'].includes(action);
+  if (area === 'USERS') {\n    if (action === 'VIEW') return ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role);\n    if (action === 'CREATE') return role === 'CLUB_MANAGER';\n    return role === 'CLUB_MANAGER' && ['UPDATE','MANAGE'].includes(action);\n  }
   if (area === 'ATHLETES' || area === 'TEAMS') return action === 'VIEW' ? staff.includes(role) : coordinators.includes(role) && ['CREATE','UPDATE','DELETE','MANAGE'].includes(action);
   if (['PLANNING','TRAINING','MATCHES'].includes(area)) return action === 'VIEW' ? staff.includes(role) : (action === 'DELETE' ? coordinators.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
   if (area === 'EVALUATIONS') return ['VIEW','CREATE','UPDATE'].includes(action) ? coaches.includes(role) : coordinators.includes(role) && ['DELETE','PUBLISH','MANAGE'].includes(action);
