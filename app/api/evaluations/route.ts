@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../lib/db';
 import { sessionContext } from '../../../lib/session';
 import { currentClubScope } from '../../../lib/tenant-context';
+import { canPerformClubAction, type Action } from '../../../lib/club-permissions';
 import { canPublishEvaluation } from '../../../lib/evaluation-policy';
 import { canCreateEvaluationInTeam } from '../../../lib/evaluation-team-policy';
 import { evaluationCriteria, fieldPositions } from '../../../lib/evaluation-criteria';
@@ -18,6 +19,9 @@ async function evaluationPrincipal() {
   return { user, role: scope.role, clubId: scope.clubId };
 }
 type Principal = NonNullable<Awaited<ReturnType<typeof evaluationPrincipal>>>;
+async function hasEvaluationPermission(principal: Principal, action: Action, teamId?: string) {
+  return !principal.clubId || canPerformClubAction({ userId: principal.user.id, clubId: principal.clubId, role: principal.role, area: 'EVALUATIONS', action, teamId });
+}
 async function canAccess(athleteId: string, principal: Principal) {
   const { user, role, clubId } = principal;
   if (clubId) {
@@ -34,7 +38,7 @@ async function canAccess(athleteId: string, principal: Principal) {
 export async function GET(req:NextRequest) {
   const principal=await evaluationPrincipal();
   const user=principal?.user;
-  if(!user||!principal||!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(principal.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(!user||!principal||!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(principal.role)||!await hasEvaluationPermission(principal,'VIEW'))return NextResponse.json({error:'Acesso negado'},{status:403});
   const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
   if(!athleteId||!await canAccess(athleteId,principal!))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
   const includeDeleted=req.nextUrl.searchParams.get('deleted')==='true'&&['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role);
@@ -44,7 +48,7 @@ export async function GET(req:NextRequest) {
 export async function POST(req:NextRequest) {
   const principal=await evaluationPrincipal();
   const user=principal?.user;
-  if(!user||!principal||!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(principal.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(!user||!principal||!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(principal.role)||!await hasEvaluationPermission(principal,'CREATE'))return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const athleteId=typeof b?.athleteId==='string'?b.athleteId:'';
   if(!athleteId||!await canAccess(athleteId,principal!))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
@@ -64,6 +68,7 @@ export async function PATCH(req:NextRequest) {
   const user=principal?.user;
   if(!user||!principal||!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(principal.role))return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
+  if(!await hasEvaluationPermission(principal,b?.status==='PUBLISHED'?'PUBLISH':'UPDATE'))return NextResponse.json({error:'Sem permissão para alterar avaliações'},{status:403});
   const id=typeof b?.id==='string'?b.id:'';
   const evaluation=await prisma.evaluation.findUnique({where:{id},select:{id:true,athleteId:true,authorId:true,status:true,teamId:true,deletedAt:true}});
   if(!evaluation||evaluation.deletedAt)return NextResponse.json({error:'Avaliação inexistente'},{status:404});
@@ -90,6 +95,7 @@ export async function DELETE(req:NextRequest) {
   const principal=await evaluationPrincipal();
   const user=principal?.user;
   if(!user||!principal||!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(!await hasEvaluationPermission(principal,'DELETE'))return NextResponse.json({error:'Sem permissão para eliminar avaliações'},{status:403});
   const body=await req.json().catch(()=>null);
   const id=typeof body?.id==='string'?body.id:'';
   if(!id)return NextResponse.json({error:'Identificador inválido'},{status:400});
@@ -105,6 +111,7 @@ export async function PUT(req:NextRequest) {
   const principal=await evaluationPrincipal();
   const user=principal?.user;
   if(!user||!principal||!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal.role))return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(!await hasEvaluationPermission(principal,'UPDATE'))return NextResponse.json({error:'Sem permissão para restaurar avaliações'},{status:403});
   const body=await req.json().catch(()=>null);
   const id=typeof body?.id==='string'?body.id:'';
   if(!id)return NextResponse.json({error:'Identificador inválido'},{status:400});
