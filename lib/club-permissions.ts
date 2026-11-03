@@ -20,11 +20,14 @@ export function defaultPermission(role: MemberRole, area: Area, action: Action):
     if (action === 'CREATE') return role === 'CLUB_MANAGER';
     return role === 'CLUB_MANAGER' && ['UPDATE','MANAGE'].includes(action);
   }
-  if (area === 'ATHLETES' || area === 'TEAMS') return action === 'VIEW' ? staff.includes(role) : coordinators.includes(role) && ['CREATE','UPDATE','DELETE','MANAGE'].includes(action);
+  if (area === 'ATHLETES' || area === 'TEAMS') return action === 'VIEW' ? staff.includes(role) : ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role) && ['CREATE','UPDATE','DELETE','MANAGE'].includes(action);
   if (['PLANNING','TRAINING','MATCHES'].includes(area)) return action === 'VIEW' ? staff.includes(role) : (action === 'DELETE' ? coordinators.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
   if (area === 'EVALUATIONS') return ['VIEW','CREATE','UPDATE'].includes(action) ? coaches.includes(role) : coordinators.includes(role) && ['DELETE','PUBLISH','MANAGE'].includes(action);
-  if (area === 'COMMUNICATIONS') return action === 'VIEW' ? staff.includes(role) : (action === 'DELETE' ? coordinators.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
-  if (area === 'FINANCE') return ['VIEW','CREATE','UPDATE','VALIDATE'].includes(action) ? finance.includes(role) : managers.includes(role) && ['DELETE','MANAGE'].includes(action);
+  if (area === 'COMMUNICATIONS') return action === 'VIEW' ? staff.includes(role) || role === 'GUARDIAN' : (action === 'DELETE' ? coordinators.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
+  if (area === 'FINANCE') {
+    if (role === 'GUARDIAN') return ['VIEW','CREATE'].includes(action);
+    return ['VIEW','CREATE','UPDATE','VALIDATE'].includes(action) ? finance.includes(role) : managers.includes(role) && ['DELETE','MANAGE'].includes(action);
+  }
   if (area === 'FAMILY') return action === 'VIEW' ? role === 'GUARDIAN' || staff.includes(role) : role !== 'GUARDIAN' && coordinators.includes(role) && ['CREATE','UPDATE','DELETE','MANAGE'].includes(action);
   if (area === 'TECHNICAL_COORDINATION') return action === 'VIEW' ? ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'].includes(role) : coordinators.includes(role) && ['CREATE','UPDATE','DELETE','MANAGE'].includes(action);
   return false;
