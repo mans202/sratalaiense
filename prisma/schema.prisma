@@ -44,6 +44,7 @@ model User {
   financeReconciliationEvents FinanceReconciliationEvent[]
   announcementRevisions AnnouncementRevision[]
   clubMemberships ClubMembership[]
+  permissionAuditLogs ClubPermissionAudit[] @relation("ClubPermissionActor")
 }
 
 model Athlete {
@@ -544,6 +545,8 @@ model Club {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   memberships ClubMembership[]
+  permissionRules ClubPermission[]
+  permissionAuditLogs ClubPermissionAudit[]
   sportsSeasons SportsSeason[]
   planningCycles PlanningCycle[]
 }
@@ -600,4 +603,60 @@ model PlanningCycle {
   @@index([clubId, teamId, startsAt])
   @@unique([id, teamId, clubId])
   @@index([parentId])
+}
+
+
+enum ClubPermissionArea {
+  CLUB_SETTINGS
+  USERS
+  ATHLETES
+  TEAMS
+  PLANNING
+  TRAINING
+  MATCHES
+  EVALUATIONS
+  COMMUNICATIONS
+  FINANCE
+  FAMILY
+  TECHNICAL_COORDINATION
+}
+
+enum ClubPermissionAction {
+  VIEW
+  CREATE
+  UPDATE
+  DELETE
+  PUBLISH
+  VALIDATE
+  MANAGE
+}
+
+model ClubPermission {
+  id String @id @default(cuid())
+  clubId String
+  role Role
+  area ClubPermissionArea
+  action ClubPermissionAction
+  allowed Boolean
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  @@unique([clubId, role, area, action])
+  @@index([clubId, role])
+}
+
+model ClubPermissionAudit {
+  id String @id @default(cuid())
+  clubId String
+  actorId String
+  role Role
+  area ClubPermissionArea
+  action ClubPermissionAction
+  previous Boolean?
+  next Boolean
+  createdAt DateTime @default(now())
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  actor User @relation("ClubPermissionActor", fields: [actorId], references: [id], onDelete: Restrict)
+  @@index([clubId, createdAt])
+  @@index([actorId, createdAt])
 }
