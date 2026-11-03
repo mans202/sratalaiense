@@ -22,7 +22,7 @@ export async function GET() {
     ...(scope.role === 'GUARDIAN' ? { members: { some: { athlete: { guardians: { some: { userId: scope.userId } } } } } } : {}),
   };
   const teams = await prisma.team.findMany({where,include:{_count:{select:{members:true,coaches:true}}},orderBy:[{season:'desc'},{name:'asc'}]});
-  return NextResponse.json({teams: scope.role === 'GUARDIAN' ? teams.map(({_count, ...team}) => team) : teams});
+  return NextResponse.json({teams});
 }
 export async function POST(req:NextRequest) {
   const scope=await access();
