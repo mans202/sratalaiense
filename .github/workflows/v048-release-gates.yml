@@ -71,7 +71,7 @@ jobs:
           });
           if (!response.ok) throw new Error('PR preflight unavailable');
           const pr = await response.json();
-          if (pr.state !== 'open' || pr.head.ref !== 'feat/v0.48-configurable-permissions' || pr.head.sha !== process.env.RELEASE_SHA) {
+          if (pr.state !== 'open' || pr.head.ref !== 'feat/v0.48-planning-coordination' || pr.head.sha !== process.env.RELEASE_SHA) {
             throw new Error('PR #126 head changed or is not open');
           }
           JS
@@ -172,7 +172,7 @@ jobs:
           const prResponse = await fetch(base + '/pulls/126', { headers });
           if (!prResponse.ok) throw new Error('PR preflight unavailable');
           const pr = await prResponse.json();
-          if (pr.state !== 'open' || pr.head.ref !== 'feat/v0.48-configurable-permissions' || pr.head.sha !== process.env.RELEASE_SHA) {
+          if (pr.state !== 'open' || pr.head.ref !== 'feat/v0.48-planning-coordination' || pr.head.sha !== process.env.RELEASE_SHA) {
             throw new Error('PR #126 head changed or is not open');
           }
           const runResponse = await fetch(base + '/actions/runs/' + process.env.REHEARSAL_RUN_ID, { headers });
