@@ -29,7 +29,7 @@ export async function PATCH(req: NextRequest) {
   const ctx = await context('UPDATE');
   if (!ctx?.clubId) return fail('Sem permissão para editar metodologia', 403);
   const body = await req.json().catch(() => null);
-  const data: Record<string, string | null> = {};
+  const data: { offensiveOrganization?: string | null; defensiveOrganization?: string | null; attackingTransitions?: string | null; defensiveTransitions?: string | null; attackingSetPieces?: string | null; defensiveSetPieces?: string | null } = {};
   for (const field of fields) {
     const value = body?.[field];
     if (value !== undefined && typeof value !== 'string') return fail('Campo metodológico inválido');
