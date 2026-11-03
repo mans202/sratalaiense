@@ -11,6 +11,7 @@ import {
 import { createNotice } from "../../../lib/announcement-service";
 import { mutationGuard, noticeFailure } from "../../../lib/notice-http";
 import { enqueueNoticeMail } from "../../../lib/email/queue";
+import { canPerformClubAction } from "../../../lib/club-permissions";
 export async function GET(req: NextRequest) {
   try {
     const user = await currentUser();
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
     const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
-    if (!authorsNotices(scope?.role ?? user.role))
+    if (!authorsNotices(scope?.role ?? user.role) || (scope && !await canPerformClubAction({userId:user.id,clubId:scope.clubId,role:scope.role,area:'COMMUNICATIONS',action:'VIEW'})))
       throw new NoticeError("Sem permissão para gerir avisos.", 403);
     const q = req.nextUrl.searchParams;
     const page = parsePage(q.get("page"));
@@ -116,9 +117,12 @@ export async function POST(req: NextRequest) {
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
     if (!authorsNotices(scope?.role ?? user.role)) throw new NoticeError("Sem permissão para publicar avisos.", 403);
     mutationGuard(req);
+    const input = await req.json();
+    const action = input?.intent === 'PUBLISH' ? 'PUBLISH' : 'CREATE';
+    if (scope && !await canPerformClubAction({userId:user.id,clubId:scope.clubId,role:scope.role,area:'COMMUNICATIONS',action})) throw new NoticeError("Sem permissão para publicar avisos.", 403);
     const result = await createNotice(
       { ...user, role: scope?.role ?? user.role },
-      await req.json(),
+      input,
       requestKey(req.headers.get("idempotency-key")),
       scope?.clubId,
     );

@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
 import {sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
+import {canPerformClubAction} from '../../../lib/club-permissions';
 import {validateAttendance} from '../../../lib/training-policy';
 import {resolveTrainingDateRange} from '../../../lib/training-calendar-range';
 import {summarizeAthleteTraining, type TrainingRecord} from '../../../lib/training-analytics';
@@ -13,6 +14,7 @@ async function context(){
  const scope=globalAdmin?null:await currentClubScope(user.id);
  if(!globalAdmin&&!scope)return null;
  const role=globalAdmin?'ADMIN':scope!.role;
+ if(!globalAdmin&&!await canPerformClubAction({userId:user.id,clubId:scope!.clubId,role,area:'TRAINING',action:'VIEW'}))return null;
  if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'].includes(role))return null;
  const where={...(scope?{clubId:scope.clubId}:{}),...(role==='COACH'?{coaches:{some:{userId:user.id}}}:{}),...(role==='GUARDIAN'?{members:{some:{athlete:{guardians:{some:{userId:user.id}}}}}}:{})};
  const teams=await prisma.team.findMany({where,orderBy:[{season:'desc'},{name:'asc'}],select:{id:true,name:true,season:true}});
@@ -78,7 +80,7 @@ export async function GET(req:NextRequest){
 }
 export async function POST(req:NextRequest){
  try{
- const ctx=await context();if(!ctx)return fail('Acesso negado',403);if(ctx.role==='GUARDIAN')return fail('Acesso apenas de leitura',403);const b=await req.json();const data=fields(b);if(!ctx.ids.includes(data.teamId))return fail('Equipa não autorizada',403);
+ const ctx=await context();if(!ctx)return fail('Acesso negado',403);if(ctx.role==='GUARDIAN')return fail('Acesso apenas de leitura',403);const b=await req.json();const data=fields(b);if(!ctx.ids.includes(data.teamId))return fail('Equipa não autorizada',403);if(ctx.scope&&!await canPerformClubAction({userId:ctx.user.id,clubId:ctx.scope.clubId,role:ctx.role,area:'TRAINING',action:'CREATE',teamId:data.teamId}))return fail('Sem permissão para criar treinos',403);
  const planningError=await validateTrainingCycle(data.teamId,data.planningCycleId,data.startsAt);if(planningError)return fail(planningError,400);
  const session=await prisma.trainingSession.create({data:{...data,...(ctx.scope?{clubId:ctx.scope.clubId}:{})}});return NextResponse.json({session},{status:201});
  }catch(e){return mutationError(e)}
@@ -90,6 +92,7 @@ export async function PATCH(req:NextRequest){
  const old=id?await prisma.trainingSession.findUnique({where:{id}}):null;
  if(!old)return fail('Treino não encontrado',404);
  if(!ctx.ids.includes(old.teamId)||(ctx.scope&&old.clubId!==ctx.scope.clubId))return fail('Equipa não autorizada',403);
+ if(ctx.scope&&!await canPerformClubAction({userId:ctx.user.id,clubId:ctx.scope.clubId,role:ctx.role,area:'TRAINING',action:'UPDATE',teamId:old.teamId}))return fail('Sem permissão para editar treinos',403);
  if(b.action==='attendance'){
   const athleteId=typeof b.athleteId==='string'?b.athleteId:'';
   const membership=await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId:old.teamId,athleteId}}});
@@ -117,6 +120,7 @@ export async function DELETE(req:NextRequest){
  const old=id?await prisma.trainingSession.findUnique({where:{id}}):null;
  if(!old)return fail('Treino não encontrado',404);
  if(!ctx.ids.includes(old.teamId)||(ctx.scope&&old.clubId!==ctx.scope.clubId))return fail('Equipa não autorizada',403);
+ if(ctx.scope&&!await canPerformClubAction({userId:ctx.user.id,clubId:ctx.scope.clubId,role:ctx.role,area:'TRAINING',action:'DELETE',teamId:old.teamId}))return fail('Sem permissão para eliminar treinos',403);
  await prisma.trainingSession.delete({where:{id}});
  return NextResponse.json({ok:true});
  } catch(e) { console.error('Failed to delete training',e); return fail('Não foi possível eliminar o treino.',500); }

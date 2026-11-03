@@ -12,6 +12,7 @@ import {
 import { updateNotice } from "../../../../lib/announcement-service";
 import { mutationGuard, noticeFailure } from "../../../../lib/notice-http";
 import { enqueueNoticeMail } from "../../../../lib/email/queue";
+import { canPerformClubAction } from "../../../../lib/club-permissions";
 type Params = { params: Promise<{ id: string }> };
 export async function GET(req: NextRequest, { params }: Params) {
   try {
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const globalAdmin = user.role === "SUPER_ADMIN" && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
-    if (!authorsNotices(scope?.role ?? user.role))
+    if (!authorsNotices(scope?.role ?? user.role) || (scope && !await canPerformClubAction({userId:user.id,clubId:scope.clubId,role:scope.role,area:'COMMUNICATIONS',action:'VIEW'})))
       throw new NoticeError("Sem permissão para gerir avisos.", 403);
     const { id } = await params,
       page = parsePage(req.nextUrl.searchParams.get("page"));
@@ -108,6 +109,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     mutationGuard(req);
     const { id } = await params;
     const value = await req.json();
+    const permission: 'MANAGE'|'DELETE'|'UPDATE'|'PUBLISH' = value?.action === 'RETRY_EMAIL' ? 'MANAGE' : value?.action === 'ARCHIVE' ? 'DELETE' : value?.intent === 'PUBLISH' ? 'PUBLISH' : 'UPDATE';
+    if (scope && !await canPerformClubAction({userId:user.id,clubId:scope.clubId,role:scope.role,area:'COMMUNICATIONS',action:permission})) throw new NoticeError("Sem permissão para alterar avisos.",403);
     if (value?.action === "RETRY_EMAIL") {
       if (!managesNotices(scope?.role ?? user.role))
         throw new NoticeError("Sem permissão para reenviar emails.", 403);
@@ -162,6 +165,7 @@ export async function DELETE(req: NextRequest, context: Params) {
     mutationGuard(req);
     const { id } = await context.params;
     const b = await req.json();
+    if (scope && !await canPerformClubAction({userId:user.id,clubId:scope.clubId,role:scope.role,area:'COMMUNICATIONS',action:'DELETE'})) throw new NoticeError("Sem permissão para arquivar avisos.",403);
     return NextResponse.json(
       await updateNotice({ ...user, role: scope?.role ?? user.role }, id, { action: "ARCHIVE", version: b.version }, scope?.clubId),
     );

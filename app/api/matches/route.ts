@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
 import {currentUser,sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
+import {canPerformClubAction} from '../../../lib/club-permissions';
 import {parseMatch,parseMatchPlayer} from '../../../lib/match-validation';
 
 /** Authorization never depends on the multi-club rollout flag. */
@@ -17,6 +18,7 @@ async function access(teamId:string,write:boolean){
  const {scope,allowed}=await secureClubScope(user.id);
  if(!allowed)return false;
  const role=scope?.role??user.role;
+ if(scope&&!await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:write?'UPDATE':'VIEW',teamId}))return false;
  if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return false;
  if(scope){
   const team=await prisma.team.findFirst({where:{id:teamId,clubId:scope.clubId},select:{id:true}});
@@ -30,6 +32,7 @@ export async function GET(req:NextRequest){
  const {scope,allowed}=await secureClubScope(user.id);
  if(!allowed)return NextResponse.json({error:'Clube não autorizado'},{status:403});
  const role=scope?.role??user.role;
+ if(scope&&!await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:'VIEW'}))return NextResponse.json({error:'Acesso negado'},{status:403});
  if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return NextResponse.json({error:'Acesso negado'},{status:403});
  const teamId=req.nextUrl.searchParams.get('teamId')||'';
  const teams=await prisma.team.findMany({where:{...(scope?{clubId:scope.clubId}:{}),...(role==='COACH'?{coaches:{some:{userId:user.id}}}:{})},orderBy:[{season:'desc'},{name:'asc'}]});

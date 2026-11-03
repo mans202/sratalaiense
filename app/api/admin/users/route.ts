@@ -4,6 +4,7 @@ import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { sendPasswordSetup } from '../../../../lib/password-reset';
 import { canAssignRole } from '../../../../lib/user-admin-policy';
+import { canPerformClubAction } from '../../../../lib/club-permissions';
 const roles = ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'] as const;
 export async function GET() {
   const session=await sessionContext();
@@ -11,7 +12,7 @@ export async function GET() {
   const {user,impersonator}=session;
   const globalAdmin=user.role==='SUPER_ADMIN'&&!impersonator;
   const scope=globalAdmin?null:await currentClubScope(user.id);
-  if(!globalAdmin&&(!scope||!['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role)))
+  if(!globalAdmin&&(!scope||!await canPerformClubAction({userId:user.id,clubId:scope.clubId,role:scope.role,area:'USERS',action:'VIEW'})))
     return NextResponse.json({error:'Acesso negado'},{status:403});
   const users=await prisma.user.findMany({
     where:scope?{clubMemberships:{some:{clubId:scope.clubId,isActive:true}}}:{},
@@ -24,10 +25,11 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const session = await sessionContext();
   const admin = session?.user;
-  if (!admin || session?.impersonator || !admin.isActive || !['SUPER_ADMIN','CLUB_MANAGER'].includes(admin.role)) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  if (!admin || session?.impersonator || !admin.isActive) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const scope = admin.role === 'SUPER_ADMIN' ? null : await currentClubScope(admin.id);
-   if (admin.role !== 'SUPER_ADMIN' && (!scope || scope.role !== 'CLUB_MANAGER')) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
-   const body = await request.json().catch(() => null);
+   if (admin.role !== 'SUPER_ADMIN' && !scope) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
+   if (scope && !await canPerformClubAction({userId:admin.id,clubId:scope.clubId,role:scope.role,area:'USERS',action:'CREATE'})) return NextResponse.json({error:'Sem permissão para criar utilizadores'},{status:403});
+  const body = await request.json().catch(() => null);
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const role = body?.role;
