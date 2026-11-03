@@ -46,6 +46,7 @@ export default function CoordinationPage() {
   const [eventStart, setEventStart] = useState('');
   const [eventEnd, setEventEnd] = useState('');
   const [eventLocation, setEventLocation] = useState('');
+  const [eventDescription, setEventDescription] = useState('');
 
   async function load() {
     setError('');
@@ -88,8 +89,8 @@ export default function CoordinationPage() {
     e.preventDefault();
     const startsAt = localDateTime(eventStart), endsAt = localDateTime(eventEnd);
     if (!startsAt || !endsAt) { setError('Indica data e hora válidas.'); return; }
-    const result = await submit('/api/admin/technical-calendar','POST',{title:eventTitle,kind:eventKind,startsAt,endsAt,location:eventLocation});
-    if (result) { setEventTitle(''); setEventStart(''); setEventEnd(''); setEventLocation(''); }
+    const result = await submit('/api/admin/technical-calendar','POST',{title:eventTitle,kind:eventKind,startsAt,endsAt,location:eventLocation,description:eventDescription});
+    if (result) { setEventTitle(''); setEventStart(''); setEventEnd(''); setEventLocation(''); setEventDescription(''); }
   }
   const saveMethod = (e: FormEvent) => { e.preventDefault(); void submit('/api/admin/training-methodology','PATCH',method); };
 
@@ -139,6 +140,7 @@ export default function CoordinationPage() {
         <label>Início <input required type="datetime-local" value={eventStart} onChange={e=>setEventStart(e.target.value)}/></label>
         <label>Fim <input required type="datetime-local" min={eventStart||undefined} value={eventEnd} onChange={e=>setEventEnd(e.target.value)}/></label>
         <label>Local <input maxLength={160} value={eventLocation} onChange={e=>setEventLocation(e.target.value)}/></label>
+        <label>Descrição <textarea maxLength={5000} rows={3} value={eventDescription} onChange={e=>setEventDescription(e.target.value)}/></label>
         <button disabled={busy}>Adicionar à agenda</button>
       </form>}
       {!events.length && <p>Sem eventos neste mês.</p>}
