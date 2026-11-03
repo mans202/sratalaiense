@@ -28,7 +28,8 @@ export async function GET(req: NextRequest) {
     where: { ...(ctx.global ? {} : { clubId: ctx.clubId! }), ...(start && end ? { startsAt: { gte: start, lt: end } } : {}) },
     orderBy: { startsAt: 'asc' },
   });
-  return NextResponse.json({ events });
+  const canCreate = ctx.global || await canPerformClubAction({ userId: ctx.userId, clubId: ctx.clubId, role: ctx.role, area: 'TECHNICAL_COORDINATION', action: 'CREATE' });
+  return NextResponse.json({ events, canCreate });
 }
 export async function POST(req: NextRequest) {
   if (!financeOriginAllowed(req)) return fail('Origem não autorizada', 403);
