@@ -38,9 +38,8 @@ export function defaultPermission(role: MemberRole, area: Area, action: Action):
 export async function canPerformClubAction(input: {userId:string; clubId:string|null|undefined; role:string; area:Area; action:Action; teamId?:string}): Promise<boolean> {
   const {userId,clubId,role,area,action,teamId}=input;
   if (!userId || !clubId) return false;
-  if (role === 'SUPER_ADMIN') return true;
   const membership = await prisma.clubMembership.findFirst({where:{userId,clubId,isActive:true,club:{isActive:true}},select:{role:true}});
-  if (!membership || membership.role === 'SUPER_ADMIN') return false;
+  if (!membership || membership.role === 'SUPER_ADMIN' || membership.role !== role) return false;
   const memberRole = membership.role as MemberRole;
   if (teamId) {
     if (!await prisma.team.findFirst({where:{id:teamId,clubId},select:{id:true}})) return false;
