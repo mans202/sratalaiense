@@ -35,7 +35,7 @@ export async function GET(){
  return NextResponse.json({athletes,guardians,canEdit:scope.canEdit});
 }
 export async function POST(req:NextRequest){
- const scope=await access();if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
+ const scope=await access('CREATE');if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
  try{
   const b=await req.json();const p=parseProfile(b,true);const ids=p.guardianIds||[];
   if(scope.global)return NextResponse.json({error:'Seleciona um clube para criar o atleta.'},{status:400});
@@ -45,7 +45,7 @@ export async function POST(req:NextRequest){
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400});}
 }
 export async function PATCH(req:NextRequest){
- const scope=await access('CREATE');if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
+ const scope=await access('UPDATE');if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
  try{
   const b=await req.json();const id=typeof b?.id==='string'?b.id.trim():'';
   if(!id||id.length>100)return NextResponse.json({error:'Atleta inválido'},{status:400});
