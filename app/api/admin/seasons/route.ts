@@ -14,7 +14,7 @@ async function scopeForSeasons(action: Action = 'VIEW') {
   if (!club) return null;
   if (!await canPerformClubAction({userId:session.user.id,clubId:club.clubId,role:club.role,area:'TEAMS',action})) return null;
   const canWrite = action === 'VIEW'
-    ? await canPerformClubAction({userId:session.user.id,clubId:club.clubId,role:club.role,area:'TEAMS',action:'CREATE'}) || await canPerformClubAction({userId:session.user.id,clubId:club.clubId,role:club.role,area:'TEAMS',action:'UPDATE'})
+    ? await canPerformClubAction({userId:session.user.id,clubId:club.clubId,role:club.role,area:'TEAMS',action:'MANAGE'})
     : true;
   return { global: false, clubId: club.clubId as string | null, canWrite };
 }
@@ -32,7 +32,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   if (!financeOriginAllowed(req)) return NextResponse.json({ error: 'Origem não autorizada' }, { status: 403 });
   if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return NextResponse.json({ error: 'JSON obrigatório' }, { status: 415 });
-  const scope = await scopeForSeasons('CREATE');
+  const scope = await scopeForSeasons('MANAGE');
   if (!scope?.canWrite) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const body = await req.json().catch(() => null);
   const label = typeof body?.label === 'string' ? body.label.trim() : '';
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   if (!financeOriginAllowed(req)) return NextResponse.json({ error: 'Origem não autorizada' }, { status: 403 });
   if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return NextResponse.json({ error: 'JSON obrigatório' }, { status: 415 });
-  const scope = await scopeForSeasons('UPDATE');
+  const scope = await scopeForSeasons('MANAGE');
   if (!scope?.canWrite) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const body = await req.json().catch(() => null);
   const id = typeof body?.id === 'string' ? body.id : '';
@@ -70,7 +70,7 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   if (!financeOriginAllowed(req)) return NextResponse.json({ error: 'Origem não autorizada' }, { status: 403 });
   if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return NextResponse.json({ error: 'JSON obrigatório' }, { status: 415 });
-  const scope = await scopeForSeasons('DELETE');
+  const scope = await scopeForSeasons('MANAGE');
   if (!scope?.canWrite) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const body = await req.json().catch(() => null);
   const id = typeof body?.id === 'string' ? body.id : '';
