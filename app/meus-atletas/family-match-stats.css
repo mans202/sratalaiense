@@ -1,0 +1,31 @@
+.family-match-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin: 0.85rem 0;
+}
+
+.family-match-stats > div {
+  min-width: 0;
+  padding: 0.5rem;
+  border-radius: 0.55rem;
+  background: var(--surface-muted, #f3f5f8);
+}
+
+.family-match-stats dt {
+  color: var(--text-muted, #5b6472);
+  font-size: 0.72rem;
+}
+
+.family-match-stats dd {
+  margin: 0.2rem 0 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .family-match-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
