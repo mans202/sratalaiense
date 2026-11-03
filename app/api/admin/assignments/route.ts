@@ -8,13 +8,13 @@ const denied = () => NextResponse.json({ error: 'Acesso negado' }, { status: 403
 async function access(action: Action = 'VIEW') {
   const session = await sessionContext();
   if (!session || session.impersonator || !session.user.isActive) return null;
-  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true };
+  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true, role:'SUPER_ADMIN', userId:session.user.id };
   const scope = await currentClubScope(session.user.id);
   if (!scope || !await canPerformClubAction({userId:session.user.id,clubId:scope.clubId,role:scope.role,area:'TEAMS',action})) return null;
-  return { global: false, clubId: scope.clubId, canEdit: action !== 'VIEW' };
+  return { global: false, clubId: scope.clubId, canEdit: action !== 'VIEW', role:scope.role, userId:session.user.id };
 }
 export async function GET() {
-  const scope = await access();
+  const scope = await access('VIEW');
   if (!scope) return denied();
   const teamWhere = scope.global ? {} : { clubId: scope.clubId! };
   const [memberships, coaches, users] = await Promise.all([
@@ -22,7 +22,9 @@ export async function GET() {
     prisma.coachAssignment.findMany({ where: { team: teamWhere } }),
     prisma.user.findMany({ where: { role: 'COACH', isActive: true, ...(scope.global ? {} : { clubMemberships: { some: { clubId: scope.clubId!, role: 'COACH', isActive: true } } }) }, select: { id: true, name: true, email: true } }),
   ]);
-  return NextResponse.json({ memberships, coaches, users });
+  const canCreate = scope.global || await canPerformClubAction({userId:scope.userId!,clubId:scope.clubId,role:scope.role!,area:'TEAMS',action:'CREATE'});
+  const canDelete = scope.global || await canPerformClubAction({userId:scope.userId!,clubId:scope.clubId,role:scope.role!,area:'TEAMS',action:'DELETE'});
+  return NextResponse.json({ memberships, coaches, users, canCreate, canDelete });
 }
 async function mutate(req: NextRequest, remove: boolean) {
   const scope = await access(remove ? 'DELETE' : 'CREATE');

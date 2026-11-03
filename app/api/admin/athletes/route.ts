@@ -7,11 +7,11 @@ import { canPerformClubAction, type Action } from '../../../../lib/club-permissi
 async function access(action: Action = 'VIEW') {
  const session = await sessionContext();
  if (!session || session.impersonator || !session.user.isActive) return null;
- if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true };
+ if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true, userId:session.user.id, role:'SUPER_ADMIN' };
  const scope = await currentClubScope(session.user.id);
  if (!scope || !await canPerformClubAction({userId:session.user.id,clubId:scope.clubId,role:scope.role,area:'ATHLETES',action})) return null;
  const canEdit = action === 'VIEW' ? await canPerformClubAction({userId:session.user.id,clubId:scope.clubId,role:scope.role,area:'ATHLETES',action:'UPDATE'}) : true;
- return { global: false, clubId: scope.clubId, canEdit };
+ return { global: false, clubId: scope.clubId, canEdit, userId:session.user.id, role:scope.role };
 }
 const include={memberships:{include:{team:true}},guardians:{include:{user:{select:{id:true,name:true,email:true}}}}} as const;
 function parseProfile(b:any,requiredName:boolean){
@@ -33,7 +33,8 @@ async function guardianValid(ids:string[],clubId:string){if(!ids.length)return t
 export async function GET(){
  const scope=await access('VIEW');if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
  const [athletes,guardians]=await Promise.all([prisma.athlete.findMany({where:scope.global?{}:{clubId:scope.clubId!},include,orderBy:{name:'asc'}}),prisma.user.findMany({where:{role:'GUARDIAN',...(scope.global?{}:{clubMemberships:{some:{clubId:scope.clubId!,isActive:true}}})},select:{id:true,name:true,email:true},orderBy:{email:'asc'}})]);
- return NextResponse.json({athletes,guardians,canEdit:scope.canEdit});
+ const canCreate = scope.global || await canPerformClubAction({userId:scope.userId!,clubId:scope.clubId,role:scope.role!,area:'ATHLETES',action:'CREATE'});
+ return NextResponse.json({athletes,guardians,canEdit:scope.canEdit,canCreate});
 }
 export async function POST(req:NextRequest){
  const scope=await access('CREATE');if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
