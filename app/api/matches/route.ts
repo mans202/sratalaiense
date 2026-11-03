@@ -65,6 +65,15 @@ export async function PATCH(req:NextRequest){
   const old=id?await prisma.match.findUnique({where:{id}}):null;
   if(!old||(scope&&old.clubId!==scope.clubId))return NextResponse.json({error:'Jogo não encontrado'},{status:404});
   if(!await access(old.teamId,true))return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(b.action==='report'){
+   const checklist=b.materialChecklist;
+   const report=b.collectiveReport;
+   const keys=['offensiveOrganization','defensiveTransition','defensiveOrganization','offensiveTransition','defensiveSetPieces','offensiveSetPieces','statistics'];
+   if(!Array.isArray(checklist)||checklist.length>40||checklist.some((item:any)=>typeof item!=='string'||item.trim().length>120))return NextResponse.json({error:'Lista de material inválida'},{status:400});
+   if(!report||typeof report!=='object'||Array.isArray(report)||keys.some(key=>typeof report[key]!=='string'||report[key].length>3000))return NextResponse.json({error:'Relatório coletivo inválido'},{status:400});
+   const match=await prisma.match.update({where:{id},data:{materialChecklist:checklist.map((item:string)=>item.trim()).filter(Boolean),collectiveReport:Object.fromEntries(keys.map(key=>[key,report[key].trim()]))}});
+   return NextResponse.json({match});
+  }
   if(b.action==='player'){
    const data=parseMatchPlayer(b);
    const member=await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId:old.teamId,athleteId:data.athleteId}}});
