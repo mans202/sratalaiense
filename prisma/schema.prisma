@@ -46,7 +46,6 @@ model User {
   clubMemberships ClubMembership[]
   permissionAuditLogs ClubPermissionAudit[] @relation("ClubPermissionActor")
   coachMonthlyPlans CoachMonthlyPlan[] @relation("MonthlyPlanCoach")
-  coachMonthlyPlans CoachMonthlyPlan[]
 }
 
 model Athlete {
@@ -90,6 +89,7 @@ model Team {
   matches Match[]
   trainings TrainingSession[]
   planningCycles PlanningCycle[]
+  coachMonthlyPlans CoachMonthlyPlan[]
   announcements Announcement[]
   @@index([clubId])
   @@unique([id, clubId])
