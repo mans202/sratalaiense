@@ -1,13 +1,13 @@
 # Roadmap New Game (Clube)
 
-Atualizado: 3 de novembro de 2026. Base funcional: v0.46 em produção.
+Atualizado: 3 de novembro de 2026. Base funcional: v0.47 em produção.
 
 ## Releases concluídas
 
 | Release | Entrega | Estado |
 |---|---|---|
 | v0.45 | Estatísticas de jogo individuais na área dos pais: jogos, minutos, golos, assistências e nota média do atleta associado. | Produção |
-| v0.46 | Até quatro avaliações publicadas e não eliminadas por atleta na área dos pais. | Produção |
+| v0.46 | Até quatro avaliações publicadas e não eliminadas por atleta na área dos pais. | Produção |\n| v0.47 | Permissões configuráveis por clube/equipa, proteção de responsável principal e auditoria. | Produção |
 
 As estatísticas respeitam a ligação encarregado-atleta e o clube ativo. As avaliações expostas são apenas publicadas e não eliminadas. O sistema atual ainda não guarda um identificador explícito do trimestre.
 
