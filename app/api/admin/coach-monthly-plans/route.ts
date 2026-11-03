@@ -50,9 +50,9 @@ export async function GET(req: NextRequest) {
   if (!team) return fail('Equipa não autorizada', 403);
   if (!await permitted(ctx, teamId, 'VIEW')) return fail('Sem permissão para consultar planeamento', 403);
 
-  const coordination = ctx.global || await canPerformClubAction({
+  const coordination = ctx.global || (['CLUB_MANAGER', 'ADMIN', 'COORDINATOR'].includes(ctx.role) && await canPerformClubAction({
     userId: ctx.userId, clubId: ctx.clubId, role: ctx.role, area: 'TECHNICAL_COORDINATION', action: 'VIEW', teamId,
-  });
+  }));
   const requestedCoachId = req.nextUrl.searchParams.get('coachId');
   const coachId = ctx.role === 'COACH' ? ctx.userId : (coordination ? requestedCoachId : ctx.userId);
   const plans = await prisma.coachMonthlyPlan.findMany({
