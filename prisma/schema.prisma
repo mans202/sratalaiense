@@ -45,6 +45,8 @@ model User {
   announcementRevisions AnnouncementRevision[]
   clubMemberships ClubMembership[]
   permissionAuditLogs ClubPermissionAudit[] @relation("ClubPermissionActor")
+  coachMonthlyPlans CoachMonthlyPlan[] @relation("MonthlyPlanCoach")
+  coachMonthlyPlans CoachMonthlyPlan[]
 }
 
 model Athlete {
@@ -227,6 +229,24 @@ enum TrainingStatus {
   PLANNED
   COMPLETED
   CANCELLED
+}
+
+model CoachMonthlyPlan {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  teamId String
+  team Team @relation(fields: [teamId, clubId], references: [id, clubId], onDelete: Restrict)
+  coachId String
+  coach User @relation("MonthlyPlanCoach", fields: [coachId], references: [id], onDelete: Restrict)
+  month DateTime @db.Date
+  objectives String? @db.Text
+  notes String? @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([teamId, coachId, month])
+  @@index([clubId, month])
+  @@index([coachId, month])
 }
 
 model TrainingSession {
@@ -549,6 +569,7 @@ model Club {
   permissionAuditLogs ClubPermissionAudit[]
   sportsSeasons SportsSeason[]
   planningCycles PlanningCycle[]
+  coachMonthlyPlans CoachMonthlyPlan[]
 }
 
 model SportsSeason {
