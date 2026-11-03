@@ -20,7 +20,8 @@ async function evaluationPrincipal() {
 }
 type Principal = NonNullable<Awaited<ReturnType<typeof evaluationPrincipal>>>;
 async function hasEvaluationPermission(principal: Principal, action: Action, teamId?: string) {
-  return !principal.clubId || canPerformClubAction({ userId: principal.user.id, clubId: principal.clubId, role: principal.role, area: 'EVALUATIONS', action, teamId });
+  if (!principal.clubId) return true;
+  return await canPerformClubAction({ userId: principal.user.id, clubId: principal.clubId, role: principal.role, area: 'EVALUATIONS', action, teamId });
 }
 async function canAccess(athleteId: string, principal: Principal) {
   const { user, role, clubId } = principal;
