@@ -2,19 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
+import { canPerformClubAction, type Action } from '../../../../lib/club-permissions';
 import { isValidSportsSeason } from '../../../../lib/sports-season';
 
-async function access(edit = false) {
+async function access(action: Action = 'VIEW') {
  const session = await sessionContext();
  if (!session || session.impersonator || !session.user.isActive) return null;
  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true, role: 'SUPER_ADMIN', userId: session.user.id };
  const scope = await currentClubScope(session.user.id);
- if (!scope || !(edit ? ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'] : ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN']).includes(scope.role)) return null;
- return { global: false, clubId: scope.clubId, canEdit: ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(scope.role), role: scope.role, userId: session.user.id };
+ if (!scope || !await canPerformClubAction({userId:session.user.id,clubId:scope.clubId,role:scope.role,area:'TEAMS',action})) return null;
+ return { global: false, clubId: scope.clubId, canEdit: action !== 'VIEW', role: scope.role, userId: session.user.id };
 }
 
 export async function GET() {
-  const scope = await access();
+  const scope = await access('VIEW');
   if (!scope) return NextResponse.json({error:'Acesso negado'},{status:403});
   const where = scope.global ? {} : {
     clubId: scope.clubId!,
@@ -25,7 +26,7 @@ export async function GET() {
   return NextResponse.json({teams});
 }
 export async function POST(req:NextRequest) {
-  const scope=await access();
+  const scope=await access('CREATE');
   if(!scope) return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const name=typeof b?.name==='string'?b.name.trim():'';
@@ -37,7 +38,7 @@ export async function POST(req:NextRequest) {
   return NextResponse.json({team},{status:201});
 }
 export async function PATCH(req:NextRequest) {
-  const scope=await access(true);
+  const scope=await access('UPDATE');
   if(!scope) return NextResponse.json({error:'Acesso negado'},{status:403});
   const b=await req.json().catch(()=>null);
   const id=typeof b?.id==='string'?b.id:'';
