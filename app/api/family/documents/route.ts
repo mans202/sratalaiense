@@ -120,9 +120,11 @@ export async function POST(request: NextRequest) {
       return fail('Confirma que estás autorizado a enviar este documento.', 400);
     const existing = await prisma.athleteDocument.findFirst({
       where: { id: documentId, ...(auth.scope ? { clubId: auth.scope.clubId } : {}) },
-      select: { id: true, clubId: true, athleteId: true, status: true },
+      select: { id: true, clubId: true, athleteId: true, status: true, blobPath: true, retentionUntil: true },
     });
     if (!existing || existing.status === AthleteDocumentStatus.APPROVED) return fail('Documento não disponível para substituição.', existing ? 409 : 404);
+    const today = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00.000Z');
+    if (existing.retentionUntil && existing.retentionUntil < today) return fail('O prazo de conservação terminou. Pede à administração que renove o requisito.', 409);
     if (auth.guardian) {
       const link = await prisma.guardianLink.findUnique({
         where: { userId_athleteId: { userId: auth.session.user.id, athleteId: existing.athleteId } },
@@ -152,6 +154,9 @@ export async function POST(request: NextRequest) {
         await del(blob.pathname, { token });
         return fail('O estado do documento mudou. Atualiza a página e tenta novamente.', 409);
       }
+      if (existing.blobPath) {
+        try { await del(existing.blobPath, { token }); } catch { /* Old-file cleanup can be reconciled during retention review. */ }
+      }
     } catch (error) {
       try { await del(blob.pathname, { token }); } catch { /* Storage cleanup can be reconciled by the retention process. */ }
       throw error;
@@ -172,7 +177,7 @@ export async function PATCH(request: NextRequest) {
     const id = typeof body?.id === 'string' ? body.id.trim() : '';
     const status = typeof body?.status === 'string' ? body.status : '';
     const reviewNote = typeof body?.reviewNote === 'string' ? body.reviewNote.trim() : '';
-    if (!id || !['APPROVED', 'REJECTED', 'EXPIRED', 'MISSING'].includes(status) || reviewNote.length > 300 ||
+    if (!id || !['APPROVED', 'REJECTED', 'EXPIRED'].includes(status) || reviewNote.length > 300 ||
         (status === 'REJECTED' && reviewNote.length < 3))
       return fail('Decisão documental inválida.', 400);
     const result = await prisma.athleteDocument.updateMany({
@@ -181,7 +186,6 @@ export async function PATCH(request: NextRequest) {
         status: status as AthleteDocumentStatus,
         reviewedById: auth.session.user.id, reviewedAt: new Date(),
         reviewNote: reviewNote || null,
-        ...(status === 'MISSING' ? { blobPath: null, mimeType: null, sizeBytes: null, uploadedAt: null, uploadedById: null, consentAt: null } : {}),
       },
     });
     if (result.count !== 1) return fail('Documento não encontrado.', 404);
