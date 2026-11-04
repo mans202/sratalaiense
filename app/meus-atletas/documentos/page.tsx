@@ -35,13 +35,21 @@ export default function FamilyDocumentsPage() {
   const [busy, setBusy] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
+  const [accessDenied, setAccessDenied] = useState(false);
 
   async function load() {
     setLoading(true);
     try {
       const response = await fetch('/api/family/documents', { cache: 'no-store' });
       const data = await response.json().catch(() => null);
+      if (response.status === 401 || response.status === 403) {
+        setAccessDenied(true);
+        setDocuments([]);
+        setMessage('');
+        return;
+      }
       if (!response.ok) throw new Error(data?.error || 'Não foi possível carregar os documentos.');
+      setAccessDenied(false);
       setDocuments(data.documents || []);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Erro de ligação.');
@@ -86,7 +94,13 @@ export default function FamilyDocumentsPage() {
       <h1 style={{ margin: '4px 0 8px' }}>Inscrições e documentos</h1>
       <p style={{ maxWidth: 680, color: '#526174' }}>Consulta os documentos pedidos para os teus atletas e envia fichas de inscrição, termos e autorizações. Só a administração do clube pode consultar os ficheiros enviados.</p>
       {message && <p role="status" style={{ padding: 12, borderRadius: 8, background: '#eef5ff' }}>{message}</p>}
-      {loading ? <p role="status">A carregar documentos…</p> : documents.length === 0 ? (
+      {accessDenied ? (
+        <section role="alert" style={{ marginTop: 24, padding: 20, border: '1px solid #dfe5ed', borderRadius: 12 }}>
+          <h2 style={{ marginTop: 0 }}>Inicia sessão para continuar</h2>
+          <p>Entra na plataforma para consultar os documentos dos atletas associados à tua conta.</p>
+          <a href="/login" style={{ display: 'inline-block', padding: '10px 16px', borderRadius: 8, background: '#165DAD', color: '#fff', fontWeight: 700 }}>Entrar</a>
+        </section>
+      ) : loading ? <p role="status">A carregar documentos…</p> : documents.length === 0 ? (
         <section aria-label="Documentos do atleta" style={{ marginTop: 24, padding: 20, border: '1px solid #dfe5ed', borderRadius: 12 }}>
           <h2 style={{ marginTop: 0 }}>Sem pedidos pendentes</h2>
           <p>A administração ainda não pediu documentos para os atletas associados à tua conta.</p>
