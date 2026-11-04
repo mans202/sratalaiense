@@ -46,7 +46,7 @@ export async function GET() {
       where,
       select: {
         id: true, clubId: true, athleteId: true, kind: true, status: true, isRequired: true,
-        dueAt: true, retentionUntil: true, mimeType: true, sizeBytes: true, uploadedAt: true,
+        dueAt: true, retentionUntil: true, mimeType: true, sizeBytes: true, uploadedAt: true, blobPath: true,
         consentAt: auth.guardian ? false : true, reviewedAt: true,
         reviewNote: auth.guardian ? false : true, createdAt: true, updatedAt: true,
         athlete: { select: { id: true, name: true } },
@@ -63,7 +63,7 @@ export async function GET() {
       }),
       auth.global ? prisma.club.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) : Promise.resolve([]),
     ]);
-    return NextResponse.json({ documents, athletes, clubs, global: auth.global }, { headers: { 'Cache-Control': 'private, no-store' } });
+    return NextResponse.json({ documents: documents.map(({ blobPath, ...document }) => ({ ...document, hasFile: Boolean(blobPath) })), athletes, clubs, global: auth.global }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('[athlete-documents] list_failed', { type: error instanceof Error ? error.name : 'UnknownError' });
     return fail('Não foi possível carregar os documentos.', 503);
