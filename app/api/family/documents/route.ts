@@ -41,7 +41,8 @@ export async function GET() {
       ...(auth.scope ? { clubId: auth.scope.clubId } : {}),
       ...(auth.guardian ? { athlete: { guardians: { some: { userId: auth.session.user.id } } } } : {}),
     };
-    const documents = await prisma.athleteDocument.findMany({
+    const [documents, athletes, clubs] = await Promise.all([
+      prisma.athleteDocument.findMany({
       where,
       select: {
         id: true, clubId: true, athleteId: true, kind: true, status: true, isRequired: true,
@@ -53,8 +54,16 @@ export async function GET() {
       },
       orderBy: [{ athlete: { name: 'asc' } }, { kind: 'asc' }],
       take: 500,
-    });
-    return NextResponse.json({ documents, global: auth.global }, { headers: { 'Cache-Control': 'private, no-store' } });
+      }),
+      auth.guardian ? Promise.resolve([]) : prisma.athlete.findMany({
+        where: { isActive: true, ...(auth.scope ? { clubId: auth.scope.clubId } : {}) },
+        select: { id: true, name: true, clubId: true },
+        orderBy: { name: 'asc' },
+        take: 1000,
+      }),
+      auth.global ? prisma.club.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) : Promise.resolve([]),
+    ]);
+    return NextResponse.json({ documents, athletes, clubs, global: auth.global }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('[athlete-documents] list_failed', { type: error instanceof Error ? error.name : 'UnknownError' });
     return fail('Não foi possível carregar os documentos.', 503);
