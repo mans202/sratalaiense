@@ -8,7 +8,7 @@ type DocumentRecord = {
   id: string; clubId: string; athleteId: string; kind: string;
   status: 'MISSING' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
   isRequired: boolean; dueAt: string | null; retentionUntil: string | null;
-  mimeType: string | null; sizeBytes: number | null; uploadedAt: string | null; reviewedAt: string | null;
+  mimeType: string | null; sizeBytes: number | null; hasFile: boolean; uploadedAt: string | null; reviewedAt: string | null;
   reviewNote: string | null; athlete: { id: string; name: string }; club?: { id: string; name: string };
 };
 const kinds = [
@@ -160,7 +160,7 @@ export default function RegistrationAdminPage() {
                     <td style={{ padding: 10, borderBottom: '1px solid #e6ebf1' }}>{statuses[document.status]}{document.reviewNote && <small style={{ display: 'block' }}>{document.reviewNote}</small>}</td>
                     <td style={{ padding: 10, borderBottom: '1px solid #e6ebf1' }}>{localDate(document.dueAt)}</td>
                     <td style={{ padding: 10, borderBottom: '1px solid #e6ebf1' }}>{localDate(document.retentionUntil)}</td>
-                    <td style={{ padding: 10, borderBottom: '1px solid #e6ebf1' }}>{document.blobPath ? <a href={'/api/family/documents/' + document.id + '/file'}>Descarregar</a> : '—'}</td>
+                    <td style={{ padding: 10, borderBottom: '1px solid #e6ebf1' }}>{document.hasFile ? <a href={'/api/family/documents/' + document.id + '/file'}>Descarregar</a> : '—'}</td>
                     <td style={{ padding: 10, borderBottom: '1px solid #e6ebf1' }}>
                       {document.status === 'SUBMITTED' && <>
                         <button type="button" disabled={busy} onClick={() => void review(document.id, 'APPROVED')}>Validar</button>
