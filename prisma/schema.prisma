@@ -634,6 +634,8 @@ model AthleteDocument {
   status AthleteDocumentStatus @default(MISSING)
   isRequired Boolean @default(true)
   dueAt DateTime? @db.Date
+  retentionUntil DateTime? @db.Date
+  consentAt DateTime?
   blobPath String? @db.VarChar(500)
   mimeType String? @db.VarChar(80)
   sizeBytes Int?
