@@ -129,6 +129,7 @@ export default async function GlobalNavigation() {
                 icon="users"
                 label="Utilizadores"
               />
+              <NavItem href="/admin/desporto/equipamento" icon="teams" label="Equipamento entregue" />
             </>
           )}
           {!user && <NavItem href="/login" icon="login" label="Entrar" />}
