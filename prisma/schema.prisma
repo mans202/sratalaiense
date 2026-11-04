@@ -44,6 +44,7 @@ model User {
   financeReconciliationEvents FinanceReconciliationEvent[]
   staffPaymentsReceived StaffPayment[] @relation("StaffPaymentRecipient")
   staffPaymentsRecorded StaffPayment[] @relation("StaffPaymentRecorder")
+  equipmentDeliveries EquipmentDelivery[] @relation("EquipmentDeliveryRecorder")
   announcementRevisions AnnouncementRevision[]
   clubMemberships ClubMembership[]
   permissionAuditLogs ClubPermissionAudit[] @relation("ClubPermissionActor")
@@ -67,6 +68,7 @@ model Athlete {
   trainingAttendance TrainingAttendance[]
   financeCharges FinanceCharge[]
   financeRecurrences FinanceRecurrence[]
+  equipmentDeliveries EquipmentDelivery[]
   @@index([clubId])
 }
 
@@ -584,6 +586,25 @@ model StaffPayment {
   @@index([recipientId, period])
 }
 
+model EquipmentDelivery {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  athleteId String
+  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Restrict)
+  recordedById String
+  recordedBy User @relation("EquipmentDeliveryRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+  itemName String @db.VarChar(120)
+  quantity Int @default(1)
+  season String? @db.VarChar(30)
+  deliveredAt DateTime
+  returnedAt DateTime?
+  notes String? @db.VarChar(500)
+  createdAt DateTime @default(now())
+  @@index([clubId, deliveredAt])
+  @@index([athleteId, deliveredAt])
+}
+
 model FinanceRecurrence {
   clubId String?
   id String @id @default(cuid())
@@ -645,6 +666,7 @@ model Club {
   trainingMethodology ClubTrainingMethodology?
   coordinationEvents TechnicalCalendarEvent[]
   staffPayments StaffPayment[]
+  equipmentDeliveries EquipmentDelivery[]
 }
 
 model SportsSeason {
