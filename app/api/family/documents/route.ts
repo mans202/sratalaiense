@@ -143,7 +143,7 @@ export async function POST(request: NextRequest) {
     });
     try {
       const updated = await prisma.athleteDocument.updateMany({
-        where: { id: existing.id, clubId: existing.clubId, status: { not: AthleteDocumentStatus.APPROVED } },
+        where: { id: existing.id, clubId: existing.clubId, status: existing.status, blobPath: existing.blobPath },
         data: {
           status: AthleteDocumentStatus.SUBMITTED, blobPath: blob.pathname, mimeType: mime, sizeBytes: file.size,
           uploadedById: auth.session.user.id, uploadedAt: new Date(), consentAt: auth.guardian ? new Date() : null,
