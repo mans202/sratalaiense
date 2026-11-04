@@ -130,7 +130,7 @@ jobs:
           printf 'PostgreSQL 17 isolated restore: PASS\n' >> evidence/RESULT.txt
 
           DATABASE_URL="$restore_url" node scripts/migrate-reviewed-v050.cjs
-          printf 'v0.50 staff payments rehearsal, tenant constraints, and finance preservation: PASS\n' >> evidence/RESULT.txt
+          printf 'v0.50 administration records, tenant constraints, and finance preservation: PASS\n' >> evidence/RESULT.txt
           printf 'PostgreSQL version: %s\n' "$(psql -XAt -v ON_ERROR_STOP=1 -c 'SHOW server_version')" >> evidence/RESULT.txt
       - name: Upload encrypted production-copy backup
         if: success()
@@ -208,7 +208,7 @@ jobs:
           grep -Fx "Read-only production dump: PASS" rehearsal/RESULT.txt
           grep -Fx "Encrypted dump decrypt/compare: PASS" rehearsal/RESULT.txt
           grep -Fx "PostgreSQL 17 isolated restore: PASS" rehearsal/RESULT.txt
-          grep -Fx "v0.50 staff payments rehearsal, tenant constraints, and finance preservation: PASS" rehearsal/RESULT.txt
+          grep -Fx "v0.50 administration records, tenant constraints, and finance preservation: PASS" rehearsal/RESULT.txt
       - name: Check out the reviewed v0.50 commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
