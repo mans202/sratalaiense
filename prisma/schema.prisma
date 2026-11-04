@@ -42,6 +42,8 @@ model User {
   submittedFinancePayments FinancePayment[] @relation("FinancePaymentSubmitter")
   validatedFinancePayments FinancePayment[] @relation("FinancePaymentValidator")
   financeReconciliationEvents FinanceReconciliationEvent[]
+  staffPaymentsReceived StaffPayment[] @relation("StaffPaymentRecipient")
+  staffPaymentsRecorded StaffPayment[] @relation("StaffPaymentRecorder")
   announcementRevisions AnnouncementRevision[]
   clubMemberships ClubMembership[]
   permissionAuditLogs ClubPermissionAudit[] @relation("ClubPermissionActor")
@@ -562,6 +564,26 @@ model FinancePayment {
 }
 
 
+model StaffPayment {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  recipientId String
+  recipient User @relation("StaffPaymentRecipient", fields: [recipientId], references: [id], onDelete: Restrict)
+  recordedById String
+  recordedBy User @relation("StaffPaymentRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+  description String @db.VarChar(180)
+  amountCents Int
+  currency String @default("EUR") @db.VarChar(3)
+  period String? @db.VarChar(7)
+  paidAt DateTime
+  reference String? @db.VarChar(120)
+  idempotencyKey String? @unique @db.VarChar(100)
+  createdAt DateTime @default(now())
+  @@index([clubId, paidAt])
+  @@index([recipientId, period])
+}
+
 model FinanceRecurrence {
   clubId String?
   id String @id @default(cuid())
@@ -622,6 +644,7 @@ model Club {
   exercises Exercise[]
   trainingMethodology ClubTrainingMethodology?
   coordinationEvents TechnicalCalendarEvent[]
+  staffPayments StaffPayment[]
 }
 
 model SportsSeason {
