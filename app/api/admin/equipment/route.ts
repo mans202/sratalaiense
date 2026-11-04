@@ -69,14 +69,14 @@ export async function POST(request: NextRequest) {
       return fail('Dados do equipamento inválidos.', 400);
     if (viewer.clubId && clubId !== viewer.clubId) return fail('Clube não autorizado.', 403);
     const dateText = typeof body?.deliveredAt === 'string' ? body.deliveredAt : '';
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateText)) return fail('Data de entrega inválida.', 400);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) return fail('Data de entrega inválida.', 400);
     const deliveredAt = new Date(dateText + 'T12:00:00.000Z');
     if (Number.isNaN(deliveredAt.getTime()) || deliveredAt.toISOString().slice(0, 10) !== dateText)
       return fail('Data de entrega inválida.', 400);
     const returnedText = typeof body?.returnedAt === 'string' && body.returnedAt ? body.returnedAt : '';
     let returnedAt: Date | null = null;
     if (returnedText) {
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(returnedText)) return fail('Data de devolução inválida.', 400);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(returnedText)) return fail('Data de devolução inválida.', 400);
       returnedAt = new Date(returnedText + 'T12:00:00.000Z');
       if (Number.isNaN(returnedAt.getTime()) || returnedAt.toISOString().slice(0, 10) !== returnedText || returnedAt < deliveredAt)
         return fail('Data de devolução inválida.', 400);
