@@ -1,6 +1,6 @@
 # Roadmap New Game (Clube)
 
-Atualizado: 3 de novembro de 2026. Base funcional: v0.48 em produção; modelo SCP original pendente de disponibilização.
+Atualizado: 4 de novembro de 2026. Base funcional: v0.49 em produção (commit `85c44a5`); modelo SCP original pendente de disponibilização.
 
 ## Releases concluídas
 
@@ -8,9 +8,9 @@ Atualizado: 3 de novembro de 2026. Base funcional: v0.48 em produção; modelo S
 |---|---|---|
 | v0.45 | Estatísticas de jogo individuais na área dos pais: jogos, minutos, golos, assistências e nota média do atleta associado. | Produção |
 | v0.46 | Até quatro avaliações publicadas e não eliminadas por atleta na área dos pais. | Produção |\n| v0.47 | Permissões configuráveis por clube/equipa, proteção de responsável principal e auditoria. | Produção |
-| v0.48 | Planeamento, plano mensal privado, biblioteca partilhada, metodologia e coordenação. | Produção; modelo SCP pendente |
+| v0.48 | Planeamento, plano mensal privado, biblioteca partilhada, metodologia e coordenação. | Produção; modelo SCP original pendente |\n| v0.49 | Convocatórias e alertas privados, ficha de jogo e avaliação trimestral. | Produção; migração `20261103230000_v049_match_evaluation_periods` aplicada após rehearsal aprovado |
 
-As estatísticas respeitam a ligação encarregado-atleta e o clube ativo. As avaliações expostas são apenas publicadas e não eliminadas. O sistema atual ainda não guarda um identificador explícito do trimestre.
+As estatísticas e avaliações respeitam a ligação encarregado-atleta e o clube ativo. As avaliações expostas são apenas publicadas e não eliminadas. A v0.49 introduz os campos de período trimestral; registos antigos continuam válidos sem período atribuído.
 
 ## v0.47 — Permissões configuráveis por clube
 
@@ -29,7 +29,7 @@ As estatísticas respeitam a ligação encarregado-atleta e o clube ativo. As av
 - Metodologia, modelo de treino e modelo de jogo: organização ofensiva, transições, organização defensiva e bolas paradas.
 - Agenda de reuniões, atividades e formações/certificação da coordenação técnica.
 
-## v0.49 — Jogo e avaliação técnica
+## v0.49 — Jogo e avaliação técnica (publicada em produção)
 
 - Convocatórias por jogo e notificações aos encarregados dos convocados.
 - Presenças em treino.
@@ -38,7 +38,7 @@ As estatísticas respeitam a ligação encarregado-atleta e o clube ativo. As av
 - Relatório individual com observações/notas.
 - Períodos trimestrais explícitos para avaliações, histórico e publicação aos pais.
 
-## v0.50 — Área familiar e administração
+## v0.50 — Área familiar e administração (pendente de implementação)\n\nA base entregue cobre as funcionalidades já descritas acima. A v0.50 permanece aberta até os itens seguintes terem implementação, CI, preview e release próprios.
 
 ### Pais/encarregados
 - Estatísticas e avaliações apenas dos atletas associados.
@@ -52,7 +52,7 @@ As estatísticas respeitam a ligação encarregado-atleta e o clube ativo. As av
 - Registo de equipamentos entregues.
 - Fichas de jogo por equipa/escalão dentro do escopo configurado.
 
-## v1.0 — Critérios finais
+## v1.0 — Critérios finais (pendente)
 
 - Percursos funcionais completos para responsável do clube, coordenação, treinador, encarregado e administração.
 - Isolamento multi-clube e dados familiares estritamente limitados aos atletas associados.
@@ -62,4 +62,4 @@ As estatísticas respeitam a ligação encarregado-atleta e o clube ativo. As av
 
 ## Regra de publicação
 
-Cada release terá PR próprio, CI completa e preview validado. Qualquer migração exige rehearsal numa cópia restaurada e backup recuperável antes da publicação. Uma falha crítica bloqueia o deploy.
+Cada release terá PR próprio, CI completa e preview validado. Qualquer migração exige rehearsal numa cópia restaurada e backup recuperável antes da publicação. Uma falha crítica bloqueia o deploy. A migração v0.49 passou por rehearsal PostgreSQL 17, preservação de hashes/totais financeiros e validação de constraints; run de rehearsal: `41805027984`; produção: `41805444240`.
