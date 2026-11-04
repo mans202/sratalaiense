@@ -88,6 +88,7 @@ model Athlete {
   equipmentDeliveries EquipmentDelivery[]
   documents AthleteDocument[]
   @@index([clubId])
+  @@unique([id, clubId])
 }
 
 model GuardianLink {
@@ -628,7 +629,7 @@ model AthleteDocument {
   clubId String
   club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
   athleteId String
-  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Restrict)
+  athlete Athlete @relation(fields: [athleteId, clubId], references: [id, clubId], onDelete: Restrict)
   kind AthleteDocumentKind
   status AthleteDocumentStatus @default(MISSING)
   isRequired Boolean @default(true)
