@@ -1,6 +1,6 @@
 # Roadmap New Game (Clube)
 
-Atualizado: 3 de novembro de 2026. Base funcional: v0.47 em produção.
+Atualizado: 3 de novembro de 2026. Base funcional: v0.48 em produção; modelo SCP original pendente de disponibilização.
 
 ## Releases concluídas
 
@@ -8,6 +8,7 @@ Atualizado: 3 de novembro de 2026. Base funcional: v0.47 em produção.
 |---|---|---|
 | v0.45 | Estatísticas de jogo individuais na área dos pais: jogos, minutos, golos, assistências e nota média do atleta associado. | Produção |
 | v0.46 | Até quatro avaliações publicadas e não eliminadas por atleta na área dos pais. | Produção |\n| v0.47 | Permissões configuráveis por clube/equipa, proteção de responsável principal e auditoria. | Produção |
+| v0.48 | Planeamento, plano mensal privado, biblioteca partilhada, metodologia e coordenação. | Produção; modelo SCP pendente |
 
 As estatísticas respeitam a ligação encarregado-atleta e o clube ativo. As avaliações expostas são apenas publicadas e não eliminadas. O sistema atual ainda não guarda um identificador explícito do trimestre.
 
@@ -19,7 +20,7 @@ As estatísticas respeitam a ligação encarregado-atleta e o clube ativo. As av
 - Registo auditável de alterações e proteção contra remover o último responsável.
 - Condição de saída: testes negativos de acesso cruzado entre clubes e perfis, migração expand-only ensaiada numa cópia restaurada, backup recuperável.
 
-## v0.48 — Planeamento, treino e coordenação
+## v0.48 — Planeamento, treino e coordenação (entregue; modelo SCP pendente)
 
 - Planeamento macro, meso e micro partilhado com datas, horários, jogos e atividades. A estrutura de ciclos já existe e deve ser ampliada.
 - Objetivos de treino ligados a unidades e ciclos; área mensal privada do treinador visível a si e à coordenação autorizada.

@@ -47,6 +47,9 @@ export async function createTestDatabase() {
   await client.query(await readFile('prisma/migrations/20261031210000_v040_sports_planning/migration.sql', 'utf8'));
   // v0.47 permission rules and audit tables must exist in every synthetic tenant test database.
   await client.query(await readFile('prisma/migrations/20261103160000_v047_configurable_permissions/migration.sql', 'utf8'));
+  // Keep synthetic migrations in release order so E2E exercises the exact Prisma schema.
+  await client.query(await readFile('prisma/migrations/20261103213000_v048_coordination_resources/migration.sql', 'utf8'));
+  await client.query(await readFile('prisma/migrations/20261103230000_v049_match_evaluation_periods/migration.sql', 'utf8'));
   const migrationSnapshot = await client.query(
     `SELECT a.title,a.body,a.status,a."publishedAt",n."readAt",to_char(a."publishedAt",'YYYY-MM-DD HH24:MI') AS published_civil,to_char(n."readAt",'YYYY-MM-DD HH24:MI') AS read_civil,(SELECT count(*) FROM "EmailDelivery") AS emails FROM "Announcement" a JOIN "Notification" n ON n."announcementId"=a.id WHERE a.id='legacy-notice'`,
   );

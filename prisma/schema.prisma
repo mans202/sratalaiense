@@ -125,6 +125,8 @@ model Evaluation {
   improvements String?
   position String?
   technicalDirector String?
+  periodYear Int?
+  periodQuarter Int?
   status    EvaluationStatus @default(DRAFT)
   deletedAt DateTime?
   deletedById String?
@@ -199,6 +201,8 @@ model Match {
   goalsFor Int?
   goalsAgainst Int?
   notes String? @db.Text
+  materialChecklist Json?
+  collectiveReport Json?
   players MatchPlayerStat[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

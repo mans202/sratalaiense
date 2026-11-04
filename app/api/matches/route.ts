@@ -65,13 +65,37 @@ export async function PATCH(req:NextRequest){
   const old=id?await prisma.match.findUnique({where:{id}}):null;
   if(!old||(scope&&old.clubId!==scope.clubId))return NextResponse.json({error:'Jogo não encontrado'},{status:404});
   if(!await access(old.teamId,true))return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(b.action==='report'){
+   const checklist=b.materialChecklist;
+   const report=b.collectiveReport;
+   const keys=['offensiveOrganization','defensiveTransition','defensiveOrganization','offensiveTransition','defensiveSetPieces','offensiveSetPieces','statistics'];
+   if(!Array.isArray(checklist)||checklist.length>40||checklist.some((item:any)=>typeof item!=='string'||item.trim().length>120))return NextResponse.json({error:'Lista de material inválida'},{status:400});
+   if(!report||typeof report!=='object'||Array.isArray(report)||keys.some(key=>typeof report[key]!=='string'||report[key].length>3000))return NextResponse.json({error:'Relatório coletivo inválido'},{status:400});
+   const match=await prisma.match.update({where:{id},data:{materialChecklist:checklist.map((item:string)=>item.trim()).filter(Boolean),collectiveReport:Object.fromEntries(keys.map(key=>[key,report[key].trim()]))}});
+   return NextResponse.json({match});
+  }
   if(b.action==='player'){
    const data=parseMatchPlayer(b);
    const member=await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId:old.teamId,athleteId:data.athleteId}}});
    if(!member||(scope&&!(await prisma.athlete.findFirst({where:{id:data.athleteId,clubId:scope.clubId},select:{id:true}}))))return NextResponse.json({error:'Atleta não pertence à equipa'},{status:400});
    if(old.status!=='COMPLETED'&&(data.played||data.minutes||data.goals||data.assists||data.rating!==null))return NextResponse.json({error:'Conclui o jogo antes de registar estatísticas'},{status:400});
    const {athleteId,...stats}=data;
+   const previous=await prisma.matchPlayerStat.findUnique({where:{matchId_athleteId:{matchId:id,athleteId}},select:{calledUp:true}});
    const player=await prisma.matchPlayerStat.upsert({where:{matchId_athleteId:{matchId:id,athleteId}},create:{matchId:id,athleteId,...stats},update:stats});
+   if(data.calledUp&&!previous?.calledUp){
+    const [athlete,team,guardians]=await Promise.all([
+     prisma.athlete.findUnique({where:{id:athleteId},select:{name:true}}),
+     prisma.team.findUnique({where:{id:old.teamId},select:{name:true}}),
+     prisma.guardianLink.findMany({where:{athleteId,user:{isActive:true}},select:{userId:true}}),
+    ]);
+    const title=('Convocatória · '+(team?.name||'Equipa')).slice(0,160);
+    const body='O atleta '+(athlete?.name||'associado à tua conta')+' foi convocado para o jogo com '+old.opponent+' em '+old.kickoff.toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'})+'.';
+    for(const guardian of guardians){
+     const requestKey='match-callup:'+id+':'+athleteId+':'+guardian.userId;
+     const announcement=await prisma.announcement.upsert({where:{requestKey},create:{clubId:old.clubId,authorId:user.id,teamId:old.teamId,audience:'TEAM',title,body,status:'PUBLISHED',publishedAt:new Date(),requestKey,requestHash:requestKey},update:{}});
+     await prisma.notification.upsert({where:{userId_announcementId:{userId:guardian.userId,announcementId:announcement.id}},create:{userId:guardian.userId,announcementId:announcement.id},update:{}});
+    }
+   }
    return NextResponse.json({player});
   }
   const data=parseMatch({...b,teamId:old.teamId});
