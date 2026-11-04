@@ -84,7 +84,7 @@ export default function RegistrationAdminPage() {
     }
   }
 
-  async function review(id: string, status: 'APPROVED' | 'REJECTED' | 'EXPIRED' | 'MISSING') {
+  async function review(id: string, status: 'APPROVED' | 'REJECTED' | 'EXPIRED') {
     if (busy) return;
     setBusy(true);
     setMessage('');
@@ -170,7 +170,6 @@ export default function RegistrationAdminPage() {
                         <button type="button" disabled={busy || (notes[document.id] || '').trim().length < 3} onClick={() => void review(document.id, 'REJECTED')}>Pedir correção</button>
                       </>}
                       {document.status === 'APPROVED' && <button type="button" disabled={busy} onClick={() => void review(document.id, 'EXPIRED')}>Marcar expirado</button>}
-                      {document.status === 'EXPIRED' && <button type="button" disabled={busy} onClick={() => void review(document.id, 'MISSING')}>Pedir novo envio</button>}
                     </td>
                   </tr>
                 ))}
