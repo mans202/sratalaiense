@@ -7,8 +7,10 @@ Atualizado: 4 de novembro de 2026. Base funcional: v0.49 em produção (commit `
 | Release | Entrega | Estado |
 |---|---|---|
 | v0.45 | Estatísticas de jogo individuais na área dos pais: jogos, minutos, golos, assistências e nota média do atleta associado. | Produção |
-| v0.46 | Até quatro avaliações publicadas e não eliminadas por atleta na área dos pais. | Produção |\n| v0.47 | Permissões configuráveis por clube/equipa, proteção de responsável principal e auditoria. | Produção |
-| v0.48 | Planeamento, plano mensal privado, biblioteca partilhada, metodologia e coordenação. | Produção; modelo SCP original pendente |\n| v0.49 | Convocatórias e alertas privados, ficha de jogo e avaliação trimestral. | Produção; migração `20261103230000_v049_match_evaluation_periods` aplicada após rehearsal aprovado |
+| v0.46 | Até quatro avaliações publicadas e não eliminadas por atleta na área dos pais. | Produção |
+| v0.47 | Permissões configuráveis por clube/equipa, proteção de responsável principal e auditoria. | Produção |
+| v0.48 | Planeamento, plano mensal privado, biblioteca partilhada, metodologia e coordenação. | Produção; modelo SCP original pendente |
+| v0.49 | Convocatórias e alertas privados, ficha de jogo e avaliação trimestral. | Produção; migração `20261103230000_v049_match_evaluation_periods` aplicada após rehearsal aprovado |
 
 As estatísticas e avaliações respeitam a ligação encarregado-atleta e o clube ativo. As avaliações expostas são apenas publicadas e não eliminadas. A v0.49 introduz os campos de período trimestral; registos antigos continuam válidos sem período atribuído.
 
