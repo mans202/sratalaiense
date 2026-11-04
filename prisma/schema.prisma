@@ -22,6 +22,21 @@ enum EvaluationStatus {
   PUBLISHED
 }
 
+enum AthleteDocumentKind {
+  REGISTRATION_FORM
+  RESPONSIBILITY_TERM
+  MEDICAL_CONSENT
+  IDENTITY_DOCUMENT
+}
+
+enum AthleteDocumentStatus {
+  MISSING
+  SUBMITTED
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
 model User {
   id        String @id @default(cuid())
   email     String @unique
@@ -45,6 +60,8 @@ model User {
   staffPaymentsReceived StaffPayment[] @relation("StaffPaymentRecipient")
   staffPaymentsRecorded StaffPayment[] @relation("StaffPaymentRecorder")
   equipmentDeliveries EquipmentDelivery[] @relation("EquipmentDeliveryRecorder")
+  documentsUploaded AthleteDocument[] @relation("AthleteDocumentUploader")
+  documentsReviewed AthleteDocument[] @relation("AthleteDocumentReviewer")
   announcementRevisions AnnouncementRevision[]
   clubMemberships ClubMembership[]
   permissionAuditLogs ClubPermissionAudit[] @relation("ClubPermissionActor")
@@ -69,7 +86,9 @@ model Athlete {
   financeCharges FinanceCharge[]
   financeRecurrences FinanceRecurrence[]
   equipmentDeliveries EquipmentDelivery[]
+  documents AthleteDocument[]
   @@index([clubId])
+  @@unique([id, clubId])
 }
 
 model GuardianLink {
@@ -605,6 +624,35 @@ model EquipmentDelivery {
   @@index([athleteId, deliveredAt])
 }
 
+model AthleteDocument {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  athleteId String
+  athlete Athlete @relation(fields: [athleteId], references: [id], onDelete: Restrict)
+  kind AthleteDocumentKind
+  status AthleteDocumentStatus @default(MISSING)
+  isRequired Boolean @default(true)
+  dueAt DateTime? @db.Date
+  retentionUntil DateTime? @db.Date
+  consentAt DateTime?
+  blobPath String? @db.VarChar(500)
+  mimeType String? @db.VarChar(80)
+  sizeBytes Int?
+  uploadedById String?
+  uploadedBy User? @relation("AthleteDocumentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedAt DateTime?
+  reviewedById String?
+  reviewedBy User? @relation("AthleteDocumentReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt DateTime?
+  reviewNote String? @db.VarChar(300)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([clubId, athleteId, kind])
+  @@index([clubId, status, updatedAt])
+  @@index([athleteId, status])
+}
+
 model FinanceRecurrence {
   clubId String?
   id String @id @default(cuid())
@@ -667,6 +715,7 @@ model Club {
   coordinationEvents TechnicalCalendarEvent[]
   staffPayments StaffPayment[]
   equipmentDeliveries EquipmentDelivery[]
+  athleteDocuments AthleteDocument[]
 }
 
 model SportsSeason {

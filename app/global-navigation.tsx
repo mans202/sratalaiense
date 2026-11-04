@@ -18,6 +18,7 @@ const icons: { [key: string]: string } = {
   notifications: "◉",
   login: "→",
   finance: "€",
+  documents: "▧",
 };
 function NavItem({href,icon,label}:{href:string;icon:string;label:string}) {
  return <ActiveNavLink href={href} icon={icons[icon]} label={label}/>;
@@ -79,6 +80,9 @@ export default async function GlobalNavigation() {
               }
             />
           )}
+          {user?.role === "GUARDIAN" && (
+            <NavItem href="/meus-atletas/documentos" icon="documents" label="Inscrições e documentos" />
+          )}
           {user && (
             <>
               <div className="sidebar-heading">GESTÃO DESPORTIVA</div>
@@ -130,6 +134,7 @@ export default async function GlobalNavigation() {
                 label="Utilizadores"
               />
               <NavItem href="/admin/desporto/equipamento" icon="teams" label="Equipamento entregue" />
+              <NavItem href="/admin/inscricoes" icon="documents" label="Inscrições e documentação" />
             </>
           )}
           {!user && <NavItem href="/login" icon="login" label="Entrar" />}
