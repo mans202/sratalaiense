@@ -33,14 +33,16 @@ export async function GET() {
       prisma.user.findMany({
         where: {
           isActive: true,
-          role: { in: [...staffRoles] },
           clubMemberships: {
-            some: { isActive: true, ...(scope ? { clubId: scope.clubId } : { club: { isActive: true } }) },
+            some: {
+              isActive: true, role: { in: [...staffRoles] },
+              ...(scope ? { clubId: scope.clubId } : { club: { isActive: true } }),
+            },
           },
         },
         select: {
           id: true, name: true, email: true, role: true,
-          clubMemberships: { where: { isActive: true }, select: { clubId: true } },
+          clubMemberships: { where: { isActive: true, role: { in: [...staffRoles] } }, select: { clubId: true, role: true } },
         },
         orderBy: [{ name: 'asc' }, { email: 'asc' }],
         take: 500,
