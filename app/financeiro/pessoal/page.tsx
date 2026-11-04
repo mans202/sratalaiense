@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import './staff-payments.css';
 
 type Club = { id: string; name: string };
-type Staff = { id: string; name: string | null; email: string; role: string; clubMemberships?: { clubId: string }[] };
+type Staff = { id: string; name: string | null; email: string; role: string; clubMemberships?: { clubId: string; role: string }[] };
 type Payment = {
   id: string; clubId: string; description: string; amountCents: number; currency: string;
   period: string | null; paidAt: string; reference: string | null; club: { name: string };
@@ -119,7 +119,7 @@ export default function StaffPaymentsPage() {
           <label>Destinatário
             <select required value={recipientId} onChange={event => setRecipientId(event.target.value)}>
               <option value="">Selecionar membro do staff</option>
-              {recipients.map(person => <option key={person.id} value={person.id}>{person.name || person.email} · {person.role}</option>)}
+              {recipients.map(person => <option key={person.id} value={person.id}>{person.name || person.email} · {person.clubMemberships?.find(membership => membership.clubId === clubId)?.role || person.role}</option>)}
             </select>
           </label>
           <label>Descrição
