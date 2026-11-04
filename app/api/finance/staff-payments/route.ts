@@ -38,7 +38,10 @@ export async function GET() {
             some: { isActive: true, ...(scope ? { clubId: scope.clubId } : { club: { isActive: true } }) },
           },
         },
-        select: { id: true, name: true, email: true, role: true },
+        select: {
+          id: true, name: true, email: true, role: true,
+          clubMemberships: { where: { isActive: true }, select: { clubId: true } },
+        },
         orderBy: [{ name: 'asc' }, { email: 'asc' }],
         take: 500,
       }),
@@ -69,12 +72,12 @@ export async function POST(request: NextRequest) {
     const reference = body?.reference === '' || body?.reference == null ? null : body.reference;
     if (!clubId || !recipientId || description.length < 2 || description.length > 180 ||
         !validAmountCents(body?.amountCents) ||
-        (period !== null && (typeof period !== 'string' || !/^\\d{4}-(0[1-9]|1[0-2])$/.test(period))) ||
+        (period !== null && (typeof period !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(period))) ||
         (reference !== null && (typeof reference !== 'string' || reference.trim().length > 120)))
       return fail('Dados do pagamento inválidos.', 400);
 
     const paidAtText = typeof body?.paidAt === 'string' ? body.paidAt : '';
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(paidAtText)) return fail('Data de pagamento inválida.', 400);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(paidAtText)) return fail('Data de pagamento inválida.', 400);
     const paidAt = new Date(paidAtText + 'T12:00:00.000Z');
     if (Number.isNaN(paidAt.getTime()) || paidAt.toISOString().slice(0, 10) !== paidAtText)
       return fail('Data de pagamento inválida.', 400);
