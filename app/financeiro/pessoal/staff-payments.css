@@ -1,0 +1,21 @@
+.staff-payments-page{max-width:1180px;margin:0 auto;padding:28px 24px 56px;color:#172033}
+.staff-payments-heading{margin-bottom:24px}
+.staff-payments-heading h1{margin:4px 0 8px;font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.1}
+.staff-payments-heading p:last-child{color:#576579;max-width:70ch}
+.staff-payments-eyebrow{margin:0;color:#165DAD;font-size:.75rem;font-weight:800;letter-spacing:.12em}
+.staff-payments-panel{margin:20px 0;padding:22px;background:#fff;border:1px solid #dfe5ed;border-radius:16px;box-shadow:0 8px 24px rgba(28,48,77,.05)}
+.staff-payments-panel h2{margin:0 0 18px;font-size:1.2rem}
+.staff-payments-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.staff-payments-form label{display:grid;gap:6px;font-size:.9rem;font-weight:650}
+.staff-payments-form input,.staff-payments-form select{width:100%;min-height:44px;padding:9px 11px;border:1px solid #b8c4d3;border-radius:9px;background:#fff;color:#172033;font:inherit}
+.staff-payments-form input:focus,.staff-payments-form select:focus{outline:3px solid rgba(22,93,173,.2);border-color:#165DAD}
+.staff-payments-form button{grid-column:1/-1;justify-self:start;min-height:44px;padding:10px 18px;border:0;border-radius:9px;background:#165DAD;color:white;font:inherit;font-weight:750;cursor:pointer}
+.staff-payments-form button:disabled{opacity:.55;cursor:not-allowed}
+.staff-payments-message{margin:14px 0 0;padding:10px 12px;border-radius:8px;background:#eef5ff;color:#183a66}
+.staff-payments-table-wrap{overflow-x:auto}
+.staff-payments-table-wrap table{width:100%;border-collapse:collapse;min-width:720px}
+.staff-payments-table-wrap caption{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.staff-payments-table-wrap th,.staff-payments-table-wrap td{padding:12px 10px;text-align:left;border-bottom:1px solid #e6ebf1;vertical-align:top}
+.staff-payments-table-wrap th{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:#526174}
+.staff-payments-table-wrap td:nth-child(2){font-weight:650}
+@media(max-width:700px){.staff-payments-page{padding:20px 14px 40px}.staff-payments-panel{padding:17px}.staff-payments-form{grid-template-columns:1fr}.staff-payments-form button{grid-column:auto}}
