@@ -23,6 +23,8 @@ CREATE TABLE "AthleteDocument" (
   "status" "AthleteDocumentStatus" NOT NULL DEFAULT 'MISSING',
   "isRequired" BOOLEAN NOT NULL DEFAULT TRUE,
   "dueAt" DATE,
+  "retentionUntil" DATE,
+  "consentAt" TIMESTAMP(3),
   "blobPath" VARCHAR(500),
   "mimeType" VARCHAR(80),
   "sizeBytes" INTEGER,
