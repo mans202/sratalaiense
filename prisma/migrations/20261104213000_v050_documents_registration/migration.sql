@@ -13,8 +13,6 @@ CREATE TYPE "AthleteDocumentStatus" AS ENUM (
   'EXPIRED'
 );
 
-CREATE UNIQUE INDEX "Athlete_id_clubId_key" ON "Athlete"("id", "clubId");
-
 CREATE TABLE "AthleteDocument" (
   "id" TEXT NOT NULL,
   "clubId" TEXT NOT NULL,
