@@ -4,6 +4,7 @@ import { currentClubScope } from '../../../../../lib/tenant-context';
 import { canPerformClubAction } from '../../../../../lib/club-permissions';
 import { prisma } from '../../../../../lib/db';
 import { trainingPlanSchema } from '../../../../../lib/training-plan';
+import { financeOriginAllowed } from '../../../../../lib/finance-origin';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
@@ -40,6 +41,7 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ id: st
   return NextResponse.json(result);
 }
 export async function PUT(req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  if (!financeOriginAllowed(req)) return fail('Origem não autorizada.', 403);
   if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return fail('JSON obrigatório.', 415);
   const { id } = await context.params;
   const result = await access(id, true);
@@ -47,6 +49,9 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ id: str
   const body = await req.json().catch(() => null);
   const parsed = trainingPlanSchema.safeParse(body?.plan);
   if (!parsed.success) return fail('O plano tem campos inválidos ou excede os limites permitidos.', 400);
+  const requestedIds = [...new Set(parsed.data.availableAthleteIds)];
+  const validMemberships = requestedIds.length ? await prisma.teamMembership.count({ where: { teamId: result.sessionRow.teamId, athleteId: { in: requestedIds }, athlete: { ...(result.sessionRow.clubId ? { clubId: result.sessionRow.clubId } : {}) } } }) : 0;
+  if (validMemberships !== requestedIds.length) return fail('A lista de disponíveis contém atletas fora do plantel.', 400);
   const session = await prisma.trainingSession.update({
     where: { id },
     data: { exercisePlan: parsed.data },
