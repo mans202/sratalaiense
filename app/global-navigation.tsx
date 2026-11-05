@@ -117,9 +117,9 @@ export default async function GlobalNavigation() {
       <MobileNavigation />
       <aside className="app-sidebar" id="sra-mobile-navigation" aria-label="Menu da plataforma">
         <div className="sidebar-brand">
-          <Link href="/" aria-label="SR Atalaiense — início">
-            <PublicBrandImage src={publicAssets.logo} fallback="/logo-sra.svg" alt="" width={44} height={44} />
-            <span><strong>SR ATALAIENSE</strong><small>Escola de Futebol</small></span>
+          <Link href="/" aria-label="New Game — início">
+            <PublicBrandImage src={publicAssets.sponsor || publicAssets.logo} fallback="/sponsor-new-game.JPG" alt="" width={44} height={44} />
+            <span><strong>NEW GAME</strong><small>Gestão desportiva</small></span>
           </Link>
         </div>
         <nav className="sidebar-nav" aria-label="Navegação principal">
@@ -131,8 +131,8 @@ export default async function GlobalNavigation() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <span>Sociedade Recreativa Atalaiense</span>
-          <small>Acesso reservado</small>
+          <span>Plataforma New Game</span>
+          <small>Gestão do clube</small>
         </div>
       </aside>
       <div className="app-topbar">
