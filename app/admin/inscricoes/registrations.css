@@ -1,0 +1,14 @@
+.registration-admin-page{width:100%;min-width:0;color:#182c28}
+.registration-admin-page>h1{max-width:none;font-size:clamp(1.8rem,3vw,2.6rem);line-height:1.15}
+.registration-admin-page section{min-width:0}
+.registration-request-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))!important;align-items:start}
+.registration-request-form label{display:grid;gap:6px;min-width:0;font-weight:650}
+.registration-admin-page :is(input,select,textarea){box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #b8cfc0;border-radius:9px;background:#fff;color:#182c28;font:inherit}
+.registration-admin-page textarea{min-height:88px;resize:vertical}
+.registration-admin-page :is(input,select,textarea):focus-visible{outline:3px solid #f4aa28;outline-offset:2px;border-color:#17633d}
+.registration-request-form .registration-checkbox{display:flex;align-items:center;gap:9px;min-height:44px}
+.registration-request-form .registration-checkbox input{width:18px;min-height:18px;height:18px;flex:0 0 18px}
+.registration-request-form button{min-height:44px;width:max-content;max-width:100%}
+.registration-admin-page table{min-width:850px}
+.registration-admin-page th,.registration-admin-page td{vertical-align:top}
+@media(max-width:700px){.registration-admin-page{padding:20px 16px 40px!important}.registration-admin-page section{padding:16px!important}.registration-request-form{grid-template-columns:minmax(0,1fr)!important}.registration-request-form button{width:100%}}
