@@ -40,31 +40,31 @@ export default function FinanceReportClient() {
     const a = document.createElement('a'); a.href = url; a.download = 'sra-relatorio-financeiro.csv'; a.click();
     URL.revokeObjectURL(url);
   }
-  return <main style={{ maxWidth: 1200, margin: '0 auto', padding: '1rem' }}>
-    <h1>Relatórios financeiros</h1>
-    <p>Consulta os valores cobrados, recebidos e em dívida por atleta e mensalidade.</p>
+  return <main style={{ maxWidth: 1400, margin: '0 auto', padding: 'clamp(1rem, 3vw, 2.5rem)' }}>
+    <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)', letterSpacing: '-.04em', lineHeight: 1.08, margin: '0 0 12px' }}>Relatórios financeiros</h1>
+    <p style={{ color: '#4b6555', lineHeight: 1.6, margin: '0 0 22px' }}>Consulta os valores cobrados, recebidos e em dívida por atleta e mensalidade.</p>
     {loading && <p role="status">A carregar relatório…</p>}
     {error && <p role="alert">{error}</p>}
     {data && <>
-      <section aria-label="Indicadores financeiros" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 20 }}>
+      <section aria-label="Indicadores financeiros" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 12, marginBottom: 24 }}>
         {([['Faturado', filteredTotals.billedCents], ['Recebido', filteredTotals.paidCents], ['Por validar', filteredTotals.pendingCents], ['Em dívida', filteredTotals.dueCents], ['Meses futuros', filteredTotals.futureCents], ['Vencido', filteredTotals.overdueCents]] as const).map(([name, value]) =>
-          <div key={name} style={{ padding: 16, border: '1px solid #d1d5db', borderRadius: 12 }}><strong>{name}</strong><p style={{ fontSize: 22, marginBottom: 0 }}>{euro(value)}</p></div>)}
+          <div key={name} style={{ padding: '16px 18px', border: '1px solid #d5e3d9', borderRadius: 14, background: '#fff', boxShadow: '0 4px 16px rgba(18, 57, 34, .04)', minWidth: 0 }}><strong style={{ display: 'block', color: '#345342', fontSize: 14 }}>{name}</strong><p style={{ fontSize: 22, fontWeight: 750, letterSpacing: '-.02em', margin: '12px 0 0', whiteSpace: 'nowrap' }}>{euro(value)}</p></div>)}
       </section>
-      <section aria-label="Filtros financeiros" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
-        <label>Atleta ou descrição <input aria-label="Pesquisar atleta ou descrição" value={search} onChange={e => setSearch(e.target.value)} style={{ display: 'block', minHeight: 44 }} /></label>
-        <label>Época <select aria-label="Filtrar época" value={season} onChange={e => setSeason(e.target.value)} style={{ display: 'block', minHeight: 44 }}><option value="">Todas</option>{seasons.map(v => <option key={v} value={v}>{v}</option>)}</select></label>
-        <label>Mês <input aria-label="Filtrar mês" type="month" value={period} onChange={e => setPeriod(e.target.value)} style={{ display: 'block', minHeight: 44 }} /></label>
-        <label>Estado <select aria-label="Filtrar estado" value={state} onChange={e => setState(e.target.value)} style={{ display: 'block', minHeight: 44 }}>
+      <section aria-label="Filtros financeiros" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', alignItems: 'end', gap: 14, marginBottom: 20, padding: 18, background: '#fff', border: '1px solid #d5e3d9', borderRadius: 14 }}>
+        <label style={{ display: 'grid', gap: 7, color: '#345342', fontWeight: 700, fontSize: 14 }}>Atleta ou descrição <input aria-label="Pesquisar atleta ou descrição" value={search} onChange={e => setSearch(e.target.value)} style={{ display: 'block', width: '100%', minWidth: 0, minHeight: 44, padding: '0 12px', border: '1px solid #b8cfc0', borderRadius: 9, background: '#fff', color: '#142d1b', font: 'inherit' }} /></label>
+        <label style={{ display: 'grid', gap: 7, color: '#345342', fontWeight: 700, fontSize: 14 }}>Época <select aria-label="Filtrar época" value={season} onChange={e => setSeason(e.target.value)} style={{ display: 'block', width: '100%', minWidth: 0, minHeight: 44, padding: '0 12px', border: '1px solid #b8cfc0', borderRadius: 9, background: '#fff', color: '#142d1b', font: 'inherit' }}><option value="">Todas</option>{seasons.map(v => <option key={v} value={v}>{v}</option>)}</select></label>
+        <label style={{ display: 'grid', gap: 7, color: '#345342', fontWeight: 700, fontSize: 14 }}>Mês <input aria-label="Filtrar mês" type="month" value={period} onChange={e => setPeriod(e.target.value)} style={{ display: 'block', width: '100%', minWidth: 0, minHeight: 44, padding: '0 12px', border: '1px solid #b8cfc0', borderRadius: 9, background: '#fff', color: '#142d1b', font: 'inherit' }} /></label>
+        <label style={{ display: 'grid', gap: 7, color: '#345342', fontWeight: 700, fontSize: 14 }}>Estado <select aria-label="Filtrar estado" value={state} onChange={e => setState(e.target.value)} style={{ display: 'block', width: '100%', minWidth: 0, minHeight: 44, padding: '0 12px', border: '1px solid #b8cfc0', borderRadius: 9, background: '#fff', color: '#142d1b', font: 'inherit' }}>
           <option value="all">Todos</option><option value="outstanding">Em dívida</option><option value="overdue">Vencidos</option><option value="pending">Por validar</option><option value="future">Meses futuros</option><option value="paid">Sem dívida</option>
         </select></label>
-        <button type="button" onClick={exportCsv} disabled={!rows.length || data.truncated} style={{ minHeight: 44, alignSelf: 'end' }}>Exportar CSV</button>
+        <button type="button" onClick={exportCsv} disabled={!rows.length || data.truncated} style={{ minHeight: 44, alignSelf: 'end', padding: '0 18px', border: 0, borderRadius: 9, background: '#08743b', color: '#fff', font: 'inherit', fontWeight: 700, cursor: 'pointer' }}>Exportar CSV</button>
       </section>
       {data.truncated && <p role="alert">O relatório atingiu o limite de 5000 cobranças. A exportação foi desativada para evitar dados incompletos.</p>}
-      <p>{rows.length} cobranças apresentadas</p>
-      <div role="region" aria-label="Tabela de cobranças financeiras com deslocamento horizontal" tabIndex={0} style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
-        <thead><tr>{['Atleta','Descrição','Vencimento','Cobrado','Recebido','Por validar','Em dívida','Meses futuros','Estado'].map(h => <th key={h} scope="col" style={{ padding: 10, textAlign: 'left' }}>{h}</th>)}</tr></thead>
+      <p style={{ color: '#4b6555', fontWeight: 600, margin: '18px 0 10px' }}>{rows.length} cobranças apresentadas</p>
+      <div role="region" aria-label="Tabela de cobranças financeiras com deslocamento horizontal" tabIndex={0} style={{ overflowX: 'auto', border: '1px solid #d5e3d9', borderRadius: 14, background: '#fff', boxShadow: '0 4px 16px rgba(18, 57, 34, .04)' }}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1160 }}>
+        <thead><tr>{['Atleta','Descrição','Vencimento','Cobrado','Recebido','Por validar','Em dívida','Meses futuros','Estado'].map(h => <th key={h} scope="col" style={{ padding: '14px 12px', textAlign: 'left', whiteSpace: 'nowrap', color: '#244b35', background: '#edf6f0', borderBottom: '1px solid #d5e3d9', fontSize: 14 }}>{h}</th>)}</tr></thead>
         <tbody>{rows.map(r => <tr key={r.id}>
-          <td style={{ padding: 10 }}>{r.athleteName}</td><td style={{ padding: 10 }}>{r.description}</td>
+          <td style={{ padding: '12px', borderBottom: '1px solid #edf2ee', whiteSpace: 'nowrap' }}>{r.athleteName}</td><td style={{ padding: 10 }}>{r.description}</td>
           <td style={{ padding: 10 }}>{new Date(r.dueAt).toLocaleDateString('pt-PT', { timeZone: 'UTC' })}</td>
           <td style={{ padding: 10 }}>{euro(r.amountCents)}</td><td style={{ padding: 10 }}>{euro(r.paidCents)}</td>
           <td style={{ padding: 10 }}>{euro(r.pendingCents)}</td><td style={{ padding: 10 }}>{euro(r.dueCents)}</td><td style={{ padding: 10 }}>{euro(r.futureCents)}</td>
