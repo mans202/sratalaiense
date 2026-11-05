@@ -55,7 +55,7 @@ export default function Login() {
   }
   return (
     <section className="hero">
-      <div className="eyebrow">SR ATALAIENSE</div>
+      <div className="eyebrow">NEW GAME</div>
       <h1>Entrar na área reservada</h1>
       <form onSubmit={submit} aria-busy={busy} className="sra-form">
         <label className="sra-field">
