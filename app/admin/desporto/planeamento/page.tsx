@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
+import './planning.css';
 
 type Team = { id: string; name: string; season: string };
 type Cycle = { id: string; kind: 'MACRO'|'MESO'|'MICRO'; name: string; startsAt: string; endsAt: string; parentId: string|null; objectives: string|null };
@@ -102,18 +103,19 @@ export default function PlanningPage() {
     finally { setBusy(false); }
   }
   const parents = cycles.filter(c => c.kind === (kind === 'MESO' ? 'MACRO' : 'MESO'));
-  return <main style={{ maxWidth: 1000, margin: 'auto', padding: 'clamp(1rem, 3vw, 2rem)' }}>
-    <h1>Planeamento desportivo</h1>
-    <p>Macrociclos, mesociclos e microciclos por equipa. Os treinos e jogos existentes mantêm-se no calendário.</p>
-    <p><Link href="/admin/desporto/plano-mensal">Abrir plano mensal do treinador</Link></p>
-    <label htmlFor="planning-team">Equipa e época</label>
+  return <main className="planning-page">
+    <header className="planning-hero">
+      <div className="planning-hero-copy"><span className="planning-kicker">CENTRO DE PLANEAMENTO</span><h1>Planos de treino</h1><p>Organiza a época por ciclos e transforma cada sessão num exercício visual no campo.</p><div className="planning-hero-actions"><Link className="planning-primary-link" href="/treinos">Abrir calendário de treinos <span aria-hidden="true">↗</span></Link><Link className="planning-secondary-link" href="/admin/desporto/plano-mensal">Plano mensal do treinador</Link></div></div>
+      <svg className="planning-hero-pitch" viewBox="0 0 120 150" role="img" aria-label="Pré-visualização do quadro tático com jogadores e movimentos"><rect x="5" y="4" width="110" height="142" rx="4" fill="#fff" stroke="#087b52" strokeWidth="1.5"/><line x1="5" y1="75" x2="115" y2="75" stroke="#087b52" strokeWidth="1"/><circle cx="60" cy="75" r="14" fill="none" stroke="#087b52" strokeWidth="1"/><rect x="32" y="4" width="56" height="21" fill="none" stroke="#087b52" strokeWidth="1"/><rect x="32" y="125" width="56" height="21" fill="none" stroke="#087b52" strokeWidth="1"/><ellipse cx="61" cy="73" rx="27" ry="22" fill="#c8f078" opacity=".35"/><circle cx="46" cy="59" r="4" fill="#247c4b"/><circle cx="76" cy="59" r="4" fill="#2872c9"/><circle cx="61" cy="96" r="4" fill="#e27722"/><path d="M47 60L59 72M74 63L64 88" fill="none" stroke="#24362c" strokeWidth="1.5"/><path d="M56 68l4 4-5-1zM62 84l-2 5 4-3z" fill="#24362c"/></svg>
+    </header>
+    <div className="planning-toolbar"><label htmlFor="planning-team">Equipa e época</label>
     <select id="planning-team" value={teamId} onChange={e => setTeamId(e.target.value)} style={{ display: 'block', width: '100%', maxWidth: 420, padding: 10, marginBottom: 16 }}>
       {teams.map(team => <option key={team.id} value={team.id}>{team.name} · {team.season}</option>)}
-    </select>
-    {loading && <p role="status">A carregar planeamento…</p>}
+    </select></div>
+    {loading && <p role="status" className="planning-status">A carregar planeamento…</p>}
     {error && <p role="alert">{error}</p>}
     {!loading && !teams.length && <p>Não existem equipas disponíveis.</p>}
-    {canWrite && !!teamId && <form id="planning-cycle-form" onSubmit={create} style={{ display: 'grid', gap: 12, maxWidth: 600, marginBottom: 32 }}>
+    {canWrite && !!teamId && <form id="planning-cycle-form" className="planning-cycle-form" onSubmit={create}>
       <h2>{editingCycleId ? 'Editar ciclo' : 'Novo ciclo'}</h2>
       <label>Tipo <select value={kind} disabled={!!editingCycleId} onChange={e => { setKind(e.target.value as typeof kind); setParentId(''); }}><option value="MACRO">Macrociclo</option><option value="MESO">Mesociclo</option><option value="MICRO">Microciclo</option></select></label>
       {kind !== 'MACRO' && <label>Ciclo superior <select required value={parentId} disabled={!!editingCycleId} onChange={e => setParentId(e.target.value)}><option value="">Selecionar…</option>{parents.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
@@ -124,19 +126,19 @@ export default function PlanningPage() {
       <button type="submit" disabled={busy}>{busy ? 'A guardar…' : editingCycleId ? 'Guardar alterações' : 'Criar ciclo'}</button>
       {editingCycleId && <button type="button" onClick={() => { setEditingCycleId(''); setName(''); setObjectives(''); setParentId(''); setError(''); }}>Cancelar edição</button>}
     </form>}
-    <section aria-label="Calendário desportivo" style={{ marginBottom: 24 }}>
-      <h2>Calendário de treinos e jogos</h2>
-      <label>Mês <input type="month" value={calendarMonth} onChange={e => setCalendarMonth(e.target.value)} /></label>
-      <ul aria-live="polite">{events.sort((a,b) => a.date.localeCompare(b.date)).map(e => <li key={e.type + e.id}><time dateTime={e.date}>{e.date}</time>{e.time && ` · ${e.time}`} — {e.title}{e.type==='training' && <> · <Link href={e.href||'#'}>Abrir plano de treino</Link></>}</li>)}</ul>
+    <section className="planning-calendar" aria-label="Calendário desportivo">
+      <div className="planning-section-heading"><div><span className="planning-kicker">PRÓXIMAS SESSÕES</span><h2>Calendário de treinos e jogos</h2></div>
+      <label>Mês <input type="month" value={calendarMonth} onChange={e => setCalendarMonth(e.target.value)} /></label></div>
+      <ul className="planning-event-list" aria-live="polite">{events.sort((a,b) => a.date.localeCompare(b.date)).map(e => <li key={e.type + e.id}><time dateTime={e.date}>{e.date}</time>{e.time && ` · ${e.time}`} — {e.title}{e.type==='training' && <> · <Link href={e.href||'#'}>Abrir plano de treino</Link></>}</li>)}</ul>
       {!events.length && <p>Sem treinos ou jogos neste mês.</p>}
     </section>
-    {canWrite && cycles.some(c => c.kind === 'MICRO') && <section style={{ marginBottom: 24 }}>
+    {canWrite && cycles.some(c => c.kind === 'MICRO') && <section className="planning-microcycle">
       <h2>Associar treino a microciclo</h2>
       <p>Seleciona um treino existente e o microciclo correspondente. A API valida equipa, clube e datas.</p>
       <label>Treino <select value={trainingId} onChange={e => setTrainingId(e.target.value)}><option value="">Selecionar treino</option>{events.filter(e => e.type === 'training').map(e => <option key={e.id} value={e.id}>{e.date} · {e.title}</option>)}</select></label>
       <label>Microciclo <select value={selectedMicrocycle} onChange={e => setSelectedMicrocycle(e.target.value)}><option value="">Selecionar microciclo</option>{cycles.filter(c => c.kind === 'MICRO').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <h3>Novo treino no microciclo</h3>
-      <form onSubmit={createTraining} style={{ display: 'grid', gap: 12, maxWidth: 600 }}>
+      <form className="planning-cycle-form" onSubmit={createTraining}>
         <label>Microciclo <select required value={selectedMicrocycle} onChange={e => setSelectedMicrocycle(e.target.value)}><option value="">Selecionar microciclo</option>{cycles.filter(c => c.kind === 'MICRO').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label>Data e hora <input required type="datetime-local" value={trainingStartsAt} onChange={e => setTrainingStartsAt(e.target.value)} /></label>
         <label>Duração (minutos) <input required type="number" min="1" max="360" value={trainingDurationMinutes} onChange={e => setTrainingDurationMinutes(e.target.value)} /></label>
@@ -160,15 +162,15 @@ export default function PlanningPage() {
         finally { setBusy(false); }
       }}>Associar treino</button>
     </section>}
-    <h2>Ciclos da equipa</h2>
+    <section className="planning-cycles"><div className="planning-section-heading"><div><span className="planning-kicker">ESTRUTURA DA ÉPOCA</span><h2>Ciclos da equipa</h2></div></div>
     {!loading && !cycles.length && <p>Sem ciclos registados. Cria um macrociclo para começar.</p>}
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 12 }}>
-      {cycles.map(c => <article key={c.id} style={{ border: '1px solid #8886', borderRadius: 10, padding: 16 }}>
+    <div className="planning-cycle-grid">
+      {cycles.map(c => <article className={"planning-cycle-card planning-cycle--"+c.kind.toLowerCase()} key={c.id}>
         <small>{kindNames[c.kind]}</small><h3>{c.name}</h3>
         <p><time dateTime={c.startsAt.slice(0,10)}>{c.startsAt.slice(0,10)}</time> — <time dateTime={c.endsAt.slice(0,10)}>{c.endsAt.slice(0,10)}</time></p>
         {c.objectives && <p>{c.objectives}</p>}
         {canWrite && <button type="button" onClick={() => editCycle(c)}>Editar ciclo</button>}
       </article>)}
-    </div>
+    </div></section>
   </main>;
 }
