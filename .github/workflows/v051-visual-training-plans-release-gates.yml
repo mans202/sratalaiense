@@ -129,7 +129,7 @@ jobs:
           test "$server_version" -ge 170000 && test "$server_version" -lt 180000
           printf 'PostgreSQL 17 isolated restore: PASS\n' >> evidence/RESULT.txt
 
-          DATABASE_URL="$restore_url" node scripts/migrate-reviewed-v051-visual-plans.cjs
+          DATABASE_URL="$restore_url" node scripts/migrate-reviewed-v051.cjs
           printf 'v0.51 visual training columns and historical row preservation: PASS\n' >> evidence/RESULT.txt
           printf 'PostgreSQL version: %s\n' "$(psql -XAt -v ON_ERROR_STOP=1 -c 'SHOW server_version')" >> evidence/RESULT.txt
       - name: Upload encrypted production-copy backup
@@ -223,4 +223,4 @@ jobs:
       - name: Apply only the rehearsed v0.51 migration and verify existing data
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
-        run: node scripts/migrate-reviewed-v051-visual-plans.cjs
+        run: node scripts/migrate-reviewed-v051.cjs
