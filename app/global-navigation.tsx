@@ -1,10 +1,12 @@
 import Link from "next/link";
 import ActiveNavLink from "./components/active-nav-link";
 import MobileNavigation from "./mobile-navigation";
+import NavigationCommand from "./components/navigation-command";
 import PublicBrandImage from "./components/public-brand-image";
 import { publicAssets } from "../lib/public-assets";
 import { sessionContext } from "../lib/session";
 import { prisma } from "../lib/db";
+
 const icons: { [key: string]: string } = {
   home: "⌂",
   dashboard: "▦",
@@ -20,12 +22,13 @@ const icons: { [key: string]: string } = {
   finance: "€",
   documents: "▧",
 };
-function NavItem({href,icon,label}:{href:string;icon:string;label:string}) {
- return <ActiveNavLink href={href} icon={icons[icon]} label={label}/>;
+type NavEntry = { href: string; icon: string; label: string };
+type NavSection = { heading: string; items: NavEntry[] };
+function NavItem({ href, icon, label }: NavEntry) {
+  return <ActiveNavLink href={href} icon={icons[icon]} label={label} />;
 }
 export default async function GlobalNavigation() {
-  const session = await sessionContext(),
-    user = session?.user;
+  const session = await sessionContext(), user = session?.user;
   const users =
     user?.role === "SUPER_ADMIN" && !session?.impersonator
       ? await prisma.user.findMany({
@@ -34,111 +37,98 @@ export default async function GlobalNavigation() {
           orderBy: { email: "asc" },
         })
       : [];
+
+  const account: NavEntry[] = [{ href: "/", icon: "home", label: "Início" }];
+  const sports: NavEntry[] = [];
+  const finance: NavEntry[] = [];
+  const administration: NavEntry[] = [];
+
+  if (user) {
+    account.push(
+      { href: "/area-reservada", icon: "home", label: "Área reservada" },
+      { href: "/notificacoes", icon: "notifications", label: "Notificações" },
+    );
+    if (["GUARDIAN", "SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user.role)) {
+      account.push({
+        href: "/meus-atletas",
+        icon: "athletes",
+        label: user.role === "GUARDIAN" ? "Os meus atletas" : "Perfis desportivos",
+      });
+    }
+    if (user.role === "GUARDIAN") {
+      account.push({ href: "/meus-atletas/documentos", icon: "documents", label: "Inscrições e documentos" });
+    }
+
+    sports.push({ href: "/admin/desporto", icon: "teams", label: "Atletas e equipas" });
+    if (["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE", "COACH"].includes(user.role)) {
+      sports.push(
+        { href: "/dashboard", icon: "dashboard", label: "Dashboard" },
+        { href: "/jogos", icon: "matches", label: "Jogos e resultados" },
+        { href: "/treinos", icon: "trainings", label: "Treinos" },
+        { href: "/admin/desporto/planeamento", icon: "trainings", label: "Planos de treino" },
+        { href: "/avaliacoes", icon: "evaluations", label: "Avaliações" },
+        { href: "/avisos", icon: "notifications", label: "Gestão de avisos" },
+        { href: "/historico-atletas", icon: "history", label: "Histórico dos atletas" },
+      );
+    }
+    if (["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE", "GUARDIAN"].includes(user.role)) {
+      finance.push({
+        href: "/financeiro",
+        icon: "finance",
+        label: user.role === "GUARDIAN" ? "Os meus pagamentos" : "Cobranças e pagamentos",
+      });
+      if (user.role !== "GUARDIAN") {
+        finance.push(
+          { href: "/financeiro/validacoes", icon: "finance", label: "Validar pagamentos" },
+          { href: "/financeiro/relatorios", icon: "finance", label: "Relatórios financeiros" },
+          { href: "/financeiro/pessoal", icon: "finance", label: "Pagamentos ao staff" },
+        );
+      }
+    }
+    if (["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user.role)) {
+      if (user.role === "SUPER_ADMIN" && !session?.impersonator) {
+        administration.push({ href: "/admin/clubes", icon: "teams", label: "Clubes" });
+      }
+      if (user.role === "CLUB_MANAGER") {
+        administration.push({ href: "/admin/permissoes", icon: "users", label: "Permissões do clube" });
+      }
+      administration.push(
+        { href: "/admin/utilizadores", icon: "users", label: "Utilizadores" },
+        { href: "/admin/desporto/equipamento", icon: "teams", label: "Equipamento entregue" },
+        { href: "/admin/inscricoes", icon: "documents", label: "Inscrições e documentação" },
+      );
+    }
+  } else {
+    account.push({ href: "/login", icon: "login", label: "Entrar" });
+  }
+
+  const sections: NavSection[] = [
+    { heading: "", items: account },
+    { heading: "GESTÃO DESPORTIVA", items: sports },
+    { heading: "FINANCEIRO", items: finance },
+    { heading: "ADMINISTRAÇÃO", items: administration },
+  ].filter(section => section.items.length > 0);
+  const quickLinks = sections.flatMap(section =>
+    section.items.map(item => ({ href: item.href, label: item.label, section: section.heading || "Geral" })),
+  );
+
   return (
     <>
       <MobileNavigation />
       <aside className="app-sidebar" id="sra-mobile-navigation" aria-label="Menu da plataforma">
         <div className="sidebar-brand">
           <Link href="/" aria-label="SR Atalaiense — início">
-            <PublicBrandImage
-              src={publicAssets.logo}
-              fallback="/logo-sra.svg"
-              alt=""
-              width={44}
-              height={44}
-            />
-            <span>
-              <strong>SR ATALAIENSE</strong>
-              <small>Escola de Futebol</small>
-            </span>
+            <PublicBrandImage src={publicAssets.logo} fallback="/logo-sra.svg" alt="" width={44} height={44} />
+            <span><strong>SR ATALAIENSE</strong><small>Escola de Futebol</small></span>
           </Link>
         </div>
         <nav className="sidebar-nav" aria-label="Navegação principal">
-          <NavItem href="/" icon="home" label="Início" />
-          {user && (
-            <>
-              <NavItem
-                href="/area-reservada"
-                icon="home"
-                label="Área reservada"
-              />
-              <NavItem
-                href="/notificacoes"
-                icon="notifications"
-                label="Notificações"
-              />
-            </>
-          )}
-          {user && ["GUARDIAN", "SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user.role) && (
-            <NavItem
-              href="/meus-atletas"
-              icon="athletes"
-              label={
-                user.role === "GUARDIAN"
-                  ? "Os meus atletas"
-                  : "Perfis desportivos"
-              }
-            />
-          )}
-          {user?.role === "GUARDIAN" && (
-            <NavItem href="/meus-atletas/documentos" icon="documents" label="Inscrições e documentos" />
-          )}
-          {user && (
-            <>
-              <div className="sidebar-heading">GESTÃO DESPORTIVA</div>
-              <NavItem href="/admin/desporto" icon="teams" label="Atletas e equipas" />
-            </>
-          )}
-          {user && ["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE", "COACH"].includes(user.role) && (
-            <>
-              <NavItem href="/dashboard" icon="dashboard" label="Dashboard" />
-              <NavItem
-                href="/jogos"
-                icon="matches"
-                label="Jogos e resultados"
-              />
-              <NavItem href="/treinos" icon="trainings" label="Treinos" />
-              <NavItem href="/admin/desporto/planeamento" icon="trainings" label="Planos de treino" />
-              <NavItem
-                href="/avaliacoes"
-                icon="evaluations"
-                label="Avaliações"
-              />
-              <NavItem
-                href="/avisos"
-                icon="notifications"
-                label="Gestão de avisos"
-              />
-              <NavItem
-                href="/historico-atletas"
-                icon="history"
-                label="Histórico dos atletas"
-              />
-            </>
-          )}
-          {user && ["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE", "GUARDIAN"].includes(user.role) && (
-            <>
-              <div className="sidebar-heading">FINANCEIRO</div>
-              <NavItem href="/financeiro" icon="finance" label={user.role === "GUARDIAN" ? "Os meus pagamentos" : "Cobranças e pagamentos"} />
-              {user.role !== "GUARDIAN" && <><NavItem href="/financeiro/validacoes" icon="finance" label="Validar pagamentos" /><NavItem href="/financeiro/relatorios" icon="finance" label="Relatórios financeiros" /><NavItem href="/financeiro/pessoal" icon="finance" label="Pagamentos ao staff" /></>}
-            </>
-          )}
-          {["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user?.role || "") && (
-            <>
-              <div className="sidebar-heading">ADMINISTRAÇÃO</div>
-
-              {user?.role === "SUPER_ADMIN" && !session?.impersonator && <NavItem href="/admin/clubes" icon="teams" label="Clubes" />}
-              {user?.role === "CLUB_MANAGER" && <NavItem href="/admin/permissoes" icon="users" label="Permissões do clube" />}
-              <NavItem
-                href="/admin/utilizadores"
-                icon="users"
-                label="Utilizadores"
-              />
-              <NavItem href="/admin/desporto/equipamento" icon="teams" label="Equipamento entregue" />
-              <NavItem href="/admin/inscricoes" icon="documents" label="Inscrições e documentação" />
-            </>
-          )}
-          {!user && <NavItem href="/login" icon="login" label="Entrar" />}
+          {sections.map(section => (
+            <div className="sidebar-section" key={section.heading || "geral"}>
+              {section.heading && <div className="sidebar-heading">{section.heading}</div>}
+              {section.items.map(item => <NavItem key={item.href} {...item} />)}
+            </div>
+          ))}
         </nav>
         <div className="sidebar-bottom">
           <span>Sociedade Recreativa Atalaiense</span>
@@ -150,52 +140,35 @@ export default async function GlobalNavigation() {
           <strong>Plataforma desportiva</strong>
           <span>Gestão e desenvolvimento dos atletas</span>
         </div>
-        {user ? (
-          <div className="topbar-user">
-            <span className="topbar-avatar" aria-hidden="true">
-              {(user.name || user.email || "U").slice(0, 1).toUpperCase()}
-            </span>
-            <span className="topbar-user-info">
-              <strong>{user.name || user.email}</strong>
-              <small>{user.role}</small>
-            </span>
-            <form action="/api/auth/logout" method="post">
-              <button type="submit" className="topbar-logout">
-                Sair
-              </button>
-            </form>
-          </div>
-        ) : (
-          <Link href="/login" className="topbar-logout">
-            Entrar
-          </Link>
-        )}
+        <div className="topbar-actions">
+          <NavigationCommand items={quickLinks} />
+          {user ? (
+            <div className="topbar-user">
+              <span className="topbar-avatar" aria-hidden="true">{(user.name || user.email || "U").slice(0, 1).toUpperCase()}</span>
+              <span className="topbar-user-info"><strong>{user.name || user.email}</strong><small>{user.role}</small></span>
+              <form action="/api/auth/logout" method="post">
+                <button type="submit" className="topbar-logout">Sair</button>
+              </form>
+            </div>
+          ) : (
+            <Link href="/login" className="topbar-logout">Entrar</Link>
+          )}
+        </div>
       </div>
       {session?.impersonator && (
         <aside className="impersonation-banner" role="status">
-          <strong>Modo de impersonação:</strong> {user?.name || user?.email} (
-          {user?.role}).{" "}
+          <strong>Modo de impersonação:</strong> {user?.name || user?.email} ({user?.role}).{" "}
           <form action="/api/auth/stop-impersonation" method="post">
             <button type="submit">Voltar ao administrador</button>
           </form>
         </aside>
       )}
       {user?.role === "SUPER_ADMIN" && !session?.impersonator && users.length > 0 && (
-        <form
-          className="impersonation-picker"
-          action="/api/auth/impersonate"
-          method="post"
-        >
+        <form className="impersonation-picker" action="/api/auth/impersonate" method="post">
           <label htmlFor="impersonate-user">Testar como outro perfil:</label>
           <select id="impersonate-user" name="userId" required defaultValue="">
-            <option value="" disabled>
-              Selecionar utilizador
-            </option>
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name || u.email} — {u.role}
-              </option>
-            ))}
+            <option value="" disabled>Selecionar utilizador</option>
+            {users.map(u => <option key={u.id} value={u.id}>{u.name || u.email} — {u.role}</option>)}
           </select>
           <button type="submit">Impersonar</button>
         </form>
