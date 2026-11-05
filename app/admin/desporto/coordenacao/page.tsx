@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, type FormEvent } from 'react';
+import './coordination.css';
 
 type Exercise = { id: string; name: string; category: string; description: string | null; durationMinutes: number | null; equipment: string | null; coachingPoints: string | null; isRecommended: boolean; recommendationNote: string | null };
 type EventItem = { id: string; title: string; kind: string; description: string | null; location: string | null; startsAt: string; endsAt: string };
@@ -94,13 +95,13 @@ export default function CoordinationPage() {
   }
   const saveMethod = (e: FormEvent) => { e.preventDefault(); void submit('/api/admin/training-methodology','PATCH',method); };
 
-  return <main style={{maxWidth:1000,margin:'auto',padding:'clamp(1rem,3vw,2rem)'}}>
+  return <main className="technical-coordination-page" style={{maxWidth:1000,margin:'auto',padding:'clamp(1rem,3vw,2rem)'}}>
     <h1>Coordenação técnica</h1>
     <p>Biblioteca de exercícios, modelo de jogo e agenda partilhada do clube.</p>
     {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
     <section style={{margin:'28px 0'}}>
       <h2>Biblioteca de exercícios</h2>
-      {canWrite && <form onSubmit={createExercise} style={{display:'grid',gap:12,maxWidth:650}}>
+      {canWrite && <form className="coordination-form" onSubmit={createExercise} style={{display:'grid',gap:12,maxWidth:650}}>
         <label>Nome <input required maxLength={160} value={name} onChange={e=>setName(e.target.value)}/></label>
         <label>Categoria <input required maxLength={80} value={category} onChange={e=>setCategory(e.target.value)} placeholder="Ex.: passe, finalização, posse"/></label>
         <label>Duração (minutos) <input type="number" min="1" max="360" value={duration} onChange={e=>setDuration(e.target.value)}/></label>
@@ -124,7 +125,7 @@ export default function CoordinationPage() {
     <section style={{margin:'32px 0'}}>
       <h2>Modelo de treino e de jogo</h2>
       <p>Referências partilhadas para organização ofensiva, transições, defesa e bolas paradas.</p>
-      <form onSubmit={saveMethod} style={{display:'grid',gap:12,maxWidth:750}}>
+      <form className="coordination-form" onSubmit={saveMethod} style={{display:'grid',gap:12,maxWidth:750}}>
         {methodFields.map(([key,label])=><label key={key}>{label}<textarea rows={3} maxLength={5000} disabled={!canRecommend} value={method[key]} onChange={e=>setMethod(previous=>({...previous,[key]:e.target.value}))}/></label>)}
         {canRecommend && <button disabled={busy}>Guardar metodologia</button>}
       </form>
@@ -133,7 +134,7 @@ export default function CoordinationPage() {
     <section style={{margin:'32px 0'}}>
       <h2>Agenda de coordenação</h2>
       <label>Mês <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
-      {canCreateEvent && <form onSubmit={createEvent} style={{display:'grid',gap:12,maxWidth:650,marginTop:16}}>
+      {canCreateEvent && <form className="coordination-form" onSubmit={createEvent} style={{display:'grid',gap:12,maxWidth:650,marginTop:16}}>
         <h3>Novo evento</h3>
         <label>Título <input required maxLength={160} value={eventTitle} onChange={e=>setEventTitle(e.target.value)}/></label>
         <label>Tipo <select value={eventKind} onChange={e=>setEventKind(e.target.value as typeof eventKind)}>{Object.entries(eventKinds).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import './registrations.css';
 
 type Athlete = { id: string; name: string; clubId: string | null };
 type Club = { id: string; name: string };
@@ -107,14 +108,14 @@ export default function RegistrationAdminPage() {
 
   const filteredAthletes = athletes.filter(item => !global || !clubId || item.clubId === clubId);
   return (
-    <main style={{ maxWidth: 1200, margin: '0 auto', padding: '28px 20px 56px' }}>
+    <main className="registration-admin-page" style={{ maxWidth: 1200, margin: '0 auto', padding: '28px 20px 56px' }}>
       <p style={{ color: '#165DAD', fontSize: 12, fontWeight: 800, letterSpacing: '.12em' }}>ADMINISTRAÇÃO DO CLUBE</p>
       <h1 style={{ margin: '4px 0 8px' }}>Inscrições e documentação</h1>
       <p style={{ maxWidth: 760, color: '#526174' }}>Pede fichas e termos assinados, acompanha a validação e define a data de conservação para cada requisito. Os ficheiros ficam privados.</p>
       {message && <p role="status" style={{ padding: 12, borderRadius: 8, background: '#eef5ff' }}>{message}</p>}
       <section aria-labelledby="requirement-title" style={{ margin: '20px 0', padding: 20, border: '1px solid #dfe5ed', borderRadius: 12, background: '#fff' }}>
         <h2 id="requirement-title">Pedir documento a um atleta</h2>
-        <form onSubmit={createRequirement} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 14 }}>
+        <form className="registration-request-form" onSubmit={createRequirement} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 14 }}>
           {global && <label>Clube
             <select required value={clubId} onChange={event => { setClubId(event.target.value); setAthleteId(''); }}>
               <option value="">Selecionar clube</option>
@@ -138,7 +139,7 @@ export default function RegistrationAdminPage() {
           <label>Conservar até
             <input required type="date" min={today()} value={retentionUntil} onChange={event => setRetentionUntil(event.target.value)} />
           </label>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <label className="registration-checkbox" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="checkbox" checked={required} onChange={event => setRequired(event.target.checked)} /> Obrigatório
           </label>
           <button type="submit" disabled={busy || !athleteId || !retentionUntil} style={{ minHeight: 44, alignSelf: 'end', padding: '8px 16px', border: 0, borderRadius: 8, background: '#165DAD', color: '#fff', fontWeight: 700 }}>

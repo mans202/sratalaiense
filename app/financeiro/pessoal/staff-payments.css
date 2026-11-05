@@ -1,5 +1,5 @@
 .staff-payments-page{max-width:1180px;margin:0 auto;padding:28px 24px 56px;color:#172033}
-.staff-payments-heading{margin-bottom:24px}
+.staff-payments-heading{display:block;justify-content:initial;align-items:initial;background:transparent;color:#172033;padding:0;margin-bottom:24px}
 .staff-payments-heading h1{margin:4px 0 8px;font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.1}
 .staff-payments-heading p:last-child{color:#576579;max-width:70ch}
 .staff-payments-eyebrow{margin:0;color:#165DAD;font-size:.75rem;font-weight:800;letter-spacing:.12em}
