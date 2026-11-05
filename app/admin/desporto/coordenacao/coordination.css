@@ -1,0 +1,12 @@
+.technical-coordination-page{width:100%;min-width:0;color:#182c28}
+.technical-coordination-page>h1{max-width:none;font-size:clamp(1.8rem,3vw,2.6rem);line-height:1.15}
+.technical-coordination-page section{min-width:0}
+.technical-coordination-page label{display:grid;gap:6px;min-width:0;font-weight:650}
+.technical-coordination-page :is(input,select,textarea){box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #b8cfc0;border-radius:9px;background:#fff;color:#182c28;font:inherit}
+.technical-coordination-page textarea{min-height:88px;resize:vertical}
+.technical-coordination-page :is(input,select,textarea):focus-visible{outline:3px solid #f4aa28;outline-offset:2px;border-color:#17633d}
+.technical-coordination-page button{min-height:44px;padding:10px 16px;border:0;border-radius:9px;background:#17633d;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.technical-coordination-page button:disabled{opacity:.55;cursor:not-allowed}
+.technical-coordination-page article{min-width:0;overflow-wrap:anywhere;background:#fff;box-shadow:0 4px 16px rgba(14,53,36,.06)}
+.technical-coordination-page small{color:#4a635a}
+@media(max-width:700px){.technical-coordination-page{padding:20px 16px!important}.technical-coordination-page section{margin-block:24px!important}.coordination-form{width:100%}}
