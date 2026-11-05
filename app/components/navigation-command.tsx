@@ -75,6 +75,8 @@ export default function NavigationCommand({ items }: { items: QuickLink[] }) {
       <button
         type="button"
         className="nav-command-trigger"
+        aria-label="Abrir pesquisa de navegação rápida"
+        aria-keyshortcuts="Control+K Meta+K"
         aria-haspopup="dialog"
         aria-controls="sra-navigation-command"
         onClick={() => { setQuery(""); setActiveIndex(0); setOpen(true); }}
