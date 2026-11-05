@@ -56,7 +56,7 @@ export default function MobileNavigation() {
 
   return <>
     <div className="mobile-nav-bar">
-      <span className="mobile-nav-title">SR Atalaiense</span>
+      <span className="mobile-nav-title">New Game</span>
       <button ref={toggleRef} type="button" className="mobile-nav-toggle" aria-expanded={open} aria-controls="sra-mobile-navigation" aria-label={open ? 'Fechar menu' : 'Abrir menu'} onClick={() => setOpen(value => !value)}>
         <span aria-hidden="true">{open ? '✕' : '☰'}</span><span>{open ? 'Fechar' : 'Menu'}</span>
       </button>

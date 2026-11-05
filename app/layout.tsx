@@ -3,10 +3,10 @@ import "./globals.css";
 import "./design-system.css";
 import GlobalNavigation from "./global-navigation";
 export const metadata = {
-  title: "SR Atalaiense | Escola de Futebol",
+  title: "New Game | Gestão desportiva",
   description:
-    "Plataforma de gestão desportiva e avaliação de atletas da Sociedade Recreativa Atalaiense",
-  icons: { icon: publicAssets.logo },
+    "New Game — plataforma de gestão desportiva para clubes de formação.",
+  icons: { icon: publicAssets.sponsor || publicAssets.logo },
 };
 export const dynamic = "force-dynamic";
 export default function RootLayout({
