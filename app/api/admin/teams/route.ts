@@ -24,8 +24,15 @@ export async function GET() {
     ...(scope.role === 'GUARDIAN' ? { members: { some: { athlete: { guardians: { some: { userId: scope.userId } } } } } } : {}),
   };
   const teams = await prisma.team.findMany({where,include:{_count:{select:{members:true,coaches:true}}},orderBy:[{season:'desc'},{name:'asc'}]});
+  const clubIds = [...new Set(teams.map(team => team.clubId).filter((id): id is string => Boolean(id)))];
+  const clubs = clubIds.length ? await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true}}) : [];
+  const clubNameById = new Map(clubs.map(club => [club.id, club.name]));
+  const teamsWithClub = teams.map(team => ({
+    ...team,
+    clubName: team.clubId ? clubNameById.get(team.clubId) || 'Clube não encontrado' : 'Clube por associar',
+  }));
   const canCreate = scope.global || await canPerformClubAction({userId:scope.userId,clubId:scope.clubId,role:scope.role,area:'TEAMS',action:'CREATE'});
-  return NextResponse.json({teams,canEdit:scope.canEdit,canCreate});
+  return NextResponse.json({teams:teamsWithClub,canEdit:scope.canEdit,canCreate});
 }
 export async function POST(req:NextRequest) {
   const scope=await access('CREATE');

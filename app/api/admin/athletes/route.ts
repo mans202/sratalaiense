@@ -33,8 +33,18 @@ async function guardianValid(ids:string[],clubId:string){if(!ids.length)return t
 export async function GET(){
  const scope=await access('VIEW');if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
  const [athletes,guardians]=await Promise.all([prisma.athlete.findMany({where:scope.global?{}:{clubId:scope.clubId!},include,orderBy:{name:'asc'}}),prisma.user.findMany({where:{role:'GUARDIAN',...(scope.global?{}:{clubMemberships:{some:{clubId:scope.clubId!,isActive:true}}})},select:{id:true,name:true,email:true},orderBy:{email:'asc'}})]);
+ const teamClubIds = [...new Set(athletes.flatMap(athlete => athlete.memberships.map(membership => membership.team.clubId).filter((id): id is string => Boolean(id))))];
+ const clubs = teamClubIds.length ? await prisma.club.findMany({where:{id:{in:teamClubIds}},select:{id:true,name:true}}) : [];
+ const clubNameById = new Map(clubs.map(club => [club.id, club.name]));
+ const athletesWithTeamClubs = athletes.map(athlete => ({
+  ...athlete,
+  memberships: athlete.memberships.map(membership => ({
+   ...membership,
+   team: {...membership.team, clubName: membership.team.clubId ? clubNameById.get(membership.team.clubId) || 'Clube não encontrado' : 'Clube por associar'}
+  }))
+ }));
  const canCreate = scope.global || await canPerformClubAction({userId:scope.userId!,clubId:scope.clubId,role:scope.role!,area:'ATHLETES',action:'CREATE'});
- return NextResponse.json({athletes,guardians,canEdit:scope.canEdit,canCreate});
+ return NextResponse.json({athletes:athletesWithTeamClubs,guardians,canEdit:scope.canEdit,canCreate});
 }
 export async function POST(req:NextRequest){
  const scope=await access('CREATE');if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
