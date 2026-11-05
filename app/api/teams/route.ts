@@ -19,7 +19,7 @@ export async function GET() {
     const clubIds=[...new Set(teams.map(team=>team.clubId).filter((id):id is string=>!!id))];
     const clubs=clubIds.length?await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true}}):[];
     const clubNames=new Map(clubs.map(club=>[club.id,club.name]));
-    return NextResponse.json({ teams: teams.map(team=>({...team,clubName:clubNames.get(team.clubId)||'Clube por associar'})) });
+    return NextResponse.json({ teams: teams.map(team=>({...team,clubName:(team.clubId?clubNames.get(team.clubId):undefined)||'Clube por associar'})) });
   }
   const scope = await currentClubScope(user.id);
   if (!scope) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
@@ -36,5 +36,5 @@ export async function GET() {
   const clubIds=[...new Set(teams.map(team=>team.clubId).filter((id):id is string=>!!id))];
   const clubs=clubIds.length?await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true}}):[];
   const clubNames=new Map(clubs.map(club=>[club.id,club.name]));
-  return NextResponse.json({ teams: teams.map(team=>({...team,clubName:clubNames.get(team.clubId)||'Clube por associar'})) });
+  return NextResponse.json({ teams: teams.map(team=>({...team,clubName:(team.clubId?clubNames.get(team.clubId):undefined)||'Clube por associar'})) });
 }
