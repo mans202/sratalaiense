@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import './planning.css';
 
-type Team = { id: string; name: string; season: string };
+type Team = { id: string; name: string; season: string; clubName: string };
 type Cycle = { id: string; kind: 'MACRO'|'MESO'|'MICRO'; name: string; startsAt: string; endsAt: string; parentId: string|null; objectives: string|null };
 const kindNames = { MACRO: 'Macrociclo', MESO: 'Mesociclo', MICRO: 'Microciclo' };
 export default function PlanningPage() {
@@ -111,7 +111,7 @@ export default function PlanningPage() {
     </header>
     <div className="planning-toolbar"><label htmlFor="planning-team">Equipa e época</label>
     <select id="planning-team" value={teamId} onChange={e => setTeamId(e.target.value)} style={{ display: 'block', width: '100%', maxWidth: 420, padding: 10, marginBottom: 16 }}>
-      {teams.map(team => <option key={team.id} value={team.id}>{team.name} · {team.season}</option>)}
+      {teams.map(team => <option key={team.id} value={team.id}>{team.name} · {team.season} · {team.clubName}</option>)}
     </select></div>
     {loading && <p role="status" className="planning-status">A carregar planeamento…</p>}
     {error && <p className="planning-error" role="alert">{error}</p>}
