@@ -38,8 +38,7 @@ export default function Home() {
       <section className="home-hero" aria-labelledby="home-title">
         <div className="home-hero-content">
           <div className="home-kicker">
-            <span className="home-kicker-dot" /> SOCIEDADE RECREATIVA ATALAIENSE
-            · ESCOLA DE FUTEBOL
+            <span className="home-kicker-dot" /> NEW GAME · GESTÃO DESPORTIVA
           </div>
           <h1 id="home-title">
             Formar atletas.
@@ -47,9 +46,8 @@ export default function Home() {
             <span>Acompanhar cada evolução.</span>
           </h1>
           <p>
-            Uma plataforma desportiva dedicada ao desenvolvimento dos nossos
-            jogadores. Da avaliação técnica ao acompanhamento individual, tudo
-            num só lugar.
+            A plataforma New Game reúne num só lugar a gestão desportiva, o planeamento
+            e o acompanhamento da evolução de atletas e equipas.
           </p>
           <div className="home-actions">
             <Link className="home-primary" href="/area-reservada">
@@ -84,11 +82,11 @@ export default function Home() {
       </section>
       <section className="home-intro" id="plataforma">
         <div>
-          <div className="eyebrow">A NOSSA PLATAFORMA</div>
+          <div className="eyebrow">PLATAFORMA NEW GAME</div>
           <h2>O talento cresce com acompanhamento.</h2>
         </div>
         <p>
-          Uma ferramenta para apoiar a equipa técnica na organização do trabalho
+          Uma ferramenta para apoiar clubes e equipas técnicas na organização do trabalho
           e no desenvolvimento desportivo de cada atleta, época após época.
         </p>
       </section>
@@ -116,8 +114,8 @@ export default function Home() {
       <section className="home-purpose">
         <div className="home-purpose-graphic" aria-hidden="true">
           <PublicBrandImage
-            src={publicAssets.logo}
-            fallback="/logo-sra.svg"
+            src={publicAssets.sponsor || publicAssets.logo}
+            fallback="/sponsor-new-game.JPG"
             alt="Logótipo New Game"
             width={160}
             height={160}
@@ -144,8 +142,8 @@ export default function Home() {
       </section>
       <section className="home-bottom">
         <div>
-          <div className="eyebrow">PARCEIRO</div>
-          <h2>Com o apoio de quem acredita na formação.</h2>
+          <div className="eyebrow">NEW GAME</div>
+          <h2>Gestão desportiva com foco na formação.</h2>
           <p>Plataforma de gestão desportiva para clubes e equipas de formação.</p>
         </div>
         <div className="home-sponsor">
@@ -158,7 +156,7 @@ export default function Home() {
             />
           )}
           <div>
-            <span>PATROCINADOR</span>
+            <span>PLATAFORMA</span>
             <strong>NEW GAME</strong>
           </div>
         </div>
