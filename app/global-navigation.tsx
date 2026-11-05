@@ -98,6 +98,7 @@ export default async function GlobalNavigation() {
                 label="Jogos e resultados"
               />
               <NavItem href="/treinos" icon="trainings" label="Treinos" />
+              <NavItem href="/admin/desporto/planeamento" icon="trainings" label="Planos de treino" />
               <NavItem
                 href="/avaliacoes"
                 icon="evaluations"
