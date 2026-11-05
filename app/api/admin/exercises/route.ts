@@ -33,10 +33,12 @@ export async function POST(req: NextRequest) {
   const description = typeof body?.description === 'string' ? body.description.trim() : '';
   const equipment = typeof body?.equipment === 'string' ? body.equipment.trim() : '';
   const coachingPoints = typeof body?.coachingPoints === 'string' ? body.coachingPoints.trim() : '';
+  const details = body?.details && typeof body.details === 'object' && !Array.isArray(body.details) ? body.details : null;
+  if (details && JSON.stringify(details).length > 30000) return fail('Dados do exercício demasiado longos');
   const durationMinutes = body?.durationMinutes === '' || body?.durationMinutes == null ? null : Number(body.durationMinutes);
   if (!name || name.length > 160 || !category || category.length > 80 || [description,equipment,coachingPoints].some(x => x.length > 5000)) return fail('Dados do exercício inválidos');
   if (durationMinutes !== null && (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 360)) return fail('Duração inválida');
-  const exercise = await prisma.exercise.create({ data: { clubId: ctx.clubId, name, category, description: description || null, equipment: equipment || null, coachingPoints: coachingPoints || null, durationMinutes } });
+  const exercise = await prisma.exercise.create({ data: { clubId: ctx.clubId, name, category, description: description || null, equipment: equipment || null, coachingPoints: coachingPoints || null, durationMinutes, details } });
   return NextResponse.json({ exercise }, { status: 201 });
 }
 export async function PATCH(req: NextRequest) {

@@ -286,6 +286,7 @@ model Exercise {
   durationMinutes Int?
   equipment String? @db.Text
   coachingPoints String? @db.Text
+  details Json?
   isRecommended Boolean @default(false)
   recommendationNote String? @db.Text
   createdAt DateTime @default(now())
@@ -331,6 +332,7 @@ model TrainingSession {
   location String? @db.VarChar(160)
   objectives String? @db.Text
   equipment String? @db.Text
+  exercisePlan Json?
   volumeValue Float?
   volumeUnit String @default("min") @db.VarChar(24)
   status TrainingStatus @default(PLANNED)

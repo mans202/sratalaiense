@@ -28,7 +28,7 @@ export default function PlanningPage() {
   const [trainingLocation, setTrainingLocation] = useState('');
   const [trainingObjectives, setTrainingObjectives] = useState('');
   const [calendarRevision, setCalendarRevision] = useState(0);
-  const [events, setEvents] = useState<{id:string;teamId:string;date:string;time:string;title:string;type:'training'|'game'}[]>([]);
+  const [events, setEvents] = useState<{id:string;teamId:string;date:string;time:string;title:string;type:'training'|'game';href?:string}[]>([]);
   useEffect(() => {
     let alive = true;
     fetch('/api/admin/teams', { cache: 'no-store' }).then(async response => {
@@ -56,7 +56,7 @@ export default function PlanningPage() {
     fetch('/api/trainings?teamId=' + encodeURIComponent(teamId) + '&month=' + encodeURIComponent(calendarMonth), { cache: 'no-store' })
       .then(async response => { const data = await response.json(); if (!response.ok) throw Error(data.error || 'Calendário indisponível'); return data; })
       .then(data => { if (alive) setEvents([
-        ...(data.sessions || []).map((x: {id:string;teamId:string;startsAt:string}) => ({id:x.id,teamId:x.teamId,date:x.startsAt.slice(0,10),time:x.startsAt.slice(11,16),title:'Treino',type:'training' as const})),
+        ...(data.sessions || []).map((x: {id:string;teamId:string;startsAt:string}) => ({id:x.id,teamId:x.teamId,date:x.startsAt.slice(0,10),time:x.startsAt.slice(11,16),title:'Treino',type:'training' as const,href:'/admin/desporto/treinos/'+x.id+'/plano'})),
         ...(data.games || []).map((x: {id:string;teamId:string;kickoff:string;opponent:string}) => ({id:x.id,teamId:x.teamId,date:x.kickoff.slice(0,10),time:x.kickoff.slice(11,16),title:'Jogo · '+x.opponent,type:'game' as const}))
       ]); })
       .catch(e => { if (alive) setError(e.message); });
@@ -127,7 +127,7 @@ export default function PlanningPage() {
     <section aria-label="Calendário desportivo" style={{ marginBottom: 24 }}>
       <h2>Calendário de treinos e jogos</h2>
       <label>Mês <input type="month" value={calendarMonth} onChange={e => setCalendarMonth(e.target.value)} /></label>
-      <ul aria-live="polite">{events.sort((a,b) => a.date.localeCompare(b.date)).map(e => <li key={e.type + e.id}><time dateTime={e.date}>{e.date}</time>{e.time && ` · ${e.time}`} — {e.title}</li>)}</ul>
+      <ul aria-live="polite">{events.sort((a,b) => a.date.localeCompare(b.date)).map(e => <li key={e.type + e.id}><time dateTime={e.date}>{e.date}</time>{e.time && ` · ${e.time}`} — {e.title}{e.type==='training' && <> · <Link href={e.href||'#'}>Abrir plano de treino</Link></>}</li>)}</ul>
       {!events.length && <p>Sem treinos ou jogos neste mês.</p>}
     </section>
     {canWrite && cycles.some(c => c.kind === 'MICRO') && <section style={{ marginBottom: 24 }}>
