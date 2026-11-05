@@ -37,3 +37,6 @@
 /* v0.31: ensure active evaluation actions meet WCAG AA contrast. */
 .evaluation-page .evaluation-actions button[aria-pressed="true"] { background:#075c30; color:#fff; border:1px solid #075c30; }
 .evaluation-page .evaluation-actions button[aria-pressed="true"]:focus-visible { outline:3px solid #f4aa28; outline-offset:2px; }
+
+/* Gestão: estado inativo legível e filtro com largura prática. */
+.evaluation-page nav.evaluation-actions button[aria-pressed="false"]{background:#eef2ef;color:#3e5848;border:1px solid #d8e2dc}.evaluation-page nav.evaluation-actions button[aria-pressed="false"]:hover{background:#e5eee8;color:#294c39}.evaluation-page nav.evaluation-actions button[aria-pressed="false"]:focus-visible{outline:3px solid #f4aa28;outline-offset:2px}.evaluation-panel .evaluation-athlete-filter{display:grid;gap:8px;max-width:440px;font-weight:700;color:#415c4e}.evaluation-panel .evaluation-athlete-filter select{width:100%;min-height:44px;border:1px solid #d0dfd5;border-radius:9px;padding:10px 12px;background:#fff;color:#182c28;font:inherit}
