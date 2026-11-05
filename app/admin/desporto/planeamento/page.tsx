@@ -82,6 +82,7 @@ export default function PlanningPage() {
     setEditingCycleId(cycle.id); setKind(cycle.kind); setParentId(cycle.parentId || '');
     setName(cycle.name); setStartsAt(cycle.startsAt.slice(0,10)); setEndsAt(cycle.endsAt.slice(0,10));
     setObjectives(cycle.objectives || ''); setError('');
+    document.querySelector('.planning-cycle-disclosure')?.setAttribute('open', '');
     document.getElementById('planning-cycle-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   async function createTraining(event: FormEvent) {
