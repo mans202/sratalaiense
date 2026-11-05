@@ -17,8 +17,12 @@ async function context(){
  if(!globalAdmin&&!await canPerformClubAction({userId:user.id,clubId:scope!.clubId,role,area:'TRAINING',action:'VIEW'}))return null;
  if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'].includes(role))return null;
  const where={...(scope?{clubId:scope.clubId}:{}),...(role==='COACH'?{coaches:{some:{userId:user.id}}}:{}),...(role==='GUARDIAN'?{members:{some:{athlete:{guardians:{some:{userId:user.id}}}}}}:{})};
- const teams=await prisma.team.findMany({where,orderBy:[{season:'desc'},{name:'asc'}],select:{id:true,name:true,season:true}});
- return {user,scope,teams,ids:teams.map(t=>t.id),role};
+ const teams=await prisma.team.findMany({where,orderBy:[{season:'desc'},{name:'asc'}],select:{id:true,name:true,season:true,clubId:true}});
+ const clubIds=[...new Set(teams.map(team=>team.clubId).filter((id):id is string=>!!id))];
+ const clubs=clubIds.length?await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true}}):[];
+ const clubNames=new Map(clubs.map(club=>[club.id,club.name]));
+ const teamsWithClub=teams.map(team=>({...team,clubName:(team.clubId?clubNames.get(team.clubId):undefined)||'Clube por associar'}));
+ return {user,scope,teams:teamsWithClub,ids:teams.map(t=>t.id),role};
 }
 function fail(error:string,status:number){return NextResponse.json({error},{status})}
 class TrainingInputError extends Error {}

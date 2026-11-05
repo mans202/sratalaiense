@@ -1,30 +1,90 @@
+.family-athletes-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+}
+
+.family-athletes-grid .training-athlete-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 100%;
+  gap: 1rem;
+}
+
+.family-athletes-grid .training-athlete-card-top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.family-athletes-grid .training-athlete-card-photo {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  object-fit: cover;
+  border-radius: 0.8rem;
+}
+
+.family-athletes-grid .training-athlete-card-info {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.family-athletes-grid .training-athlete-card-info strong,
+.family-athletes-grid .training-athlete-card-info span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .family-match-stats {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.45rem;
-  margin: 0.85rem 0;
+  width: 100%;
+  margin: 0;
 }
 
 .family-match-stats > div {
   min-width: 0;
-  padding: 0.5rem;
+  padding: 0.55rem;
   border-radius: 0.55rem;
   background: var(--surface-muted, #f3f5f8);
 }
 
 .family-match-stats dt {
   color: var(--text-muted, #5b6472);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
+  line-height: 1.3;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .family-match-stats dd {
-  margin: 0.2rem 0 0;
-  font-size: 0.95rem;
+  margin: 0.25rem 0 0;
+  font-size: 1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
+.family-latest-evaluation {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.family-athletes-grid .training-athlete-card > small {
+  margin-top: auto;
+}
+
 @media (max-width: 640px) {
+  .family-athletes-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .family-match-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

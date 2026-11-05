@@ -14,9 +14,12 @@ export async function GET() {
   const { user, impersonator } = session;
   if (user.role === 'SUPER_ADMIN' && !impersonator) {
     const teams = await prisma.team.findMany({
-      select: { id: true, name: true }, orderBy: { name: 'asc' },
+      select: { id: true, name: true, season: true, clubId: true }, orderBy: [{season:'desc'}, {name: 'asc'}],
     });
-    return NextResponse.json({ teams });
+    const clubIds=[...new Set(teams.map(team=>team.clubId).filter((id):id is string=>!!id))];
+    const clubs=clubIds.length?await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true}}):[];
+    const clubNames=new Map(clubs.map(club=>[club.id,club.name]));
+    return NextResponse.json({ teams: teams.map(team=>({...team,clubName:(team.clubId?clubNames.get(team.clubId):undefined)||'Clube por associar'})) });
   }
   const scope = await currentClubScope(user.id);
   if (!scope) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
@@ -28,7 +31,10 @@ export async function GET() {
       ...(scope.role === 'COACH' ? { coaches: { some: { userId: user.id } } } : {}),
       ...(scope.role === 'GUARDIAN' ? { members: { some: { athlete: { guardians: { some: { userId: user.id } } } } } } : {}),
     },
-    select: { id: true, name: true }, orderBy: { name: 'asc' },
+    select: { id: true, name: true, season: true, clubId: true }, orderBy: [{season:'desc'}, {name: 'asc'}],
   });
-  return NextResponse.json({ teams });
+  const clubIds=[...new Set(teams.map(team=>team.clubId).filter((id):id is string=>!!id))];
+  const clubs=clubIds.length?await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true}}):[];
+  const clubNames=new Map(clubs.map(club=>[club.id,club.name]));
+  return NextResponse.json({ teams: teams.map(team=>({...team,clubName:(team.clubId?clubNames.get(team.clubId):undefined)||'Clube por associar'})) });
 }
