@@ -21,7 +21,7 @@ async function context(){
  const clubIds=[...new Set(teams.map(team=>team.clubId).filter((id):id is string=>!!id))];
  const clubs=clubIds.length?await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true}}):[];
  const clubNames=new Map(clubs.map(club=>[club.id,club.name]));
- const teamsWithClub=teams.map(team=>({...team,clubName:clubNames.get(team.clubId)||'Clube por associar'}));
+ const teamsWithClub=teams.map(team=>({...team,clubName:(team.clubId?clubNames.get(team.clubId):undefined)||'Clube por associar'}));
  return {user,scope,teams:teamsWithClub,ids:teams.map(t=>t.id),role};
 }
 function fail(error:string,status:number){return NextResponse.json({error},{status})}
