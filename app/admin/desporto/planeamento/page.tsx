@@ -113,9 +113,9 @@ export default function PlanningPage() {
       {teams.map(team => <option key={team.id} value={team.id}>{team.name} · {team.season}</option>)}
     </select></div>
     {loading && <p role="status" className="planning-status">A carregar planeamento…</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p className="planning-error" role="alert">{error}</p>}
     {!loading && !teams.length && <p>Não existem equipas disponíveis.</p>}
-    {canWrite && !!teamId && <form id="planning-cycle-form" className="planning-cycle-form" onSubmit={create}>
+    {canWrite && !!teamId && <details className="planning-cycle-disclosure"><summary>{editingCycleId ? 'Editar ciclo' : 'Criar macrociclo, mesociclo ou microciclo'}</summary><form id="planning-cycle-form" className="planning-cycle-form" onSubmit={create}>
       <h2>{editingCycleId ? 'Editar ciclo' : 'Novo ciclo'}</h2>
       <label>Tipo <select value={kind} disabled={!!editingCycleId} onChange={e => { setKind(e.target.value as typeof kind); setParentId(''); }}><option value="MACRO">Macrociclo</option><option value="MESO">Mesociclo</option><option value="MICRO">Microciclo</option></select></label>
       {kind !== 'MACRO' && <label>Ciclo superior <select required value={parentId} disabled={!!editingCycleId} onChange={e => setParentId(e.target.value)}><option value="">Selecionar…</option>{parents.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
@@ -125,7 +125,7 @@ export default function PlanningPage() {
       <label>Objetivos <textarea maxLength={3000} rows={3} value={objectives} onChange={e => setObjectives(e.target.value)} /></label>
       <button type="submit" disabled={busy}>{busy ? 'A guardar…' : editingCycleId ? 'Guardar alterações' : 'Criar ciclo'}</button>
       {editingCycleId && <button type="button" onClick={() => { setEditingCycleId(''); setName(''); setObjectives(''); setParentId(''); setError(''); }}>Cancelar edição</button>}
-    </form>}
+    </form></details>}
     <section className="planning-calendar" aria-label="Calendário desportivo">
       <div className="planning-section-heading"><div><span className="planning-kicker">PRÓXIMAS SESSÕES</span><h2>Calendário de treinos e jogos</h2></div>
       <label>Mês <input type="month" value={calendarMonth} onChange={e => setCalendarMonth(e.target.value)} /></label></div>
