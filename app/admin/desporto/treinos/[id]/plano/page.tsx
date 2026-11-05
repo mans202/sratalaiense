@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import type { ExerciseBlock, TrainingPlan } from '../../../../../lib/training-plan';
+import type { ExerciseBlock, TrainingPlan } from '../../../../../../lib/training-plan';
 import './training-plan.css';
 
 type Athlete={id:string;name:string;jerseyNumber:number|null};
