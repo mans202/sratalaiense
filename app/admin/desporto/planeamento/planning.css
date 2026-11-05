@@ -1,6 +1,6 @@
 .planning-page{width:min(100%,1500px);margin-inline:auto;padding:clamp(16px,3vw,40px);color:#173b2a}
 .planning-page h1,.planning-page h2,.planning-page h3{letter-spacing:-.025em}
-.planning-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,280px);align-items:center;gap:clamp(24px,5vw,60px);padding:clamp(22px,4vw,48px);margin-bottom:26px;border-radius:24px;background:linear-gradient(120deg,#eff8f1,#f7fbf7 64%,#eaf5ed);border:1px solid #d8e9dd;box-shadow:0 14px 38px rgba(13,66,39,.07)}
+.planning-hero{color:#173b2a;display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,280px);align-items:center;gap:clamp(24px,5vw,60px);padding:clamp(22px,4vw,48px);margin-bottom:26px;border-radius:24px;background:linear-gradient(120deg,#eff8f1,#f7fbf7 64%,#eaf5ed);border:1px solid #d8e9dd;box-shadow:0 14px 38px rgba(13,66,39,.07)}
 .planning-hero-copy{max-width:680px}.planning-kicker{display:block;font-size:.7rem;letter-spacing:.14em;font-weight:900;color:#328056}
 .planning-hero h1{font-size:clamp(2rem,4.3vw,3.35rem);line-height:1.05;margin:8px 0}.planning-hero p{max-width:56ch;margin:0;color:#536c5e;font-size:1.02rem;line-height:1.65}
 .planning-hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.planning-primary-link,.planning-secondary-link{min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border-radius:11px;text-decoration:none;font-weight:800}
