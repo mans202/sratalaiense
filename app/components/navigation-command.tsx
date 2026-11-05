@@ -56,7 +56,10 @@ export default function NavigationCommand({ items }: { items: QuickLink[] }) {
   }
 
   function handleSearchKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "ArrowDown" && results.length) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+    } else if (event.key === "ArrowDown" && results.length) {
       event.preventDefault();
       setActiveIndex(index => (index + 1) % results.length);
     } else if (event.key === "ArrowUp" && results.length) {
