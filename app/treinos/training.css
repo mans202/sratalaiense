@@ -100,3 +100,10 @@
 .training-message.is-warning{background:#fff8e7;color:#694b00;border:1px solid #e2c27a}
 .training-retry{border:1px solid currentColor;background:transparent;color:inherit;border-radius:7px;padding:7px 11px;margin-left:12px;cursor:pointer}
 @media(max-width:580px){.training-page .training-heading{align-items:flex-start}}
+
+/* v0.51 follow-up: make the visual plan one click from the selected session */
+.training-plan-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.training-plan-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid #087c43;border-radius:10px;background:#eaf5ed;color:#075b32;font-weight:800;text-decoration:none}
+.training-plan-link:hover{background:#d8ecdf}
+.training-plan-link:focus-visible{outline:3px solid #ffad33;outline-offset:2px}
+@media(max-width:560px){.training-plan-actions{width:100%;justify-content:stretch}.training-plan-actions>*{flex:1;text-align:center}}

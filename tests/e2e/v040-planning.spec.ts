@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test('planning page is responsive and loads without client-side exceptions', async ({ page }) => {
   await page.goto('/__test__/session?role=CLUB_MANAGER');
   await page.goto('/admin/desporto/planeamento');
-  await expect(page.getByRole('heading', { name: 'Planeamento desportivo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Planos de treino' })).toBeVisible();
   await expect(page.getByLabel('Equipa e época')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Calendário de treinos e jogos' })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
