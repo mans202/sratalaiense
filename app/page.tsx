@@ -118,7 +118,7 @@ export default function Home() {
           <PublicBrandImage
             src={publicAssets.logo}
             fallback="/logo-sra.svg"
-            alt="Emblema oficial da Escola de Futebol da Sociedade Recreativa Atalaiense"
+            alt="Logótipo New Game"
             width={160}
             height={160}
             style={{
@@ -146,7 +146,7 @@ export default function Home() {
         <div>
           <div className="eyebrow">PARCEIRO</div>
           <h2>Com o apoio de quem acredita na formação.</h2>
-          <p>Patrocinador da Escola de Futebol SR Atalaiense.</p>
+          <p>Plataforma de gestão desportiva para clubes e equipas de formação.</p>
         </div>
         <div className="home-sponsor">
           {publicAssets.sponsor && (
@@ -165,9 +165,9 @@ export default function Home() {
       </section>
       <footer className="home-footer">
         <span>
-          © {new Date().getFullYear()} Sociedade Recreativa Atalaiense
+          © {new Date().getFullYear()} New Game
         </span>
-        <span>Escola de Futebol · Plataforma desportiva</span>
+        <span>Gestão desportiva · Formação · Desenvolvimento</span>
       </footer>
     </div>
   );
