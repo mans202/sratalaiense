@@ -26,6 +26,8 @@ export async function POST(request: NextRequest) {
   const session = await sessionContext();
   const admin = session?.user;
   if (!admin || session?.impersonator || !admin.isActive) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  // Legacy ADMIN is not a club user-administrator. Only SUPER_ADMIN, CLUB_MANAGER and COORDINATOR may create accounts.
+  if (admin.role === 'ADMIN') return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   const scope = admin.role === 'SUPER_ADMIN' ? null : await currentClubScope(admin.id);
    if (admin.role !== 'SUPER_ADMIN' && !scope) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
    if (scope && !await canPerformClubAction({userId:admin.id,clubId:scope.clubId,role:scope.role,area:'USERS',action:'CREATE'})) return NextResponse.json({error:'Sem permissão para criar utilizadores'},{status:403});
