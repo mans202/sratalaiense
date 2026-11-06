@@ -7,7 +7,7 @@ import { isValidSportsSeason } from '../../../../lib/sports-season';
 
 async function access(action: Action = 'VIEW') {
  const session = await sessionContext();
- if (!session || session.impersonator || !session.user.isActive) return null;
+ if (!session || !session.user.isActive) return null;
  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true, role: 'SUPER_ADMIN', userId: session.user.id };
  const scope = await currentClubScope(session.user.id);
  if (!scope || !await canPerformClubAction({userId:session.user.id,clubId:scope.clubId,role:scope.role,area:'TEAMS',action})) return null;
