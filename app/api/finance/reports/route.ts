@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     const user = await currentUser();
     if (!user) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
     const session = await sessionContext();
-    if (!session || session.impersonator) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
+    if (!session) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
     const global = user.role === 'SUPER_ADMIN';
     const scope = global ? null : await currentClubScope(user.id);
     if (!global && !scope) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
