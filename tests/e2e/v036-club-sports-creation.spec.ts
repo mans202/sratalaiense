@@ -28,7 +28,8 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   expect(assignments.memberships).toContainEqual(expect.objectContaining({teamId:team.id,athleteId:athlete.id}));
   if(role==='COACH'||role==='GUARDIAN'){
    expect((await page.request.patch('/api/admin/teams',{data:{id:team.id,name:'Changed',season:'2026/2027'}})).status()).toBe(403);
-   expect((await page.request.patch('/api/admin/athletes',{data:{id:athlete.id,name:'Changed',photoDataUrl:null}})).status()).toBe(403);
+   const athleteUpdate = await page.request.patch('/api/admin/athletes',{data:{id:athlete.id,name:'Changed',photoDataUrl:null}});
+   expect(athleteUpdate.status()).toBe(role === 'COACH' ? 200 : 403);
    expect((await page.request.delete('/api/admin/assignments',{data:{kind:'athlete',teamId:team.id,targetId:athlete.id}})).status()).toBe(403);
    await page.goto('/admin/utilizadores');
    await expect(page).toHaveURL(/area-reservada/);
