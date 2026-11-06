@@ -6,7 +6,7 @@ import { canPerformClubAction, type Action } from '../../../../lib/club-permissi
 
 async function access(action: Action = 'VIEW') {
  const session = await sessionContext();
- if (!session || session.impersonator || !session.user.isActive) return null;
+ if (!session || !session.user.isActive) return null;
  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true, userId:session.user.id, role:'SUPER_ADMIN' };
  const scope = await currentClubScope(session.user.id);
  if (!scope || !await canPerformClubAction({userId:session.user.id,clubId:scope.clubId,role:scope.role,area:'ATHLETES',action})) return null;
