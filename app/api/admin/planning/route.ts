@@ -9,7 +9,7 @@ import { validatePlanningCycle, type PlanningCycleKind } from '../../../../lib/s
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 async function scope() {
   const session = await sessionContext();
-  if (!session || session.impersonator || !session.user.isActive) return null;
+  if (!session || !session.user.isActive) return null;
   if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null as string | null, role: 'SUPER_ADMIN', userId: session.user.id };
   const membership = await currentClubScope(session.user.id);
   if (!membership) return null;
