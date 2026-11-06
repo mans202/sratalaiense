@@ -24,11 +24,14 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (!body || typeof body !== 'object' || Array.isArray(body))
     return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
   const keys = Object.keys(body);
-  if (!keys.length || keys.some(key => !['name', 'email', 'role', 'isActive'].includes(key)))
+  if (!keys.length || keys.some(key => !['name', 'email', 'role', 'isActive', 'clubId'].includes(key)))
     return NextResponse.json({ error: 'Campos inválidos' }, { status: 400 });
   if (!global && !await canPerformClubAction({userId:actor.id,clubId:scope!.clubId,role:scope!.role,area:'USERS',action:body.role!==undefined?'MANAGE':'UPDATE'}))
     return NextResponse.json({ error: 'Sem permissão' }, { status: 403 });
   const changes: { name?: string; email?: string; role?: Role; isActive?: boolean } = {};
+  const requestedClubId = body.clubId;
+  if ('clubId' in body && (!global || typeof requestedClubId !== 'string' || !requestedClubId || !await prisma.club.findFirst({where:{id:requestedClubId,isActive:true},select:{id:true}})))
+    return NextResponse.json({ error: 'Clube inválido ou alteração não autorizada' }, { status: 403 });
   if ('name' in body) {
     if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 120)
       return NextResponse.json({ error: 'Nome inválido' }, { status: 400 });
@@ -64,7 +67,11 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         const count = await tx.user.count({ where: { role: 'ADMIN', isActive: true } });
         if (count <= 1) throw new Error('LAST_ADMIN');
       }
-      if (changes.role) await tx.clubMembership.updateMany({where:{userId:id},data:{role:changes.role}});
+      if (changes.role) await tx.clubMembership.updateMany({where:{userId:id,isActive:true},data:{role:changes.role}});
+      if (typeof requestedClubId === 'string') {
+        await tx.clubMembership.updateMany({where:{userId:id,isActive:true,clubId:{not:requestedClubId}},data:{isActive:false}});
+        await tx.clubMembership.upsert({where:{clubId_userId:{clubId:requestedClubId,userId:id}},create:{clubId:requestedClubId,userId:id,role:changes.role ?? target.role,isActive:true},update:{role:changes.role ?? target.role,isActive:true}});
+      }
       return tx.user.update({ where: { id }, data: changes, select });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (!user) return NextResponse.json({ error: 'Utilizador não encontrado' }, { status: 404 });
