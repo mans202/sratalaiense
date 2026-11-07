@@ -26,7 +26,14 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   await expect(page.getByRole('button',{name:'Associar atleta',exact:true})).toBeVisible();
   const assignments=await (await page.request.get('/api/admin/assignments')).json();
   expect(assignments.memberships).toContainEqual(expect.objectContaining({teamId:team.id,athleteId:athlete.id}));
-  if(role==='COACH'||role==='GUARDIAN'){
+  if(role==='COACH'){
+   expect((await page.request.patch('/api/admin/teams',{data:{id:team.id,name:'Changed',season:'2026/2027'}})).status()).toBe(403);
+   expect((await page.request.patch('/api/admin/athletes',{data:{id:athlete.id,name:'Changed',photoDataUrl:null}})).status()).toBe(200);
+   expect((await page.request.delete('/api/admin/assignments',{data:{kind:'athlete',teamId:team.id,targetId:athlete.id}})).status()).toBe(403);
+   await page.goto('/admin/utilizadores');
+   await expect(page).toHaveURL(/area-reservada/);
+  }
+  if(role==='GUARDIAN'){
    expect((await page.request.patch('/api/admin/teams',{data:{id:team.id,name:'Changed',season:'2026/2027'}})).status()).toBe(403);
    expect((await page.request.patch('/api/admin/athletes',{data:{id:athlete.id,name:'Changed',photoDataUrl:null}})).status()).toBe(403);
    expect((await page.request.delete('/api/admin/assignments',{data:{kind:'athlete',teamId:team.id,targetId:athlete.id}})).status()).toBe(403);
