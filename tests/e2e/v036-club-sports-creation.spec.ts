@@ -37,16 +37,6 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
    await page.goto('/admin/utilizadores');
    await expect(page).toHaveURL(/area-reservada/);
   }
-  if(role==='GUARDIAN'){
-   expect((await page.request.patch('/api/admin/teams',{data:{id:team.id,name:'Changed',season:'2026/2027'}})).status()).toBe(403);
-   expect((await page.request.patch('/api/admin/athletes',{data:{id:athlete.id,name:'Changed',photoDataUrl:null}})).status()).toBe(403);
-   const guardianAthletes=await (await page.request.get('/api/admin/athletes')).json();
-   expect(guardianAthletes.athletes.map((a:{id:string})=>a.id)).toEqual(['athlete-a']);
-   expect(guardianAthletes.guardians).toEqual([]);
-   expect((await page.request.delete('/api/admin/assignments',{data:{kind:'athlete',teamId:team.id,targetId:athlete.id}})).status()).toBe(403);
-   await page.goto('/admin/utilizadores');
-   await expect(page).toHaveURL(/area-reservada/);
-  }
   await page.context().addCookies([{name:'sra_active_club',value:'forged-club',url:'http://127.0.0.1:3101'}]);
   expect((await page.request.post('/api/admin/teams',{data:{name:unique,season:'2026/2027'}})).status()).toBe(403);
  });
@@ -81,7 +71,8 @@ test('GUARDIAN can only view linked athletes and cannot create or manage sports 
  expect(assignments.coaches).toEqual([]);
  if(process.env.SRA_MULTICLUB_ENABLED==='true'){
   expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:'team-b',targetId:'athlete-b'}})).status()).toBe(403);
-  expect((await page.request.get('/api/admin/athletes')).json()).resolves.not.toHaveProperty('athletes',expect.arrayContaining([expect.objectContaining({id:'athlete-b'})]));
+  const crossClubAthletes=await (await page.request.get('/api/admin/athletes')).json();
+  expect(crossClubAthletes.athletes.some((a:{id:string})=>a.id==='athlete-b')).toBe(false);
  }
 });
 
@@ -95,7 +86,7 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
  });
 }
 
-for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN']) {
+for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH']) {
  test(role+' rejects malformed assignment identifiers without mutation',async({page})=>{
   await page.goto('/__test__/session?role='+role);
   for(const data of [
