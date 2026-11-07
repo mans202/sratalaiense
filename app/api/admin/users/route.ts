@@ -16,7 +16,7 @@ export async function GET() {
     return NextResponse.json({error:'Acesso negado'},{status:403});
   const users=await prisma.user.findMany({
     where:scope?{clubMemberships:{some:{clubId:scope.clubId,isActive:true}}}:{},
-    select:{id:true,email:true,name:true,role:true,isActive:true,createdAt:true,clubMemberships:{select:{clubId:true}}},
+    select:{id:true,email:true,name:true,role:true,isActive:true,createdAt:true,clubMemberships:{where:{isActive:true},select:{clubId:true}}},
     orderBy:{createdAt:'desc'},
   });
   const clubs = await prisma.club.findMany({ where: globalAdmin ? {isActive:true} : {id:scope!.clubId,isActive:true}, select:{id:true,name:true},orderBy:{name:'asc'} });
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
    if (scope && requestedClubId && requestedClubId !== scope.clubId) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
    const clubId = scope?.clubId ?? requestedClubId;
   if (!clubId || !await prisma.club.findFirst({where:{id:clubId,isActive:true}})) return NextResponse.json({error:'Seleciona um clube ativo'},{status:400});
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || name.length < 2 || name.length > 120 || !roles.includes(role) || !canAssignRole(scope?.role ?? admin.role, role))
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254 || name.length < 2 || name.length > 120 || !roles.includes(role) || !canAssignRole(scope?.role ?? admin.role, role))
     return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 });
   const exists = await prisma.user.findUnique({ where: { email } });
   if (exists) return NextResponse.json({ error: 'Utilizador já existe' }, { status: 409 });
