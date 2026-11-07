@@ -16,11 +16,17 @@ async function access(action: Action = 'VIEW') {
 export async function GET() {
   const scope = await access('VIEW');
   if (!scope) return denied();
-  const teamWhere = scope.global ? {} : { clubId: scope.clubId! };
+  const teamWhere = scope.global ? {} : {
+    clubId: scope.clubId!,
+    ...(scope.role === 'COACH' ? { coaches: { some: { userId: scope.userId } } } : {}),
+    ...(scope.role === 'GUARDIAN' ? { members: { some: { athlete: { guardians: { some: { userId: scope.userId } } } } } } : {}),
+  };
   const [memberships, coaches, users] = await Promise.all([
     prisma.teamMembership.findMany({ where: { team: teamWhere } }),
     prisma.coachAssignment.findMany({ where: { team: teamWhere } }),
-    prisma.user.findMany({ where: { role: 'COACH', isActive: true, ...(scope.global ? {} : { clubMemberships: { some: { clubId: scope.clubId!, role: 'COACH', isActive: true } } }) }, select: { id: true, name: true, email: true } }),
+    scope.global || ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role!)
+      ? prisma.user.findMany({ where: { role: 'COACH', isActive: true, ...(scope.global ? {} : { clubMemberships: { some: { clubId: scope.clubId!, role: 'COACH', isActive: true } } }) }, select: { id: true, name: true, email: true } })
+      : Promise.resolve([]),
   ]);
   const canCreate = scope.global || await canPerformClubAction({userId:scope.userId!,clubId:scope.clubId,role:scope.role!,area:'TEAMS',action:'CREATE'});
   const canDelete = scope.global || await canPerformClubAction({userId:scope.userId!,clubId:scope.clubId,role:scope.role!,area:'TEAMS',action:'DELETE'});
@@ -35,7 +41,10 @@ async function mutate(req: NextRequest, remove: boolean) {
   if (!teamId || teamId.length > 100 || !targetId || targetId.length > 100 || !['athlete', 'coach'].includes(b?.kind)) return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 });
   const team = await prisma.team.findUnique({ where: { id: teamId }, select: { clubId: true } });
   if (!team || !team.clubId || (!scope.global && team.clubId !== scope.clubId)) return NextResponse.json({ error: 'Equipa não encontrada' }, { status: 404 });
+  if (!scope.global && !await canPerformClubAction({userId:scope.userId!,clubId:team.clubId,role:scope.role!,area:'TEAMS',action:remove?'DELETE':'CREATE',teamId}))
+    return denied();
   if (b.kind === 'coach') {
+    if (!scope.global && !['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role!)) return denied();
     const member = await prisma.clubMembership.findUnique({ where: { clubId_userId: { clubId: team.clubId, userId: targetId } }, include: { user: { select: { isActive: true } } } });
     if (!member || !member.isActive || !member.user.isActive || member.role !== 'COACH') return NextResponse.json({ error: 'Treinador não pertence ao clube' }, { status: 403 });
     if (remove) await prisma.coachAssignment.deleteMany({ where: { teamId, userId: targetId } });
