@@ -43,7 +43,11 @@ export async function POST(req:NextRequest) {
   if(!name||name.length>100||!isValidSportsSeason(season)) return NextResponse.json({error:'Nome ou época inválidos (ex.: 2026/2027)'},{status:400});
   if (scope.global) return NextResponse.json({error:'Seleciona um clube para criar a equipa.'},{status:400});
   const sportsSeason = await prisma.sportsSeason.findUnique({ where: { clubId_label: { clubId: scope.clubId!, label: season } } });
-  const team=await prisma.team.create({data:{name,season,clubId:scope.clubId,sportsSeasonId:sportsSeason?.id ?? null}});
+  const team=await prisma.$transaction(async tx=>{
+    const created=await tx.team.create({data:{name,season,clubId:scope.clubId,sportsSeasonId:sportsSeason?.id ?? null}});
+    if(scope.role==='COACH') await tx.coachAssignment.create({data:{teamId:created.id,userId:scope.userId}});
+    return created;
+  });
   return NextResponse.json({team},{status:201});
 }
 export async function PATCH(req:NextRequest) {
