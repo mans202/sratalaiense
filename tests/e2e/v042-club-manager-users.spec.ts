@@ -44,7 +44,7 @@ test('SUPER_ADMIN can transfer a user to another club and the editor reflects th
 
   const coachRow = page.getByRole('row').filter({ hasText: 'coach@example.invalid' });
   await coachRow.getByRole('button', { name: 'Editar', exact: true }).click();
-  const clubSelect = page.getByLabel('Clube associado', { exact: true });
+  const clubSelect = page.locator('.users-edit').getByRole('combobox', { name: 'Clube associado' });
   await expect(clubSelect).toBeVisible();
   await clubSelect.selectOption('synthetic-club-b');
   await page.getByRole('button', { name: 'Guardar alterações', exact: true }).click();
