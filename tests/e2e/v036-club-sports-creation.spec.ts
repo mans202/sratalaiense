@@ -67,6 +67,7 @@ test('GUARDIAN can only view linked athletes and cannot create or manage sports 
  expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:'team-a',targetId:'athlete-a'}})).status()).toBe(403);
  expect((await page.request.patch('/api/admin/athletes',{data:{id:'athlete-a',name:'Forbidden edit'}})).status()).toBe(403);
  const assignments=await (await page.request.get('/api/admin/assignments')).json();
+ expect(assignments.memberships).toContainEqual(expect.objectContaining({teamId:'team-a',athleteId:'athlete-a'}));
  expect(assignments.memberships.every((m:{athleteId:string})=>m.athleteId==='athlete-a')).toBe(true);
  expect(assignments.coaches).toEqual([]);
  if(process.env.SRA_MULTICLUB_ENABLED==='true'){
