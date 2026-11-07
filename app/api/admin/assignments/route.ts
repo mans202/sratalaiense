@@ -22,7 +22,7 @@ export async function GET() {
     ...(scope.role === 'GUARDIAN' ? { members: { some: { athlete: { guardians: { some: { userId: scope.userId } } } } } } : {}),
   };
   const [memberships, coaches, users] = await Promise.all([
-    prisma.teamMembership.findMany({ where: { team: teamWhere } }),
+    prisma.teamMembership.findMany({ where: { team: teamWhere, ...(scope.role === 'GUARDIAN' ? { athlete: { guardians: { some: { userId: scope.userId } } } } : {}) } }),
     scope.role === 'GUARDIAN' ? Promise.resolve([]) : prisma.coachAssignment.findMany({ where: { team: teamWhere } }),
     scope.global || ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role!)
       ? prisma.user.findMany({ where: { role: 'COACH', isActive: true, ...(scope.global ? {} : { clubMemberships: { some: { clubId: scope.clubId!, role: 'COACH', isActive: true } } }) }, select: { id: true, name: true, email: true } })
