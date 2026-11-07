@@ -29,6 +29,9 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   if(role==='COACH'){
    expect((await page.request.patch('/api/admin/teams',{data:{id:team.id,name:'Changed',season:'2026/2027'}})).status()).toBe(403);
    expect((await page.request.patch('/api/admin/athletes',{data:{id:athlete.id,name:'Changed',photoDataUrl:null}})).status()).toBe(200);
+   const coachAthletes=await (await page.request.get('/api/admin/athletes')).json();
+   expect(coachAthletes.athletes.some((a:{id:string})=>a.id==='athlete-b')).toBe(false);
+   expect((await page.request.patch('/api/admin/athletes',{data:{id:'athlete-b',name:'Unauthorized change',photoDataUrl:null}})).status()).toBe(404);
    expect((await page.request.delete('/api/admin/assignments',{data:{kind:'athlete',teamId:team.id,targetId:athlete.id}})).status()).toBe(403);
    await page.goto('/admin/utilizadores');
    await expect(page).toHaveURL(/area-reservada/);
@@ -36,6 +39,9 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   if(role==='GUARDIAN'){
    expect((await page.request.patch('/api/admin/teams',{data:{id:team.id,name:'Changed',season:'2026/2027'}})).status()).toBe(403);
    expect((await page.request.patch('/api/admin/athletes',{data:{id:athlete.id,name:'Changed',photoDataUrl:null}})).status()).toBe(403);
+   const guardianAthletes=await (await page.request.get('/api/admin/athletes')).json();
+   expect(guardianAthletes.athletes.map((a:{id:string})=>a.id)).toEqual(['athlete-a']);
+   expect(guardianAthletes.guardians).toEqual([]);
    expect((await page.request.delete('/api/admin/assignments',{data:{kind:'athlete',teamId:team.id,targetId:athlete.id}})).status()).toBe(403);
    await page.goto('/admin/utilizadores');
    await expect(page).toHaveURL(/area-reservada/);
