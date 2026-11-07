@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 
-for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN']) {
+for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH']) {
  test(role+' can create club athletes, age groups and associations',async({page},info)=>{
   await page.goto('/__test__/session?role='+role);
   await page.goto('/admin/desporto');
@@ -19,7 +19,8 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   const {athlete}=await athleteResponse.json();
   expect(athlete.clubId).toBe('sra-legacy-club');
   expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:team.id,targetId:athlete.id}})).status()).toBe(200);
-  expect((await page.request.post('/api/admin/assignments',{data:{kind:'coach',teamId:team.id,targetId:'test-coach'}})).status()).toBe(200);
+  const coachAssignment=await page.request.post('/api/admin/assignments',{data:{kind:'coach',teamId:team.id,targetId:'test-coach'}});
+  expect(coachAssignment.status()).toBe(role==='COACH'?403:200);
   await page.getByRole('tab',{name:'Equipas',exact:true}).click();
   await expect(page.getByRole('button',{name:'+ Criar equipa',exact:true})).toBeEnabled();
   await page.getByRole('tab',{name:'Associações',exact:true}).click();
@@ -64,7 +65,27 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
  });
 }
 
-for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN']) {
+test('GUARDIAN can only view linked athletes and cannot create or manage sports data',async({page})=>{
+ await page.goto('/__test__/session?role=GUARDIAN');
+ const athletes=await (await page.request.get('/api/admin/athletes')).json();
+ expect(athletes.athletes.map((a:{id:string})=>a.id)).toEqual(['athlete-a']);
+ expect(athletes.guardians).toEqual([]);
+ const teams=await (await page.request.get('/api/admin/teams')).json();
+ expect(teams.teams.map((t:{id:string})=>t.id)).toEqual(['team-a']);
+ expect((await page.request.post('/api/admin/teams',{data:{name:'Forbidden team',season:'2026/2027'}})).status()).toBe(403);
+ expect((await page.request.post('/api/admin/athletes',{data:{name:'Forbidden athlete'}})).status()).toBe(403);
+ expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:'team-a',targetId:'athlete-a'}})).status()).toBe(403);
+ expect((await page.request.patch('/api/admin/athletes',{data:{id:'athlete-a',name:'Forbidden edit'}})).status()).toBe(403);
+ const assignments=await (await page.request.get('/api/admin/assignments')).json();
+ expect(assignments.memberships.every((m:{athleteId:string})=>m.athleteId==='athlete-a')).toBe(true);
+ expect(assignments.coaches).toEqual([]);
+ if(process.env.SRA_MULTICLUB_ENABLED==='true'){
+  expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:'team-b',targetId:'athlete-b'}})).status()).toBe(403);
+  expect((await page.request.get('/api/admin/athletes')).json()).resolves.not.toHaveProperty('athletes',expect.arrayContaining([expect.objectContaining({id:'athlete-b'})]));
+ }
+});
+
+for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH']) {
  test(role+' rejects invalid sports seasons without creating teams', async ({page}) => {
   await page.goto('/__test__/session?role='+role);
   for (const season of ['2026/2026','2026/2028','2027/2026','2026-2027']) {
@@ -86,7 +107,7 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
  });
 }
 
-for(const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN']){
+for(const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH']){
  test(role+' validates invalid sports season in UI',async({page})=>{
   await page.goto('/__test__/session?role='+role);
   await page.goto('/admin/desporto');
