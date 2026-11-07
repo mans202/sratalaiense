@@ -57,7 +57,7 @@ test.describe('v0.34 administrative and financial tenant authorization', () => {
     })).status()).toBe(404);
     expect((await page.request.get('/api/finance/receipts/tenant-payment-b')).status()).toBe(404);
     const preview = await page.request.post('/api/finance/bank-statement', {
-      headers: { 'content-type': 'text/csv' }, data: 'data;referencia;valor\\n2026-10-28;SYNTHETIC-B-REF;2,00',
+      headers: { 'content-type': 'text/csv' }, data: 'data;referencia;valor\n2026-10-28;SYNTHETIC-B-REF;2,00',
     });
     expect(preview.status()).toBe(200);
     expect(JSON.stringify(await preview.json())).not.toContain('tenant-payment-b');
@@ -77,7 +77,7 @@ test.describe('v0.34 administrative and financial tenant authorization', () => {
     const response = await page.request.post('/api/finance/submissions', {
       headers: { 'x-sra-finance-upload': '1' },
       multipart: { chargeId: 'tenant-charge-b', amountCents: '100', method: 'BANK_TRANSFER',
-        file: { name: 'proof.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\\n1 0 obj\\n') } },
+        file: { name: 'proof.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj\n') } },
     });
     expect(response.status()).toBe(404);
   });
