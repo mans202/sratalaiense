@@ -29,13 +29,24 @@ test.describe('v0.34 administrative and financial tenant authorization', () => {
     expect((await page.request.post('/api/finance/validations', { data: { paymentId: 'tenant-payment-b', decision: 'CONFIRMED' } })).status()).toBe(404);
   });
 
-  test('legacy ADMIN cannot globally enumerate or create users', async ({ page }) => {
+  test('legacy ADMIN remains club-scoped and can only create users in its own club', async ({ page }) => {
     await page.goto('/__test__/session?role=ADMIN&club=A');
     const users = await page.request.get('/api/admin/users');
     expect(users.status()).toBe(200);
     expect((await users.json()).users.some((u: { id: string }) => u.id === 'test-b-guardian')).toBe(false);
-    const creation = await page.request.post('/api/admin/users', { data: { email: 'global-create@example.invalid', name: 'Forbidden global create', role: 'COACH' } });
-    expect(creation.status()).toBe(403);
+
+    const foreignCreate = await page.request.post('/api/admin/users', {
+      data: { clubId: 'synthetic-club-b', email: 'foreign-create@example.invalid', name: 'Forbidden foreign create', role: 'COACH' },
+    });
+    expect(foreignCreate.status()).toBe(403);
+
+    const localCreate = await page.request.post('/api/admin/users', {
+      data: { email: 'legacy-admin-local-create@example.invalid', name: 'Allowed local create', role: 'COACH' },
+    });
+    // Email delivery is disabled in CI; 503 proves authorization and validation passed,
+    // while the API rolls back the synthetic user instead of persisting an unusable account.
+    expect(localCreate.status()).toBe(503);
+    expect((await localCreate.json()).error).toBe('Não foi possível enviar o convite');
   });
 
   test('club A cannot reconcile, preview or retrieve club B financial records', async ({ page }) => {
@@ -66,7 +77,7 @@ test.describe('v0.34 administrative and financial tenant authorization', () => {
     const response = await page.request.post('/api/finance/submissions', {
       headers: { 'x-sra-finance-upload': '1' },
       multipart: { chargeId: 'tenant-charge-b', amountCents: '100', method: 'BANK_TRANSFER',
-        file: { name: 'proof.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\\n1 0 obj\\n') } },
+        file: { name: 'proof.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj\n') } },
     });
     expect(response.status()).toBe(404);
   });

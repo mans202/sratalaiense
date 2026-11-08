@@ -36,3 +36,23 @@ test('club manager can assign local account roles while cross-club and global ro
   });
   expect(peerManager.status()).toBe(400);
 });
+
+test('SUPER_ADMIN can transfer a user to another club and the editor reflects the active membership', async ({ page }) => {
+  test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires two isolated clubs');
+  await page.goto('/__test__/session?role=SUPER_ADMIN');
+  await page.goto('/admin/utilizadores');
+
+  const coachRow = page.getByRole('row').filter({ hasText: 'coach@example.invalid' });
+  await coachRow.getByRole('button', { name: 'Editar', exact: true }).click();
+  const clubSelect = page.locator('.users-edit').getByRole('combobox', { name: 'Clube associado' });
+  await expect(clubSelect).toBeVisible();
+  await clubSelect.selectOption('synthetic-club-b');
+  await page.getByRole('button', { name: 'Guardar alterações', exact: true }).click();
+  await expect(page.getByText('Utilizador atualizado.')).toBeVisible();
+
+  const usersResponse = await page.request.get('/api/admin/users');
+  expect(usersResponse.status()).toBe(200);
+  const { users } = await usersResponse.json();
+  const transferred = users.find((user: { id: string }) => user.id === 'test-coach');
+  expect(transferred.clubMemberships).toEqual([{ clubId: 'synthetic-club-b' }]);
+});

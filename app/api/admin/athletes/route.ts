@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
@@ -32,7 +33,20 @@ function parseProfile(b:any,requiredName:boolean){
 async function guardianValid(ids:string[],clubId:string){if(!ids.length)return true;return await prisma.clubMembership.count({where:{clubId,userId:{in:ids},role:'GUARDIAN',isActive:true,club:{isActive:true},user:{isActive:true}}})===ids.length;}
 export async function GET(){
  const scope=await access('VIEW');if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
- const [athletes,guardians]=await Promise.all([prisma.athlete.findMany({where:scope.global?{}:{clubId:scope.clubId!},include,orderBy:{name:'asc'}}),prisma.user.findMany({where:{role:'GUARDIAN',...(scope.global?{}:{clubMemberships:{some:{clubId:scope.clubId!,isActive:true}}})},select:{id:true,name:true,email:true},orderBy:{email:'asc'}})]);
+ const athleteWhere:Prisma.AthleteWhereInput=scope.global?{}:{
+  clubId:scope.clubId!,
+  ...(scope.role==='COACH'?{memberships:{some:{team:{coaches:{some:{userId:scope.userId!}}}}}}:{}),
+  ...(scope.role==='GUARDIAN'?{guardians:{some:{userId:scope.userId!}}}:{})
+ };
+ const guardianWhere:Prisma.UserWhereInput={
+  role:'GUARDIAN',
+  ...(scope.global?{}:{clubMemberships:{some:{clubId:scope.clubId!,isActive:true}}}),
+  ...(scope.role==='COACH'?{guardians:{some:{athlete:{memberships:{some:{team:{coaches:{some:{userId:scope.userId!}}}}}}}}}:{})
+ };
+ const [athletes,guardians]=await Promise.all([
+  prisma.athlete.findMany({where:athleteWhere,include,orderBy:{name:'asc'}}),
+  scope.role==='GUARDIAN'?Promise.resolve([]):prisma.user.findMany({where:guardianWhere,select:{id:true,name:true,email:true},orderBy:{email:'asc'}})
+ ]);
  const teamClubIds = [...new Set(athletes.flatMap(athlete => athlete.memberships.map(membership => membership.team.clubId).filter((id): id is string => Boolean(id))))];
  const clubs = teamClubIds.length ? await prisma.club.findMany({where:{id:{in:teamClubIds}},select:{id:true,name:true}}) : [];
  const clubNameById = new Map(clubs.map(club => [club.id, club.name]));
@@ -61,7 +75,12 @@ export async function PATCH(req:NextRequest){
  try{
   const b=await req.json();const id=typeof b?.id==='string'?b.id.trim():'';
   if(!id||id.length>100)return NextResponse.json({error:'Atleta inválido'},{status:400});
-  const old=await prisma.athlete.findUnique({where:{id}});if(!old || (!scope.global && old.clubId!==scope.clubId))return NextResponse.json({error:'Atleta não encontrado'},{status:404});
+  const old=await prisma.athlete.findFirst({where:{
+   id,
+   ...(scope.global?{}:{clubId:scope.clubId!}),
+   ...(scope.role==='COACH'?{memberships:{some:{team:{coaches:{some:{userId:scope.userId!}}}}}}:{})
+  }});
+  if(!old)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
   const p=parseProfile(b,true);const ids=p.guardianIds;
   if(ids&&(!old.clubId || !await guardianValid(ids,old.clubId)))return NextResponse.json({error:'Encarregado de educação não encontrado ou sem perfil GUARDIAN.'},{status:400});
   const athlete=await prisma.athlete.update({where:{id},data:{name:p.name,birthDate:p.birthDate,licenseNumber:p.licenseNumber,biography:p.biography,jerseyNumber:p.jerseyNumber,photoDataUrl:p.photoDataUrl,...(ids?{guardians:{deleteMany:{},create:ids.map(userId=>({user:{connect:{id:userId}}}))}}:{})},include});
