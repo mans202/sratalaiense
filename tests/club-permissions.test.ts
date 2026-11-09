@@ -24,3 +24,14 @@ test('coach can perform day-to-day work without receiving club administration', 
   assert.equal(defaultPermission('COACH', 'USERS', 'MANAGE'), false);
   assert.equal(defaultPermission('COACH', 'TEAMS', 'DELETE'), false);
 });
+
+test('finance defaults separate staff finance operations from guardian receipt submission', () => {
+  assert.equal(defaultPermission('CLUB_MANAGER', 'FINANCE', 'CREATE'), true);
+  assert.equal(defaultPermission('ADMIN', 'FINANCE', 'VALIDATE'), true);
+  assert.equal(defaultPermission('ADMINISTRATIVE', 'FINANCE', 'VIEW'), true);
+  assert.equal(defaultPermission('COORDINATOR', 'FINANCE', 'CREATE'), false);
+  assert.equal(defaultPermission('COACH', 'FINANCE', 'VIEW'), false);
+  assert.equal(defaultPermission('GUARDIAN', 'FINANCE', 'VIEW'), true);
+  assert.equal(defaultPermission('GUARDIAN', 'FINANCE', 'CREATE'), true);
+  assert.equal(defaultPermission('GUARDIAN', 'FINANCE', 'VALIDATE'), false);
+});
