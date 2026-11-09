@@ -4,6 +4,7 @@ import { prisma } from '../../../../../lib/db';
 import { currentUser, sessionContext } from '../../../../../lib/session';
 import { currentClubScope } from '../../../../../lib/tenant-context';
 import { canManageFinance } from '../../../../../lib/finance-policy';
+import { canPerformClubAction } from '../../../../../lib/club-permissions';
 
 export const runtime = 'nodejs';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -16,6 +17,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ pa
     const global = user.role === 'SUPER_ADMIN' && !session?.impersonator;
     const scope = global ? null : await currentClubScope(user.id);
     if (!global && !scope) return fail('Comprovativo não encontrado.', 404);
+    if (!global && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'VIEW' })) return fail('Comprovativo não encontrado.', 404);
     const { paymentId } = await context.params;
     if (!paymentId || user.role === 'COACH') return fail('Comprovativo não encontrado.', 404);
 
