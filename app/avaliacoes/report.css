@@ -3,3 +3,28 @@
 .evaluation-report-actions button:focus-visible{outline:3px solid #ffbd45;outline-offset:3px}.report-header{display:flex;align-items:center;gap:18px;border-bottom:3px solid #08743b;padding-bottom:16px}.report-header h1{font-size:1.7rem;margin:5px 0}.report-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;padding:16px 0}.report-summary p{display:flex;flex-direction:column;gap:3px;margin:0}.report-summary strong{font-size:.8rem;color:#52695a}.report-group{margin:18px 0;break-inside:avoid}.report-group h2{font-size:1.2rem;border-bottom:1px solid #c9dece;padding-bottom:7px}.report-group th{text-align:left}.report-group th:last-child{text-align:center}.report-notes{break-inside:avoid}.report-notes p{white-space:pre-wrap;overflow-wrap:anywhere}.report-footer{font-size:.8rem;border-top:1px solid #c9dece;padding-top:12px;margin-top:22px}@media(max-width:600px){.report-summary{grid-template-columns:1fr}.report-header h1{font-size:1.25rem}.evaluation-report{padding:16px}}@media print{@page{size:A4;margin:14mm}body:has(.evaluation-report-overlay) .club-header,body:has(.evaluation-report-overlay) .global-navigation,body:has(.evaluation-report-overlay) footer:not(.report-footer){display:none!important}body:has(.evaluation-report-overlay){background:white!important}.evaluation-report{max-width:none!important;box-shadow:none!important;border:0!important;border-radius:0!important}.report-group{break-inside:avoid}.report-group table{font-size:9pt}.report-header h1{font-size:18pt}}
 
 .evaluation-radar-panel{border:1px solid #d5e6db;border-radius:14px;padding:16px;margin:16px 0;background:#fbfffc}.evaluation-radar-panel h3{margin:0 0 10px}.evaluation-radar-layout{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:20px;align-items:center}.evaluation-radar{width:100%;max-width:260px;height:auto}.evaluation-radar-panel table{width:100%;border-collapse:collapse;font-size:.9rem}.evaluation-radar-panel th{text-align:left;font-weight:600}.evaluation-radar-panel th,.evaluation-radar-panel td{padding:7px;border-bottom:1px solid #dce8df}.evaluation-radar-panel td{text-align:right;white-space:nowrap}@media(max-width:650px){.evaluation-radar-layout{grid-template-columns:1fr}.evaluation-radar{margin:auto}}
+
+@media print {
+  html, body { height:auto!important; min-height:0!important; overflow:visible!important; background:#fff!important; }
+  body:has(.evaluation-report-overlay) * { visibility:hidden!important; }
+  body:has(.evaluation-report-overlay) .evaluation-report-overlay,
+  body:has(.evaluation-report-overlay) .evaluation-report-overlay * { visibility:visible!important; }
+  body:has(.evaluation-report-overlay) .evaluation-report-overlay {
+    display:block!important; position:absolute!important; inset:0 auto auto 0!important;
+    width:100%!important; height:auto!important; min-height:0!important; max-height:none!important;
+    overflow:visible!important; padding:0!important; margin:0!important; background:#fff!important;
+    z-index:2147483647!important;
+  }
+  body:has(.evaluation-report-overlay) .evaluation-report {
+    display:block!important; position:relative!important; width:100%!important; max-width:none!important;
+    height:auto!important; overflow:visible!important; margin:0!important; padding:0!important;
+    color:#123b2a!important; background:#fff!important; box-shadow:none!important; border:0!important;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact;
+  }
+  .evaluation-report-overlay .report-header img { object-fit:contain; }
+  .evaluation-report-overlay .report-group { break-inside:avoid-page; page-break-inside:avoid; }
+  .evaluation-report-overlay .report-notes { break-inside:avoid-page; }
+  .evaluation-report-overlay .report-group table { width:100%; border-collapse:collapse; }
+  .evaluation-report-overlay .report-group tr { break-inside:avoid; page-break-inside:avoid; }
+  @page { size:A4; margin:14mm; }
+}
