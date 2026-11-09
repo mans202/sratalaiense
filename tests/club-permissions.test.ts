@@ -29,7 +29,9 @@ test('finance defaults separate staff finance operations from guardian receipt s
   assert.equal(defaultPermission('CLUB_MANAGER', 'FINANCE', 'CREATE'), true);
   assert.equal(defaultPermission('ADMIN', 'FINANCE', 'VALIDATE'), true);
   assert.equal(defaultPermission('ADMINISTRATIVE', 'FINANCE', 'VIEW'), true);
-  assert.equal(defaultPermission('COORDINATOR', 'FINANCE', 'CREATE'), false);
+  assert.equal(defaultPermission('COORDINATOR', 'FINANCE', 'CREATE'), true);
+  assert.equal(defaultPermission('COORDINATOR', 'FINANCE', 'VIEW'), true);
+  assert.equal(defaultPermission('COORDINATOR', 'FINANCE', 'VALIDATE'), true);
   assert.equal(defaultPermission('COACH', 'FINANCE', 'VIEW'), false);
   assert.equal(defaultPermission('GUARDIAN', 'FINANCE', 'VIEW'), true);
   assert.equal(defaultPermission('GUARDIAN', 'FINANCE', 'CREATE'), true);
