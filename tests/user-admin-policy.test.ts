@@ -25,3 +25,14 @@ test('club manager can create and manage local roles without granting global or 
   assert.equal(canManageUser('CLUB_MANAGER','SUPER_ADMIN'), false);
   assert.equal(canManageUser('CLUB_MANAGER','CLUB_MANAGER'), false);
 });
+
+test('protected global admin account can only be managed by its owner or another global admin', async () => {
+  const { mayManageProtectedGlobalAdmin } = await import('../lib/user-admin-policy');
+  assert.equal(mayManageProtectedGlobalAdmin('staff','owner','ADMIN','mans202+sra@gmail.com'), false);
+  assert.equal(mayManageProtectedGlobalAdmin('owner','owner','SUPER_ADMIN','mans202+sra@gmail.com'), true);
+  assert.equal(mayManageProtectedGlobalAdmin('other-global','owner','SUPER_ADMIN','mans202+sra@gmail.com'), true);
+  assert.equal(mayManageProtectedGlobalAdmin('staff','other','ADMIN','ordinary@example.invalid'), true);
+});
+test('global admin can assign the global administrator role', () => {
+  assert.equal(canAssignRole('SUPER_ADMIN','SUPER_ADMIN'), true);
+});
