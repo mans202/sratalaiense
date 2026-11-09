@@ -3,7 +3,7 @@ import { get } from '@vercel/blob';
 import { prisma } from '../../../../../lib/db';
 import { currentUser, sessionContext } from '../../../../../lib/session';
 import { currentClubScope } from '../../../../../lib/tenant-context';
-import { canManageFinance } from '../../../../../lib/finance-policy';
+
 import { canPerformClubAction } from '../../../../../lib/club-permissions';
 
 export const runtime = 'nodejs';
@@ -26,8 +26,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ pa
       select: { clubId: true, receiptBlobPath: true, charge: { select: { athleteId: true } } },
     });
     if (!payment || !payment.receiptBlobPath) return fail('Comprovativo não encontrado.', 404);
-    if (!canManageFinance(scope?.role ?? user.role)) {
-      if (user.role !== 'GUARDIAN') return fail('Comprovativo não encontrado.', 404);
+    if (user.role === 'GUARDIAN') {
       const link = await prisma.guardianLink.findUnique({
         where: { userId_athleteId: { userId: user.id, athleteId: payment.charge.athleteId } },
         select: { athleteId: true },
