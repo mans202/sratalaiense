@@ -3,10 +3,10 @@ import { Prisma, Role } from '@prisma/client';
 import { prisma } from '../../../../../lib/db';
 import { sessionContext } from '../../../../../lib/session';
 import { currentClubScope } from '../../../../../lib/tenant-context';
-import { canAssignRole, canManageUser, mayChangeOwnAccess } from '../../../../../lib/user-admin-policy';
+import { canAssignRole, canManageUser, mayChangeOwnAccess, mayManageProtectedGlobalAdmin } from '../../../../../lib/user-admin-policy';
 import { canPerformClubAction } from '../../../../../lib/club-permissions';
 
-const roles: Role[] = ['ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN'];
+const roles: Role[] = ['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN'];
 const select = { id: true, name: true, email: true, role: true, isActive: true } as const;
 type Params = { params: Promise<{ id: string }> };
 
