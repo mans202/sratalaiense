@@ -4,8 +4,6 @@ import { prisma } from '../../../../../lib/db';
 import { sessionContext } from '../../../../../lib/session';
 import { currentClubScope } from '../../../../../lib/tenant-context';
 import { canAssignRole, canManageUser, mayChangeOwnAccess, mayManageProtectedGlobalAdmin } from '../../../../../lib/user-admin-policy';
-          !canManageUser(scope?.role ?? actor.role, target.role) ||
-          !mayChangeOwnAccess(actor.id, id, changes, target.role))
 import { canPerformClubAction } from '../../../../../lib/club-permissions';
 
 const roles: Role[] = ['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN'];
@@ -64,7 +62,6 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       if (scope && await tx.clubMembership.count({ where: { userId: id, isActive: true } }) > 1) throw new Error('SHARED_ACCOUNT');
       if (!mayManageProtectedGlobalAdmin(actor.id, id, actor.role, target.email) ||
           !canManageUser(scope?.role ?? actor.role, target.role) ||
-          !mayChangeOwnAccess(actor.id, id, changes, target.role))
           !mayChangeOwnAccess(actor.id, id, changes, target.role))
         throw new Error('FORBIDDEN');
       if (target.role === 'ADMIN' && (changes.role && changes.role !== 'ADMIN' || changes.isActive === false) && target.isActive) {
