@@ -3,7 +3,9 @@ import { Prisma, Role } from '@prisma/client';
 import { prisma } from '../../../../../lib/db';
 import { sessionContext } from '../../../../../lib/session';
 import { currentClubScope } from '../../../../../lib/tenant-context';
-import { canAssignRole, canManageUser, mayChangeOwnAccess, mayManageProtectedGlobalAdmin } from '../../../../../lib/user-admin-policy';
+      if (!mayManageProtectedGlobalAdmin(actor.id, id, actor.role, target.email) ||
+          !canManageUser(scope?.role ?? actor.role, target.role) ||
+          !mayChangeOwnAccess(actor.id, id, changes, target.role))
 import { canPerformClubAction } from '../../../../../lib/club-permissions';
 
 const roles: Role[] = ['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN'];
