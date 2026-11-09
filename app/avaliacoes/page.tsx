@@ -6,7 +6,7 @@ import {evaluationGroups,evaluationCriteria} from '../../lib/evaluation-criteria
 import PositionPitch from './position-pitch';
 import EvaluationReport from './evaluation-report';
 import EvaluationRadar from './evaluation-radar';
-type Athlete={id:string;name:string;photoDataUrl:string|null;teams:{id:string;name:string;season:string}[]};
+type Athlete={id:string;name:string;teams:{id:string;name:string;season:string}[]};
 type Evaluation={id:string;status:string;createdAt:string;athletePhotoDataUrl:string|null;club?:{name:string;logoUrl:string|null}|null;team:{id:string;name:string;season:string}|null;author:{name:string|null};observation:string|null;strengths:string|null;improvements:string|null;position:string|null;technicalDirector:string|null;birthDate:string|null;periodYear:number|null;periodQuarter:number|null;scores:{criterion:string;score:number}[]};
 const sections=['Identificação',...evaluationGroups.map(g=>g.title),'Parecer técnico','Revisão'];
 export default function EvaluationsPage(){
