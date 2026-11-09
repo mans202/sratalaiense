@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../lib/db';
 import { currentUser } from '../../../lib/session';
 import { currentClubScope } from '../../../lib/tenant-context';
+import { canPerformClubAction } from '../../../lib/club-permissions';
 
 export async function GET() {
   const user = await currentUser();
@@ -11,6 +12,13 @@ export async function GET() {
   const role = scope?.role ?? user.role;
   if (!['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH'].includes(role))
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  if (scope) {
+    const checks = await Promise.all([
+      canPerformClubAction({ userId: user.id, clubId: scope.clubId, role: scope.role, area: 'ATHLETES', action: 'VIEW' }),
+      canPerformClubAction({ userId: user.id, clubId: scope.clubId, role: scope.role, area: 'EVALUATIONS', action: 'VIEW' }),
+    ]);
+    if (checks.some(value => !value)) return NextResponse.json({ error: 'Sem permissão para consultar atletas para avaliação' }, { status: 403 });
+  }
   const privileged = ['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(role);
   const athletes = await prisma.athlete.findMany({
     where: {
