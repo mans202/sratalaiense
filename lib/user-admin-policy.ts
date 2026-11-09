@@ -9,3 +9,9 @@ export function mayChangeOwnAccess(actorId: string, targetId: string, changes: {
   if (actorId !== targetId) return true;
   return (changes.role === undefined || changes.role === currentRole) && changes.isActive !== false;
 }
+
+export const PROTECTED_GLOBAL_ADMIN_EMAIL = 'mans202+sra@gmail.com';
+export function mayManageProtectedGlobalAdmin(actorId:string,targetId:string,actorRole:UserRole,targetEmail:string):boolean {
+  if (targetEmail.trim().toLowerCase() !== PROTECTED_GLOBAL_ADMIN_EMAIL) return true;
+  return actorId === targetId || actorRole === 'SUPER_ADMIN';
+}
