@@ -44,7 +44,7 @@ test('SUPER_ADMIN can transfer a user to another club and the editor reflects th
 
   const coachRow = page.getByRole('row').filter({ hasText: 'coach@example.invalid' });
   await coachRow.getByRole('button', { name: 'Editar', exact: true }).click();
-  const clubSelect = page.locator('.users-edit').getByRole('combobox', { name: 'Clube associado' });
+  const clubSelect = page.locator('.users-edit').getByRole('combobox', { name: 'Alterar clube principal' });
   await expect(clubSelect).toBeVisible();
   await clubSelect.selectOption('synthetic-club-b');
   await page.getByRole('button', { name: 'Guardar alterações', exact: true }).click();
@@ -54,5 +54,5 @@ test('SUPER_ADMIN can transfer a user to another club and the editor reflects th
   expect(usersResponse.status()).toBe(200);
   const { users } = await usersResponse.json();
   const transferred = users.find((user: { id: string }) => user.id === 'test-coach');
-  expect(transferred.clubMemberships).toEqual([{ clubId: 'synthetic-club-b' }]);
+  expect(transferred.clubMemberships.map((membership: { clubId: string }) => membership.clubId)).toEqual(['synthetic-club-b']);
 });

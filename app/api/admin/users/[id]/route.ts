@@ -3,10 +3,10 @@ import { Prisma, Role } from '@prisma/client';
 import { prisma } from '../../../../../lib/db';
 import { sessionContext } from '../../../../../lib/session';
 import { currentClubScope } from '../../../../../lib/tenant-context';
-import { canAssignRole, canManageUser, mayChangeOwnAccess } from '../../../../../lib/user-admin-policy';
+import { canAssignRole, canManageUser, mayChangeOwnAccess, mayManageProtectedGlobalAdmin } from '../../../../../lib/user-admin-policy';
 import { canPerformClubAction } from '../../../../../lib/club-permissions';
 
-const roles: Role[] = ['ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN'];
+const roles: Role[] = ['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN'];
 const select = { id: true, name: true, email: true, role: true, isActive: true } as const;
 type Params = { params: Promise<{ id: string }> };
 
@@ -60,7 +60,8 @@ export async function PATCH(request: NextRequest, { params }: Params) {
       // User fields and the legacy role are global, not per-club. Prevent a local
       // administrator from mutating a shared account used by another club.
       if (scope && await tx.clubMembership.count({ where: { userId: id, isActive: true } }) > 1) throw new Error('SHARED_ACCOUNT');
-      if (!canManageUser(scope?.role ?? actor.role, target.role) ||
+      if (!mayManageProtectedGlobalAdmin(actor.id, id, actor.role, target.email) ||
+          !canManageUser(scope?.role ?? actor.role, target.role) ||
           !mayChangeOwnAccess(actor.id, id, changes, target.role))
         throw new Error('FORBIDDEN');
       if (target.role === 'ADMIN' && (changes.role && changes.role !== 'ADMIN' || changes.isActive === false) && target.isActive) {

@@ -9,3 +9,9 @@
 .users-admin .users-header h1{color:#fff!important;opacity:1;font-size:clamp(1.8rem,3.6vw,2.7rem);line-height:1.13;letter-spacing:-.035em;margin:0 0 12px;overflow-wrap:anywhere}
 .users-admin .users-header .users-subtitle{color:#e8f7ed!important;opacity:1;font-size:1rem;line-height:1.55;margin:0;max-width:65ch}
 @media(max-width:600px){.users-admin .users-header{min-height:0;padding:22px 20px;border-radius:12px}.users-admin .users-header h1{font-size:clamp(1.65rem,7vw,2.2rem)}}
+
+.users-associated-clubs{padding:12px 14px;border:1px solid #d5e6db;border-radius:9px;background:#f7fbf8;color:#294d39;font-size:.84rem}
+.users-associated-clubs strong{display:block;margin-bottom:7px}
+.users-associated-clubs ul{margin:0;padding-left:19px}
+.users-associated-clubs li{margin:4px 0}
+.users-associated-clubs p{margin:0;color:#64796c}
