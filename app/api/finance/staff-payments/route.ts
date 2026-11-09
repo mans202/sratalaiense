@@ -17,7 +17,6 @@ export async function GET() {
     const scope = global ? null : await currentClubScope(session.user.id);
     if (!global && !scope) return fail('Clube não autorizado.', 403);
     if (!canManageFinance(scope?.role ?? session.user.role)) return fail('Acesso negado.', 403);
-    if (!global && !await canPerformClubAction({ userId: session.user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'CREATE' })) return fail('Sem permissão para registar pagamentos ao staff.', 403);
     if (!global && !await canPerformClubAction({ userId: session.user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'VIEW' })) return fail('Sem permissão para consultar pagamentos ao staff.', 403);
 
     const [payments, staff, clubs] = await Promise.all([
@@ -67,6 +66,7 @@ export async function POST(request: NextRequest) {
     const scope = global ? null : await currentClubScope(session.user.id);
     if (!global && !scope) return fail('Clube não autorizado.', 403);
     if (!canManageFinance(scope?.role ?? session.user.role)) return fail('Acesso negado.', 403);
+    if (!global && !await canPerformClubAction({ userId: session.user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'CREATE' })) return fail('Sem permissão para registar pagamentos ao staff.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
 
     const body = await request.json().catch(() => null);
