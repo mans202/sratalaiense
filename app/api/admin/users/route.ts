@@ -5,7 +5,7 @@ import { currentClubScope } from '../../../../lib/tenant-context';
 import { sendPasswordSetup } from '../../../../lib/password-reset';
 import { canAssignRole } from '../../../../lib/user-admin-policy';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
-const roles = ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'] as const;
+const roles = ['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'] as const;
 export async function GET() {
   const session=await sessionContext();
   if(!session)return NextResponse.json({error:'Acesso negado'},{status:403});
@@ -16,7 +16,7 @@ export async function GET() {
     return NextResponse.json({error:'Acesso negado'},{status:403});
   const users=await prisma.user.findMany({
     where:scope?{clubMemberships:{some:{clubId:scope.clubId,isActive:true}}}:{},
-    select:{id:true,email:true,name:true,role:true,isActive:true,createdAt:true,clubMemberships:{where:{isActive:true},select:{clubId:true}}},
+    select:{id:true,email:true,name:true,role:true,isActive:true,createdAt:true,clubMemberships:{where:{isActive:true},select:{clubId:true,club:{select:{id:true,name:true}}}}},
     orderBy:{createdAt:'desc'},
   });
   const clubs = await prisma.club.findMany({ where: globalAdmin ? {isActive:true} : {id:scope!.clubId,isActive:true}, select:{id:true,name:true},orderBy:{name:'asc'} });
