@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     const global = session.user.role === 'SUPER_ADMIN';
     const scope = global ? null : await currentClubScope(session.user.id);
     if (!global && !scope) return fail('Clube não autorizado.', 403);
-    if (!canManageFinance(scope?.role ?? session.user.role)) return fail('Acesso negado.', 403);
+    if (scope?.role === 'GUARDIAN') return fail('Acesso negado.', 403);
     if (!global && !await canPerformClubAction({ userId: session.user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'CREATE' })) return fail('Sem permissão para registar pagamentos ao staff.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
 
