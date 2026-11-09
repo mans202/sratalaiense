@@ -4,6 +4,7 @@ import { currentUser, sessionContext } from '../../../../lib/session';
 import { canManageFinance } from '../../../../lib/finance-policy';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { financeReportRows } from '../../../../lib/finance-report';
+import { canPerformClubAction } from '../../../../lib/club-permissions';
 
 export async function GET(request: NextRequest) {
   try {
@@ -15,6 +16,7 @@ export async function GET(request: NextRequest) {
     const scope = global ? null : await currentClubScope(user.id);
     if (!global && !scope) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
     if (!canManageFinance(scope?.role ?? user.role)) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
+    if (!global && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'VIEW' })) return NextResponse.json({ error: 'Sem permissão para consultar relatórios financeiros.' }, { status: 403 });
     const season = request.nextUrl.searchParams.get('season');
     if (season && !/^\d{4}\/\d{4}$/.test(season))
       return NextResponse.json({ error: 'Época inválida.' }, { status: 400 });
