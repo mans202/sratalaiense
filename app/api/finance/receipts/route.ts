@@ -5,7 +5,7 @@ import { put, del } from '@vercel/blob';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../../../lib/db';
 import { currentUser, sessionContext } from '../../../../lib/session';
-import { canManageFinance } from '../../../../lib/finance-policy';
+
 import { MAX_FINANCE_RECEIPT_BYTES, detectReceiptMime, receiptExtension } from '../../../../lib/finance-receipt';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
 
@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     const global = user.role === 'SUPER_ADMIN';
     const scope = global ? null : await currentClubScope(user.id);
     if (!global && !scope) return fail('Clube não autorizado.', 403);
-    if (!canManageFinance(scope?.role ?? user.role)) return fail('Acesso negado.', 403);
+    if (scope?.role === 'GUARDIAN') return fail('Acesso negado.', 403);
     if (!global && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'UPDATE' })) return fail('Sem permissão para gerir comprovativos.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
     if (request.headers.get('x-sra-finance-upload') !== '1') return fail('Pedido não autorizado.', 403);
