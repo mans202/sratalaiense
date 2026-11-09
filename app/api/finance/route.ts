@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../lib/db';
 import { currentUser, sessionContext } from '../../../lib/session';
 import { canManageFinance, canViewAthleteFinance, validAmountCents } from '../../../lib/finance-policy';
+import { canPerformClubAction } from '../../../lib/club-permissions';
 
 
 /** Authorization never depends on the multi-club rollout flag. */
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest) {
     if (!user) return fail('Não autenticado.', 401);
     const {scope,allowed} = await secureClubScope(user.id);
     if (!allowed) return fail('Clube não autorizado.', 403);
+    if (user.role !== 'SUPER_ADMIN' && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'VIEW' })) return fail('Sem permissão para consultar o financeiro.', 403);
     const athleteId = request.nextUrl.searchParams.get('athleteId');
     if (!athleteId) return fail('Atleta obrigatório.', 400);
     const effectiveRole = scope?.role ?? user.role;
@@ -65,6 +67,7 @@ export async function POST(request: NextRequest) {
     const {scope,allowed} = await secureClubScope(user.id);
     if (!allowed) return fail('Clube não autorizado.', 403);
     if (!canManageFinance(scope?.role ?? user.role)) return fail('Acesso negado.', 403);
+    if (user.role !== 'SUPER_ADMIN' && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'CREATE' })) return fail('Sem permissão para criar cobranças.', 403);
     if (!scope && user.role !== 'SUPER_ADMIN') return fail('Clube obrigatório.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
     const key = request.headers.get('idempotency-key');
