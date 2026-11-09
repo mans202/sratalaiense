@@ -54,7 +54,7 @@ export default function MatchesPage(){
    <p><strong>Jornada</strong><span>{current.round||'—'}</span></p>
    <p><strong>Local</strong><span>{current.venue||'Não indicado'}</span></p>
    <p><strong>Resultado</strong><span>{current.status==='COMPLETED'?(current.goalsFor??0)+' – '+(current.goalsAgainst??0):'Por realizar'}</span></p>
-   <p><strong>Estado</strong><span>{{SCHEDULED:'Agendado',COMPLETED:'Terminado',POSTPONED:'Adiado',CANCELLED:'Cancelado'}[current.status]||current.status}</span></p>
+   <p><strong>Estado</strong><span>{({SCHEDULED:'Agendado',COMPLETED:'Terminado',POSTPONED:'Adiado',CANCELLED:'Cancelado'} as Record<string,string>)[current.status]||current.status}</span></p>
   </section>
   <section className="match-print-roster"><h2>Convocatória e participação</h2><table><thead><tr><th>Atleta</th><th>N.º</th><th>Convocado</th><th>Jogou</th><th>Titular</th><th>Min.</th><th>Golos</th><th>Assist.</th><th>Nota</th></tr></thead><tbody>{roster.map(a=>{const p=current.players.find(player=>player.athleteId===a.id);return <tr key={a.id}><td>{a.name}</td><td>{a.jerseyNumber??'—'}</td><td>{p?.calledUp?'Sim':'Não'}</td><td>{p?.played?'Sim':'Não'}</td><td>{p?.starter?'Sim':'Não'}</td><td>{p?.minutes??0}</td><td>{p?.goals??0}</td><td>{p?.assists??0}</td><td>{p?.rating??'—'}</td></tr>})}</tbody></table></section>
   <section className="match-print-report"><h2>Relatório coletivo</h2>
