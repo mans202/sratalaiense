@@ -28,3 +28,49 @@
   .evaluation-report-overlay .report-group tr { break-inside:avoid; page-break-inside:avoid; }
   @page { size:A4; margin:14mm; }
 }
+
+
+/* v0.51: cards must contain the radar chart and its competency table. */
+.evaluation-history .evaluation-radar-panel,
+.evaluation-history .evaluation-radar-layout,
+.evaluation-history .evaluation-radar-panel table { width:100%;max-width:100%;min-width:0;box-sizing:border-box; }
+.evaluation-history .evaluation-radar-layout { grid-template-columns:minmax(0,1fr);gap:10px; }
+.evaluation-history .evaluation-radar { display:block;width:min(100%,220px);max-width:220px;margin:0 auto; }
+.evaluation-history .evaluation-radar-panel table { table-layout:fixed;font-size:.78rem; }
+.evaluation-history .evaluation-radar-panel th,
+.evaluation-history .evaluation-radar-panel td { min-width:0;overflow-wrap:anywhere;white-space:normal;padding:6px 4px; }
+.evaluation-history .evaluation-radar-panel th:first-child { width:55%; }
+.evaluation-history .evaluation-radar-panel td { text-align:right; }
+.evaluation-history .evaluation-radar-panel p { overflow-wrap:anywhere; }
+.evaluation-history .card { min-width:0;overflow:hidden; }
+.evaluation-history .card > * { max-width:100%; }
+.evaluation-history .card button { max-width:100%;white-space:normal; }
+
+.report-header { justify-content:space-between;align-items:center; }
+.report-club-brand { display:flex;align-items:center;gap:16px;min-width:0;flex:1; }
+.report-club-brand > div { min-width:0; }
+.report-club-logo { width:76px;height:76px;object-fit:contain;flex:0 0 auto; }
+.report-athlete-photo { width:104px;height:124px;object-fit:cover;object-position:center;border:1px solid #c9dece;border-radius:8px;flex:0 0 auto; }
+.report-athlete-photo-empty { display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;color:#52695a;background:#f5f8f6;font-size:9pt; }
+.evaluation-report .evaluation-radar-panel { margin:12px 0 18px;padding:12px;break-inside:avoid-page;page-break-inside:avoid; }
+.evaluation-report .evaluation-radar-layout { grid-template-columns:minmax(150px,220px) minmax(0,1fr);gap:14px; }
+.evaluation-report .evaluation-radar { width:100%;max-width:220px; }
+.evaluation-report .evaluation-radar-panel table { table-layout:fixed;font-size:8.5pt; }
+.evaluation-report .evaluation-radar-panel th,
+.evaluation-report .evaluation-radar-panel td { overflow-wrap:anywhere;white-space:normal;padding:5px; }
+@media(max-width:650px) {
+ .report-header { align-items:flex-start;gap:10px; }
+ .report-club-brand { gap:10px; }
+ .report-club-logo { width:52px;height:52px; }
+ .report-athlete-photo { width:76px;height:92px; }
+}
+@media print {
+ .report-header { display:flex!important;align-items:center!important; }
+ .report-club-brand { display:flex!important; }
+ .report-athlete-photo { display:block!important; }
+ .report-athlete-photo-empty { display:flex!important; }
+ .evaluation-report .evaluation-radar-layout { grid-template-columns:190px minmax(0,1fr)!important; }
+ .evaluation-report .evaluation-radar { width:190px!important;max-width:190px!important; }
+ .evaluation-report .evaluation-radar-panel { break-inside:avoid-page;page-break-inside:avoid; }
+ .evaluation-report .evaluation-radar-panel table { font-size:8pt!important; }
+}
