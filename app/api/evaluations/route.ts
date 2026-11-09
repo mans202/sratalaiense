@@ -43,8 +43,12 @@ export async function GET(req:NextRequest) {
   const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
   if(!athleteId||!await canAccess(athleteId,principal!))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
   const includeDeleted=req.nextUrl.searchParams.get('deleted')==='true'&&['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role);
-  const evaluations=await prisma.evaluation.findMany({where:{athleteId,deletedAt:includeDeleted?{not:null}:null,...(['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role)?{}:{OR:[{authorId:user.id},{status:'PUBLISHED',team:{coaches:{some:{userId:user.id}}}}]})},include:{scores:true,author:{select:{name:true}},team:{select:{id:true,name:true,season:true}}},orderBy:{createdAt:'desc'}});
-  return NextResponse.json({evaluations,canManage:['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role)});
+  const evaluations=await prisma.evaluation.findMany({where:{athleteId,deletedAt:includeDeleted?{not:null}:null,...(['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role)?{}:{OR:[{authorId:user.id},{status:'PUBLISHED',team:{coaches:{some:{userId:user.id}}}}]})},include:{scores:true,author:{select:{name:true}},athlete:{select:{clubId:true}},team:{select:{id:true,name:true,season:true,clubId:true}}},orderBy:{createdAt:'desc'}});
+  const clubIds=[...new Set(evaluations.map(e=>e.team?.clubId||e.athlete.clubId).filter((id):id is string=>Boolean(id)))];
+  const clubs=clubIds.length?await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true,logoUrl:true}}):[];
+  const clubById=new Map(clubs.map(club=>[club.id,{name:club.name,logoUrl:club.logoUrl}]));
+  const evaluationsWithClub=evaluations.map(({athlete,...evaluation})=>({...evaluation,club:clubById.get(evaluation.team?.clubId||athlete.clubId||'')||null}));
+  return NextResponse.json({evaluations:evaluationsWithClub,canManage:['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role)});
 }
 export async function POST(req:NextRequest) {
   const principal=await evaluationPrincipal();
