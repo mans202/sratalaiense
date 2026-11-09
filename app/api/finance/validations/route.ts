@@ -4,6 +4,7 @@ import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { canValidateFinancePayment } from '../../../../lib/finance-policy';
+import { canPerformClubAction } from '../../../../lib/club-permissions';
 
 export async function GET() {
   const session = await sessionContext();
@@ -13,6 +14,7 @@ export async function GET() {
   if (user && !globalAdmin && (!scope || !canValidateFinancePayment(scope.role))) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
   if (!user) return NextResponse.json({ error: 'Não autenticado.' }, { status: 401 });
   if (!canValidateFinancePayment(globalAdmin ? user.role : scope!.role)) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
+  if (!globalAdmin && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'VIEW' })) return NextResponse.json({ error: 'Sem permissão para consultar validações financeiras.' }, { status: 403 });
   const payments = await prisma.financePayment.findMany({
     where: { validationStatus: 'PENDING', ...(scope ? { clubId: scope.clubId } : {}) },
     select: { id: true, amountCents: true, paidAt: true, method: true, reference: true,
@@ -32,6 +34,7 @@ export async function POST(request: NextRequest) {
   const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
   const scope = globalAdmin ? null : await currentClubScope(user.id);
   if (!globalAdmin && (!scope || !canValidateFinancePayment(scope.role))) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
+  if (!globalAdmin && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'VALIDATE' })) return NextResponse.json({ error: 'Sem permissão para validar pagamentos.' }, { status: 403 });
   if (!financeOriginAllowed(request))
     return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
   const body = await request.json().catch(() => null);
