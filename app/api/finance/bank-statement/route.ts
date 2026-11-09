@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { canManageFinance } from '../../../../lib/finance-policy';
+import { canPerformClubAction } from '../../../../lib/club-permissions';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { prisma } from '../../../../lib/db';
 import { suggestBankMatches } from '../../../../lib/finance-bank-matching';
@@ -14,6 +15,7 @@ export async function POST(request: NextRequest) {
   const global = user.role === 'SUPER_ADMIN' && !session?.impersonator;
   const scope = global ? null : await currentClubScope(user.id);
   if (!global && (!scope || !canManageFinance(scope.role))) return NextResponse.json({ error: 'Clube não autorizado.' }, { status: 403 });
+  if (!global && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'VIEW' })) return NextResponse.json({ error: 'Sem permissão para consultar o financeiro.' }, { status: 403 });
   if (!financeOriginAllowed(request))
     return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
   const size = Number(request.headers.get('content-length') || 0);
