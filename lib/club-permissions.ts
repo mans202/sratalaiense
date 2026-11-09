@@ -11,7 +11,7 @@ const staff = ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'];
 const managers = ['CLUB_MANAGER','ADMIN'];
 const coordinators = ['CLUB_MANAGER','ADMIN','COORDINATOR'];
 const coaches = ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'];
-const finance = ['CLUB_MANAGER','ADMIN','ADMINISTRATIVE'];
+const finance = ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'];
 export function defaultPermission(role: MemberRole, area: Area, action: Action): boolean {
   if (role === 'GUARDIAN' && area === 'TRAINING' && action === 'VIEW') return true;
   if (area === 'CLUB_SETTINGS') return role === 'CLUB_MANAGER' && ['VIEW','UPDATE','MANAGE'].includes(action);
