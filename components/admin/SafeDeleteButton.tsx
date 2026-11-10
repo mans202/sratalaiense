@@ -6,7 +6,7 @@ type Snapshot = { kind: Kind; id: string; label: string; clubId: string | null; 
 export default function SafeDeleteButton({ kind, id, onDeleted }: { kind: Kind; id: string; onDeleted?: () => void }) {
   const [allowed, setAllowed] = useState(false);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [fingerprint, setFingerprint] = useState('');
+  const [confirmationToken, setConfirmationToken] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,7 +17,7 @@ export default function SafeDeleteButton({ kind, id, onDeleted }: { kind: Kind; 
       const response = await fetch('/api/admin/deletions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'preview', kind, id }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Não foi possível analisar o registo.');
-      setSnapshot(data.snapshot); setFingerprint(data.fingerprint); setConfirmation('');
+      setSnapshot(data.snapshot); setConfirmationToken(data.confirmationToken); setConfirmation('');
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro inesperado'); }
     finally { setBusy(false); }
   }
@@ -25,7 +25,7 @@ export default function SafeDeleteButton({ kind, id, onDeleted }: { kind: Kind; 
     if (confirmation !== 'ELIMINAR' || !snapshot) return;
     setBusy(true); setError('');
     try {
-      const response = await fetch('/api/admin/deletions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'confirm', kind, id, fingerprint, confirmation }) });
+      const response = await fetch('/api/admin/deletions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'confirm', kind, id, confirmationToken, confirmation }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'A eliminação não foi concluída.');
       setSnapshot(null); setConfirmation(''); onDeleted?.();

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
@@ -51,6 +52,27 @@ async function inspect(kind: Kind, id: string, client: any = prisma): Promise<Sn
 function fingerprint(s: Snapshot) {
   return JSON.stringify({ kind: s.kind, id: s.id, label: s.label, clubId: s.clubId, dependencies: s.dependencies, blocked: s.blocked });
 }
+function signPreview(s: Snapshot) {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret || secret.length < 32) throw new Error('AUTH_SECRET inválido');
+  const payload = Buffer.from(JSON.stringify({ snapshot: fingerprint(s), expiresAt: Date.now() + 5 * 60 * 1000 })).toString('base64url');
+  const signature = createHmac('sha256', secret).update(payload).digest('base64url');
+  return payload + '.' + signature;
+}
+function validPreview(token: unknown, current: Snapshot) {
+  if (typeof token !== 'string' || token.length > 4096) return false;
+  const [payload, signature, extra] = token.split('.');
+  const secret = process.env.AUTH_SECRET;
+  if (!payload || !signature || extra !== undefined || !secret || secret.length < 32) return false;
+  const expected = createHmac('sha256', secret).update(payload).digest();
+  let supplied: Buffer;
+  try { supplied = Buffer.from(signature, 'base64url'); } catch { return false; }
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return false;
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return Number.isFinite(decoded.expiresAt) && decoded.expiresAt > Date.now() && decoded.snapshot === fingerprint(current);
+  } catch { return false; }
+}
 async function remove(s: Snapshot, client: any) {
   if (s.kind === 'exercise') await client.exercise.delete({ where: { id: s.id } });
   else if (s.kind === 'technical-calendar-event') await client.technicalCalendarEvent.delete({ where: { id: s.id } });
@@ -71,14 +93,14 @@ export async function POST(req: NextRequest) {
   if (mode === 'preview') {
     const snapshot = await inspect(kind, id);
     if (!snapshot) return fail('Registo não encontrado.', 404);
-    return NextResponse.json({ snapshot, fingerprint: fingerprint(snapshot), requiresExplicitConfirmation: true });
+    return NextResponse.json({ snapshot, confirmationToken: signPreview(snapshot), expiresInSeconds: 300, requiresExplicitConfirmation: true });
   }
-  if (body?.confirmation !== 'ELIMINAR' || typeof body?.fingerprint !== 'string') return fail('Confirmação explícita obrigatória.');
+  if (body?.confirmation !== 'ELIMINAR' || typeof body?.confirmationToken !== 'string') return fail('Confirmação explícita obrigatória.');
   try {
     const result = await prisma.$transaction(async tx => {
       const current = await inspect(kind, id, tx);
       if (!current) throw new Error('NOT_FOUND');
-      if (fingerprint(current) !== body.fingerprint) throw new Error('CHANGED');
+      if (!validPreview(body.confirmationToken, current)) throw new Error('CHANGED');
       if (current.blocked.length) throw new Error('BLOCKED:' + current.blocked.join(' '));
       await remove(current, tx);
       await tx.safeDeletionAudit.create({ data: { actorId: user.id, targetKind: current.kind, targetId: current.id, targetLabel: current.label, clubId: current.clubId, dependencies: current.dependencies } });
