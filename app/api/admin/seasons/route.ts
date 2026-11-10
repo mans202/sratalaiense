@@ -34,6 +34,7 @@ export async function POST(req: NextRequest) {
   if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return NextResponse.json({ error: 'JSON obrigatório' }, { status: 415 });
   const scope = await scopeForSeasons('MANAGE');
   if (!scope?.canWrite) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
+  if (scope.global) return NextResponse.json({ error: 'O SUPER_ADMIN deve utilizar a pré-visualização e confirmação de eliminação.' }, { status: 409 });
   const body = await req.json().catch(() => null);
   const label = typeof body?.label === 'string' ? body.label.trim() : '';
   if (!isValidSportsSeason(label)) return NextResponse.json({ error: 'Época inválida' }, { status: 400 });

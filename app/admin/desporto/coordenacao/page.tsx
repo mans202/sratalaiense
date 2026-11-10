@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, type FormEvent } from 'react';
 import './coordination.css';
+import SafeDeleteButton from '../../../../components/admin/SafeDeleteButton';
 
 type Exercise = { id: string; name: string; category: string; description: string | null; durationMinutes: number | null; equipment: string | null; coachingPoints: string | null; isRecommended: boolean; recommendationNote: string | null };
 type EventItem = { id: string; title: string; kind: string; description: string | null; location: string | null; startsAt: string; endsAt: string };
@@ -117,7 +118,7 @@ export default function CoordinationPage() {
           <small>{item.category}{item.durationMinutes ? ' · '+item.durationMinutes+' min' : ''}</small>
           {item.description && <p>{item.description}</p>}{item.equipment && <p><strong>Material:</strong> {item.equipment}</p>}{item.coachingPoints && <p><strong>Orientação:</strong> {item.coachingPoints}</p>}
           {item.recommendationNote && <p><strong>Nota da coordenação:</strong> {item.recommendationNote}</p>}
-          {canRecommend && <button disabled={busy} onClick={()=>void submit('/api/admin/exercises','PATCH',{id:item.id,isRecommended:!item.isRecommended,recommendationNote:item.recommendationNote||''})}>{item.isRecommended?'Retirar recomendação':'Recomendar à equipa'}</button>}
+          {canRecommend && <button disabled={busy} onClick={()=>void submit('/api/admin/exercises','PATCH',{id:item.id,isRecommended:!item.isRecommended,recommendationNote:item.recommendationNote||''})}>{item.isRecommended?'Retirar recomendação':'Recomendar à equipa'}</button>} <SafeDeleteButton kind="exercise" id={item.id} onDeleted={()=>void load()} />
         </article>)}
       </div>
     </section>
@@ -145,7 +146,7 @@ export default function CoordinationPage() {
         <button disabled={busy}>Adicionar à agenda</button>
       </form>}
       {!events.length && <p>Sem eventos neste mês.</p>}
-      <ul>{events.map(item=><li key={item.id}><time dateTime={item.startsAt}>{new Date(item.startsAt).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'})}</time> — <strong>{item.title}</strong> ({eventKinds[item.kind as keyof typeof eventKinds]||item.kind}){item.location?' · '+item.location:''}</li>)}</ul>
+      <ul>{events.map(item=><li key={item.id}><time dateTime={item.startsAt}>{new Date(item.startsAt).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'})}</time> — <strong>{item.title}</strong> ({eventKinds[item.kind as keyof typeof eventKinds]||item.kind}){item.location?' · '+item.location:''} <SafeDeleteButton kind="technical-calendar-event" id={item.id} onDeleted={()=>void load()} /></li>)}</ul>
     </section>
   </main>;
 }
