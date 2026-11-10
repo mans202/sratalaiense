@@ -10,6 +10,16 @@ test('planning page is responsive and loads without client-side exceptions', asy
   expect(overflow).toBe(false);
 });
 
+
+test('training calendar is an operational view and sends planning to the season plan', async ({ page }) => {
+  await page.goto('/__test__/session?role=CLUB_MANAGER');
+  await page.goto('/treinos');
+  await expect(page.getByRole('heading', { name: 'Calendário desportivo' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Abrir planeamento da época/ })).toHaveAttribute('href', '/admin/desporto/planeamento');
+  await expect(page.getByRole('button', { name: /Planear treino/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Editar sessão de treino' })).toHaveCount(0);
+});
+
 test('planning API rejects unassigned coaches and guardians on writes', async ({ page }) => {
   for (const role of ['GUARDIAN', 'COACH']) {
     await page.goto('/__test__/session?role=' + role);
