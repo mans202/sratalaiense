@@ -4,10 +4,10 @@ import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 
-type Kind = 'exercise' | 'technical-calendar-event' | 'opponent-club' | 'sports-season';
+type Kind = 'exercise' | 'technical-calendar-event' | 'opponent-club' | 'sports-season' | 'planning-cycle';
 type Snapshot = { kind: Kind; id: string; label: string; clubId: string | null; dependencies: { label: string; count: number; action: 'preserve' | 'block' }[]; blocked: string[] };
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
-const kinds: Kind[] = ['exercise', 'technical-calendar-event', 'opponent-club', 'sports-season'];
+const kinds: Kind[] = ['exercise', 'technical-calendar-event', 'opponent-club', 'sports-season', 'planning-cycle'];
 
 async function actor() {
   const session = await sessionContext();
@@ -27,6 +27,22 @@ async function inspect(kind: Kind, id: string, client: any = prisma): Promise<Sn
     const x = await client.opponentClub.findUnique({ where: { id }, select: { id: true, name: true, clubId: true, _count: { select: { matches: true } } } });
     return x ? { kind, id, label: x.name, clubId: x.clubId, dependencies: [{ label: 'Jogos associados (preservados; apenas a ligação ao adversário será removida)', count: x._count.matches, action: 'preserve' }], blocked: [] } : null;
   }
+  if (kind === 'planning-cycle') {
+    const x = await client.planningCycle.findUnique({ where: { id }, select: { id: true, name: true, clubId: true } });
+    if (!x) return null;
+    const [children, trainings] = await Promise.all([
+      client.planningCycle.count({ where: { parentId: id } }),
+      client.trainingSession.count({ where: { planningCycleId: id } }),
+    ]);
+    const dependencies = [
+      { label: 'Subciclos associados', count: children, action: 'block' as const },
+      { label: 'Sessões de treino associadas', count: trainings, action: 'block' as const },
+    ];
+    return { kind, id, label: x.name, clubId: x.clubId, dependencies, blocked: [
+      ...(children ? ['Existem subciclos associados.'] : []),
+      ...(trainings ? ['Existem sessões de treino associadas.'] : []),
+    ] };
+  }
   const x = await client.sportsSeason.findUnique({ where: { id }, select: { id: true, label: true, clubId: true, isActive: true } });
   if (!x) return null;
   const teams = await client.team.count({ where: { OR: [{ sportsSeasonId: id }, { clubId: x.clubId, season: x.label }] } });
@@ -40,6 +56,7 @@ async function remove(s: Snapshot, client: any) {
   else if (s.kind === 'technical-calendar-event') await client.technicalCalendarEvent.delete({ where: { id: s.id } });
   else if (s.kind === 'opponent-club') await client.opponentClub.delete({ where: { id: s.id } }); // Match relation is SetNull; match records survive.
   else if (s.kind === 'sports-season') await client.sportsSeason.delete({ where: { id: s.id } });
+  else if (s.kind === 'planning-cycle') await client.planningCycle.delete({ where: { id: s.id } });
 }
 export async function POST(req: NextRequest) {
   const user = await actor();

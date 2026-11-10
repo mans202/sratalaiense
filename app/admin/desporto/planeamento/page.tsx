@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import './planning.css';
+import SafeDeleteButton from '../../../../components/admin/SafeDeleteButton';
 
 type Team = { id: string; name: string; season: string; clubName: string };
 type Cycle = { id: string; kind: 'MACRO'|'MESO'|'MICRO'; name: string; startsAt: string; endsAt: string; parentId: string|null; objectives: string|null };
@@ -170,7 +171,7 @@ export default function PlanningPage() {
         <small>{kindNames[c.kind]}</small><h3>{c.name}</h3>
         <p><time dateTime={c.startsAt.slice(0,10)}>{c.startsAt.slice(0,10)}</time> — <time dateTime={c.endsAt.slice(0,10)}>{c.endsAt.slice(0,10)}</time></p>
         {c.objectives && <p>{c.objectives}</p>}
-        {canWrite && <button type="button" onClick={() => editCycle(c)}>Editar ciclo</button>}
+        {canWrite && <><button type="button" onClick={() => editCycle(c)}>Editar ciclo</button> <SafeDeleteButton kind="planning-cycle" id={c.id} onDeleted={() => setCycles(previous => previous.filter(item => item.id !== c.id))} /></>}
       </article>)}
     </div></section>
   </main>;

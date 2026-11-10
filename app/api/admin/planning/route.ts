@@ -71,6 +71,7 @@ export async function PATCH(req: NextRequest) {
   if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return fail('JSON obrigatório', 415);
   const ctx = await scope();
   if (!ctx) return fail('Acesso negado', 403);
+  if (ctx.global) return fail('O SUPER_ADMIN deve utilizar a pré-visualização e confirmação de eliminação.', 409);
   const body = await req.json().catch(() => null);
   const id = typeof body?.id === 'string' ? body.id : '';
   const old = id ? await prisma.planningCycle.findUnique({ where: { id } }) : null;

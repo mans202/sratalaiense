@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 
-type Kind = 'exercise' | 'technical-calendar-event' | 'opponent-club' | 'sports-season';
+type Kind = 'exercise' | 'technical-calendar-event' | 'opponent-club' | 'sports-season' | 'planning-cycle';
 type Snapshot = { kind: Kind; id: string; label: string; clubId: string | null; dependencies: { label: string; count: number; action: 'preserve' | 'block' }[]; blocked: string[] };
 export default function SafeDeleteButton({ kind, id, onDeleted }: { kind: Kind; id: string; onDeleted?: () => void }) {
   const [allowed, setAllowed] = useState(false);
