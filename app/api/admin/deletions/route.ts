@@ -64,6 +64,7 @@ export async function POST(req: NextRequest) {
       if (fingerprint(current) !== body.fingerprint) throw new Error('CHANGED');
       if (current.blocked.length) throw new Error('BLOCKED:' + current.blocked.join(' '));
       await remove(current, tx);
+      await tx.safeDeletionAudit.create({ data: { actorId: user.id, targetKind: current.kind, targetId: current.id, targetLabel: current.label, clubId: current.clubId, dependencies: current.dependencies } });
       return current;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     return NextResponse.json({ ok: true, deleted: { kind: result.kind, id: result.id, label: result.label }, preserved: result.dependencies.filter(x => x.count && x.action === 'preserve') });

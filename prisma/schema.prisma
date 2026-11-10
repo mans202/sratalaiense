@@ -66,6 +66,7 @@ model User {
   clubMemberships ClubMembership[]
   permissionAuditLogs ClubPermissionAudit[] @relation("ClubPermissionActor")
   coachMonthlyPlans CoachMonthlyPlan[] @relation("MonthlyPlanCoach")
+  safeDeletionAudits SafeDeletionAudit[] @relation("SafeDeletionActor")
 }
 
 model Athlete {
@@ -828,4 +829,19 @@ model ClubPermissionAudit {
   actor User @relation("ClubPermissionActor", fields: [actorId], references: [id], onDelete: Restrict)
   @@index([clubId, createdAt])
   @@index([actorId, createdAt])
+}
+
+
+model SafeDeletionAudit {
+  id String @id @default(cuid())
+  actorId String
+  targetKind String @db.VarChar(64)
+  targetId String @db.VarChar(128)
+  targetLabel String @db.VarChar(200)
+  clubId String? @db.VarChar(128)
+  dependencies Json
+  createdAt DateTime @default(now())
+  actor User @relation("SafeDeletionActor", fields: [actorId], references: [id], onDelete: Restrict)
+  @@index([actorId, createdAt])
+  @@index([targetKind, targetId])
 }
