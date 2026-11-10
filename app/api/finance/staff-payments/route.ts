@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
-import { canManageFinance, validAmountCents } from '../../../../lib/finance-policy';
+import { validAmountCents } from '../../../../lib/finance-policy';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
+import { canPerformClubAction } from '../../../../lib/club-permissions';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 const staffRoles = ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH'] as const;
@@ -15,7 +16,8 @@ export async function GET() {
     const global = session.user.role === 'SUPER_ADMIN';
     const scope = global ? null : await currentClubScope(session.user.id);
     if (!global && !scope) return fail('Clube não autorizado.', 403);
-    if (!canManageFinance(scope?.role ?? session.user.role)) return fail('Acesso negado.', 403);
+    if (scope?.role === 'GUARDIAN') return fail('Acesso negado.', 403);
+    if (!global && !await canPerformClubAction({ userId: session.user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'VIEW' })) return fail('Sem permissão para consultar pagamentos ao staff.', 403);
 
     const [payments, staff, clubs] = await Promise.all([
       prisma.staffPayment.findMany({
@@ -63,7 +65,8 @@ export async function POST(request: NextRequest) {
     const global = session.user.role === 'SUPER_ADMIN';
     const scope = global ? null : await currentClubScope(session.user.id);
     if (!global && !scope) return fail('Clube não autorizado.', 403);
-    if (!canManageFinance(scope?.role ?? session.user.role)) return fail('Acesso negado.', 403);
+    if (scope?.role === 'GUARDIAN') return fail('Acesso negado.', 403);
+    if (!global && !await canPerformClubAction({ userId: session.user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'CREATE' })) return fail('Sem permissão para registar pagamentos ao staff.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
 
     const body = await request.json().catch(() => null);

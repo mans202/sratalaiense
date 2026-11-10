@@ -1,4 +1,5 @@
 import { currentClubScope } from "../../../lib/tenant-context";
+import { canPerformClubAction } from "../../../lib/club-permissions";
 import { NextRequest, NextResponse, after } from "next/server";
 import { createHash } from "node:crypto";
 import { createNotice } from "../../../lib/announcement-service";
@@ -52,6 +53,7 @@ export async function GET(req: NextRequest) {
     const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
+    if (!globalAdmin && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'COMMUNICATIONS', action: 'VIEW' })) throw new NoticeError("Sem permissão para consultar notificações.", 403);
     const page = parsePage(req.nextUrl.searchParams.get("page")),
       filter = req.nextUrl.searchParams.get("filter") || "ALL",
       q = (req.nextUrl.searchParams.get("q") || "").trim().slice(0, 160);
@@ -123,6 +125,7 @@ export async function PATCH(req: NextRequest) {
     const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
+    if (!globalAdmin && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'COMMUNICATIONS', action: 'VIEW' })) throw new NoticeError("Sem permissão para alterar notificações.", 403);
     mutationGuard(req);
     const data = await req.json();
     if (typeof data?.id !== "string" || !data.id || data.id.length > 100)

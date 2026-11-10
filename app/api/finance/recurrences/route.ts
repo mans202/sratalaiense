@@ -2,7 +2,8 @@ import { currentClubScope } from '../../../../lib/tenant-context';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { currentUser, sessionContext } from '../../../../lib/session';
-import { canManageFinance, validAmountCents } from '../../../../lib/finance-policy';
+import { validAmountCents } from '../../../../lib/finance-policy';
+import { canPerformClubAction } from '../../../../lib/club-permissions';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { seasonMonths, monthState } from '../../../../lib/finance-recurrence';
 
@@ -15,7 +16,8 @@ export async function POST(request: NextRequest) {
   const global = user.role === 'SUPER_ADMIN';
   const scope = global ? null : await currentClubScope(user.id);
   if (!global && !scope) return fail('Clube não autorizado.', 403);
-  if (!canManageFinance(scope?.role ?? user.role)) return fail('Acesso negado.', 403);
+  if (scope?.role === 'GUARDIAN') return fail('Acesso negado.', 403);
+  if (!global && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'CREATE' })) return fail('Sem permissão para criar mensalidades.', 403);
   if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
   const body = await request.json().catch(() => null);
   if (!body || typeof body.athleteId !== 'string' || typeof body.description !== 'string' ||

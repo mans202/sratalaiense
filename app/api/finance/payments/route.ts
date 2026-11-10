@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { currentUser, sessionContext } from '../../../../lib/session';
 import { validAmountCents } from '../../../../lib/finance-policy';
 import { recordFinancePayment } from '../../../../lib/finance-payment';
+import { canPerformClubAction } from '../../../../lib/club-permissions';
 import type { FinancePaymentMethod } from '@prisma/client';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -13,13 +14,14 @@ export async function POST(request: NextRequest) {
   try {
     const user = await currentUser();
     if (!user) return fail('Não autenticado.', 401);
-    const session=await sessionContext();
-    const globalAdmin=user.role==='SUPER_ADMIN'&&!session?.impersonator;
-    const scope=globalAdmin?null:await currentClubScope(user.id);
+    const session = await sessionContext();
+    const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
+    const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) return fail('Clube não autorizado.', 403);
     if (session?.impersonator) return fail('Acesso negado durante impersonação.', 403);
-    if (!globalAdmin && !scope) return fail('Clube não autorizado.', 403);
-    if (!globalAdmin && !['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(scope!.role)) return fail('Acesso negado.', 403);
+    if (!globalAdmin && !await canPerformClubAction({
+      userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'CREATE',
+    })) return fail('Sem permissão para registar pagamentos neste clube.', 403);
     if (!financeOriginAllowed(request)) return fail('Origem não autorizada.', 403);
     const key = request.headers.get('idempotency-key');
     if (!key || !/^[A-Za-z0-9_-]{8,100}$/.test(key)) return fail('Chave de pagamento obrigatória.', 400);

@@ -8,6 +8,7 @@ import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { canSubmitFinanceReceipt, validAmountCents } from '../../../../lib/finance-policy';
 import { detectReceiptMime, receiptExtension, MAX_FINANCE_RECEIPT_BYTES } from '../../../../lib/finance-receipt';
 import { Prisma } from '@prisma/client';
+import { canPerformClubAction } from '../../../../lib/club-permissions';
 
 export const runtime = 'nodejs';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -17,6 +18,7 @@ export async function POST(request: NextRequest) {
   if (!canSubmitFinanceReceipt(user.role)) return fail('Acesso negado.', 403);
   const scope = await currentClubScope(user.id);
   if (!scope || scope.role !== 'GUARDIAN') return fail('Clube não autorizado.', 403);
+  if (!await canPerformClubAction({ userId: user.id, clubId: scope.clubId, role: scope.role, area: 'FINANCE', action: 'CREATE' })) return fail('Sem permissão para submeter comprovativos.', 403);
   if (!financeOriginAllowed(request) || request.headers.get('x-sra-finance-upload') !== '1')
     return fail('Pedido não autorizado.', 403);
   if (Number(request.headers.get('content-length') || 0) > MAX_FINANCE_RECEIPT_BYTES + 1024 * 1024)

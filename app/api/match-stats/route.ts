@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
 import {currentUser,sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
+import {canPerformClubAction} from '../../../lib/club-permissions';
 export async function GET(req:NextRequest){
  const user=await currentUser();
  if(!user)return NextResponse.json({error:'Acesso negado'},{status:403});
@@ -11,6 +12,7 @@ export async function GET(req:NextRequest){
  if(!globalAdmin&&!scope)return NextResponse.json({error:'Clube não autorizado'},{status:403});
  const role=scope?.role??user.role;
  if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role))return NextResponse.json({error:'Acesso negado'},{status:403});
+ if(scope){const checks=await Promise.all([canPerformClubAction({userId:user.id,clubId:scope.clubId,role:scope.role,area:'MATCHES',action:'VIEW'}),canPerformClubAction({userId:user.id,clubId:scope.clubId,role:scope.role,area:'TEAMS',action:'VIEW'}),canPerformClubAction({userId:user.id,clubId:scope.clubId,role:scope.role,area:'ATHLETES',action:'VIEW'})]);if(checks.some(value=>!value))return NextResponse.json({error:'Sem permissão para consultar estatísticas da equipa'},{status:403});}
  const teamId=req.nextUrl.searchParams.get('teamId')||'';
  if(!teamId)return NextResponse.json({error:'Seleciona uma equipa'},{status:400});
  const team=await prisma.team.findUnique({where:{id:teamId},select:{id:true,clubId:true,coaches:{select:{userId:true}}}});
