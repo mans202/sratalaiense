@@ -53,6 +53,7 @@ export async function createTestDatabase() {
   await client.query(await readFile('prisma/migrations/20261104110000_v050_staff_payments/migration.sql', 'utf8'));
   await client.query(await readFile('prisma/migrations/20261104213000_v050_documents_registration/migration.sql', 'utf8'));
   await client.query(await readFile('prisma/migrations/20261105090000_v051_visual_training_plans/migration.sql', 'utf8'));
+  await client.query(await readFile('prisma/migrations/20261110173000_safe_deletion_audit/migration.sql', 'utf8'));
   const migrationSnapshot = await client.query(
     `SELECT a.title,a.body,a.status,a."publishedAt",n."readAt",to_char(a."publishedAt",'YYYY-MM-DD HH24:MI') AS published_civil,to_char(n."readAt",'YYYY-MM-DD HH24:MI') AS read_civil,(SELECT count(*) FROM "EmailDelivery") AS emails FROM "Announcement" a JOIN "Notification" n ON n."announcementId"=a.id WHERE a.id='legacy-notice'`,
   );
