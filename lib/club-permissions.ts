@@ -25,7 +25,11 @@ export function defaultPermission(role: MemberRole, area: Area, action: Action):
     return (['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role) && ['UPDATE','DELETE','MANAGE'].includes(action)) || (role === 'COACH' && area === 'ATHLETES' && action === 'UPDATE');
   }
   if (['PLANNING','TRAINING','MATCHES'].includes(area)) return action === 'VIEW' ? staff.includes(role) : (action === 'DELETE' ? coordinators.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
-  if (area === 'EVALUATIONS') return ['VIEW','CREATE','UPDATE'].includes(action) ? coaches.includes(role) : coordinators.includes(role) && ['DELETE','PUBLISH','MANAGE'].includes(action);
+  if (area === 'EVALUATIONS') {
+    if (action === 'VIEW') return [...coaches,'ADMINISTRATIVE'].includes(role);
+    if (['CREATE','UPDATE'].includes(action)) return coaches.includes(role);
+    return coordinators.includes(role) && ['DELETE','PUBLISH','MANAGE'].includes(action);
+  }
   if (area === 'COMMUNICATIONS') {
     if (action === 'VIEW') return staff.includes(role) || role === 'GUARDIAN';
     if (['CREATE','UPDATE','PUBLISH'].includes(action)) return staff.includes(role);
