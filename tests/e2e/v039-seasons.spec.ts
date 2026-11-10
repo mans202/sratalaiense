@@ -37,7 +37,18 @@ test('season list, activation and deletion cannot cross clubs', async ({ page })
   expect((await page.request.patch('/api/admin/seasons', { data: { id: season.id, isActive: true } })).status()).toBe(404);
   expect((await page.request.delete('/api/admin/seasons', { data: { id: season.id } })).status()).toBe(404);
   await page.goto('/__test__/session?role=SUPER_ADMIN');
-  expect((await page.request.delete('/api/admin/seasons', { data: { id: season.id } })).status()).toBe(200);
+  // Global SUPER_ADMIN must use the preview-and-confirm deletion flow.
+  expect((await page.request.delete('/api/admin/seasons', { data: { id: season.id } })).status()).toBe(409);
+  const preview = await page.request.post('/api/admin/deletions', {
+    data: { mode: 'preview', kind: 'sports-season', id: season.id },
+  });
+  expect(preview.status()).toBe(200);
+  const { confirmationToken, snapshot } = await preview.json();
+  expect(snapshot.blocked).toEqual([]);
+  const deleted = await page.request.post('/api/admin/deletions', {
+    data: { mode: 'confirm', kind: 'sports-season', id: season.id, confirmation: 'ELIMINAR', confirmationToken },
+  });
+  expect(deleted.status()).toBe(200);
 });
 
 test('season mutations reject foreign origins and form-compatible content types', async ({ page }) => {
