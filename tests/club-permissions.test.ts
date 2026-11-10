@@ -37,3 +37,11 @@ test('finance defaults separate staff finance operations from guardian receipt s
   assert.equal(defaultPermission('GUARDIAN', 'FINANCE', 'CREATE'), true);
   assert.equal(defaultPermission('GUARDIAN', 'FINANCE', 'VALIDATE'), false);
 });
+
+test('administrative can view evaluations without coordinator write or publish privileges', () => {
+  assert.equal(defaultPermission('ADMINISTRATIVE', 'ATHLETES', 'VIEW'), true);
+  assert.equal(defaultPermission('ADMINISTRATIVE', 'EVALUATIONS', 'VIEW'), true);
+  assert.equal(defaultPermission('ADMINISTRATIVE', 'EVALUATIONS', 'CREATE'), false);
+  assert.equal(defaultPermission('ADMINISTRATIVE', 'EVALUATIONS', 'UPDATE'), false);
+  assert.equal(defaultPermission('ADMINISTRATIVE', 'EVALUATIONS', 'PUBLISH'), false);
+});
