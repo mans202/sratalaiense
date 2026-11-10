@@ -9,9 +9,7 @@ type Game={id:string;teamId:string;kickoff:string;opponent:string;status:string;
 type PlanData={exercises?:Array<{id:string;title:string}>}|null;
 const statuses=[['UNRECORDED','Por registar'],['PRESENT','Presente'],['CONDITIONED','Condicionado'],['JUSTIFIED_ABSENCE','Falta justificada'],['UNJUSTIFIED_ABSENCE','Falta injustificada'],['INJURED','Lesionado'],['EXCUSED','Dispensado'],['SUSPENDED','Castigado']];
 type Training={id:string;teamId:string;startsAt:string;durationMinutes:number;location:string|null;objectives:string|null;equipment:string|null;volumeValue:number|null;volumeUnit:string;status:string;planningCycleId?:string|null;exercisePlan?:PlanData;attendance:Attendance[]};
-const empty={startsAt:'',durationMinutes:90,location:'',objectives:'',equipment:'',volumeValue:90,volumeUnit:'min',status:'PLANNED',planningCycleId:''};
 const weekday=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
-const localDate=(iso:string)=>{const d=new Date(iso);const pad=(n:number)=>String(n).padStart(2,'0');return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
 export default function TrainingsPage(){
  const [month,setMonth]=useState(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}),[teams,setTeams]=useState<Team[]>([]),[teamId,setTeamId]=useState(''),[sessions,setSessions]=useState<Training[]>([]),[games,setGames]=useState<Game[]>([]),[athletes,setAthletes]=useState<Athlete[]>([]);
  const [loadState,setLoadState]=useState<'loading'|'error'|'ready'>('loading'),[loadError,setLoadError]=useState(''),[reloadKey,setReloadKey]=useState(0),[noticeType,setNoticeType]=useState<'error'|'success'>('success');
