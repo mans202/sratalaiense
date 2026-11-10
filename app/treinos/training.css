@@ -107,3 +107,10 @@
 .training-plan-link:hover{background:#d8ecdf}
 .training-plan-link:focus-visible{outline:3px solid #ffad33;outline-offset:2px}
 @media(max-width:560px){.training-plan-actions{width:100%;justify-content:stretch}.training-plan-actions>*{flex:1;text-align:center}}
+
+/* Operational session details: planning fields remain read-only in the calendar. */
+.training-session-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.training-session-details>div{min-width:0;padding:12px;border:1px solid #dbe8df;border-radius:9px;background:#f7faf8}
+.training-session-details dt{font-size:.76rem;font-weight:800;color:#496659;margin-bottom:5px}
+.training-session-details dd{margin:0;color:#19382b;overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:560px){.training-session-details{grid-template-columns:1fr}}
