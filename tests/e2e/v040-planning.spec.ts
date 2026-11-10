@@ -18,6 +18,9 @@ test('training calendar is an operational view and sends planning to the season 
   await expect(page.getByRole('link', { name: /Abrir planeamento da época/ })).toHaveAttribute('href', '/admin/desporto/planeamento');
   await expect(page.getByRole('button', { name: /Planear treino/ })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Editar sessão de treino' })).toHaveCount(0);
+  await expect(page.getByLabel('Duração prevista (minutos)')).toHaveCount(0);
+  await expect(page.getByLabel('Microciclo associado')).toHaveCount(0);
+  await expect(page.getByLabel('Objetivos / plano')).toHaveCount(0);
 });
 
 test('planning API rejects unassigned coaches and guardians on writes', async ({ page }) => {
