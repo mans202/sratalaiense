@@ -76,3 +76,60 @@ test('training month range includes local midnight when it falls in the previous
     expect((await page.request.delete('/api/trainings', { data: { id: session.id } })).status()).toBe(200);
   }
 });
+
+
+test('a training created inside a microcycle is returned by the operational calendar', async ({ page }) => {
+  await page.goto('/__test__/session?role=CLUB_MANAGER');
+
+  const createdCycles: string[] = [];
+  let trainingId = '';
+  try {
+    const macroResponse = await page.request.post('/api/admin/planning', { data: {
+      teamId: 'team-a', kind: 'MACRO', name: 'E2E Macrocycle',
+      startsAt: '2026-01-01', endsAt: '2030-12-31',
+    } });
+    expect(macroResponse.status()).toBe(201);
+    const macro = (await macroResponse.json()).cycle;
+    createdCycles.push(macro.id);
+
+    const mesoResponse = await page.request.post('/api/admin/planning', { data: {
+      teamId: 'team-a', kind: 'MESO', parentId: macro.id, name: 'E2E Mesocycle',
+      startsAt: '2026-01-01', endsAt: '2030-12-31',
+    } });
+    expect(mesoResponse.status()).toBe(201);
+    const meso = (await mesoResponse.json()).cycle;
+    createdCycles.push(meso.id);
+
+    const microResponse = await page.request.post('/api/admin/planning', { data: {
+      teamId: 'team-a', kind: 'MICRO', parentId: meso.id, name: 'E2E Microcycle',
+      startsAt: '2026-01-01', endsAt: '2030-12-31',
+    } });
+    expect(microResponse.status()).toBe(201);
+    const micro = (await microResponse.json()).cycle;
+    createdCycles.push(micro.id);
+
+    const sessionResponse = await page.request.post('/api/trainings', { data: {
+      teamId: 'team-a', planningCycleId: micro.id,
+      startsAt: '2026-11-10T18:00:00.000Z', durationMinutes: 90,
+      objectives: 'E2E microcycle session', volumeUnit: 'min', volumeValue: 90,
+    } });
+    expect(sessionResponse.status()).toBe(201);
+    const session = (await sessionResponse.json()).session;
+    trainingId = session.id;
+    expect(session.planningCycleId).toBe(micro.id);
+
+    const calendarResponse = await page.request.get('/api/trainings?teamId=team-a&month=2026-11');
+    expect(calendarResponse.status()).toBe(200);
+    const calendar = await calendarResponse.json();
+    const calendarSession = calendar.sessions.find((item: { id: string }) => item.id === trainingId);
+    expect(calendarSession).toBeTruthy();
+    expect(calendarSession.planningCycleId).toBe(micro.id);
+  } finally {
+    if (trainingId) {
+      expect((await page.request.delete('/api/trainings', { data: { id: trainingId } })).status()).toBe(200);
+    }
+    for (const id of createdCycles.reverse()) {
+      expect((await page.request.delete('/api/admin/planning', { data: { id } })).status()).toBe(200);
+    }
+  }
+});
