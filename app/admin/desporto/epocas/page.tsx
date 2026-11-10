@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, type FormEvent } from 'react';
+import SafeDeleteButton from '../../../../components/admin/SafeDeleteButton';
 type Season = { id: string; clubId: string; label: string; isActive: boolean; startsAt: string; endsAt: string };
 export default function SeasonsPage() {
   const [seasons, setSeasons] = useState<Season[]>([]);
@@ -41,7 +42,7 @@ export default function SeasonsPage() {
       <button type="submit" disabled={busy}>Criar época</button>
     </form>}
     <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', minWidth: 580, textAlign: 'left' }}><thead><tr><th>Época</th><th>Clube</th><th>Início</th><th>Fim</th><th>Estado</th><th>Ação</th></tr></thead>
-      <tbody>{seasons.map(season => <tr key={season.id}><td>{season.label}</td><td>{season.clubId}</td><td>{season.startsAt.slice(0,10)}</td><td>{season.endsAt.slice(0,10)}</td><td>{season.isActive ? 'Ativa' : 'Inativa'}</td><td>{canWrite && <button type="button" disabled={busy} onClick={() => void request('PATCH', { id: season.id, isActive: !season.isActive })}>{season.isActive ? 'Desativar' : 'Ativar'}</button>}</td></tr>)}</tbody>
+      <tbody>{seasons.map(season => <tr key={season.id}><td>{season.label}</td><td>{season.clubId}</td><td>{season.startsAt.slice(0,10)}</td><td>{season.endsAt.slice(0,10)}</td><td>{season.isActive ? 'Ativa' : 'Inativa'}</td><td>{canWrite && <><button type="button" disabled={busy} onClick={() => void request('PATCH', { id: season.id, isActive: !season.isActive })}>{season.isActive ? 'Desativar' : 'Ativar'}</button>{' '}<SafeDeleteButton kind="sports-season" id={season.id} onDeleted={() => void load()} /></>}</td></tr>)}</tbody>
     </table></div>
     {!loading && seasons.length === 0 && <p>Não existem épocas estruturadas para apresentar.</p>}
   </main>;

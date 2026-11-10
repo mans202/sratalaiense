@@ -70,6 +70,7 @@ export async function DELETE(req: NextRequest) {
   if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return fail('JSON obrigatório', 415);
   const ctx = await context('DELETE');
   if (!ctx) return fail('Sem permissão para eliminar eventos', 403);
+  if (ctx.global) return fail('O SUPER_ADMIN deve utilizar a pré-visualização e confirmação de eliminação.', 409);
   const body = await req.json().catch(() => null);
   const id = typeof body?.id === 'string' ? body.id : '';
   const result = await prisma.technicalCalendarEvent.deleteMany({ where: { id, ...(ctx.global ? {} : { clubId: ctx.clubId! }) } });
