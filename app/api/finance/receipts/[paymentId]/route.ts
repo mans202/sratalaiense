@@ -19,14 +19,14 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ pa
     if (!global && !scope) return fail('Comprovativo não encontrado.', 404);
     if (!global && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'FINANCE', action: 'VIEW' })) return fail('Comprovativo não encontrado.', 404);
     const { paymentId } = await context.params;
-    if (!paymentId || user.role === 'COACH') return fail('Comprovativo não encontrado.', 404);
+    if (!paymentId) return fail('Comprovativo não encontrado.', 404);
 
     const payment = await prisma.financePayment.findUnique({
       where: { id: paymentId, ...(scope ? { clubId: scope.clubId } : {}) },
       select: { clubId: true, receiptBlobPath: true, charge: { select: { athleteId: true } } },
     });
     if (!payment || !payment.receiptBlobPath) return fail('Comprovativo não encontrado.', 404);
-    if (user.role === 'GUARDIAN') {
+    if (scope?.role === 'GUARDIAN') {
       const link = await prisma.guardianLink.findUnique({
         where: { userId_athleteId: { userId: user.id, athleteId: payment.charge.athleteId } },
         select: { athleteId: true },
