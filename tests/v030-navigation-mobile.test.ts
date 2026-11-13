@@ -10,6 +10,10 @@ test('navigation keeps role-specific access and adds current-page indication',()
  assert.match(active,/aria-current=\{active \? 'page'/);
  assert.match(active,/normalize\(pathname\) === normalize\(href\)/);
 });
+test('training navigation is labelled Calendário desportivo while retaining the existing route',()=>{
+ assert.ok(nav.includes('{ href: "/treinos", icon: "trainings", label: "Calendário desportivo" }'));
+ assert.ok(!nav.includes('{ href: "/treinos", icon: "trainings", label: "Treinos" }'));
+});
 test('mobile layout constrains content without hiding interactive controls',()=>{
  assert.match(css,/sidebar-link\[aria-current="page"\]/);
  assert.match(css,/max-width:375px/);
