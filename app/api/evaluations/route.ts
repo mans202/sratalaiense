@@ -57,17 +57,19 @@ export async function POST(req:NextRequest) {
   const b=await req.json().catch(()=>null);
   const athleteId=typeof b?.athleteId==='string'?b.athleteId:'';
   if(!athleteId||!await canAccess(athleteId,principal!))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
-  if(!await prisma.athlete.findUnique({where:{id:athleteId},select:{id:true}}))return NextResponse.json({error:'Atleta inexistente'},{status:404});
+  const athlete=await prisma.athlete.findUnique({where:{id:athleteId},select:{id:true,clubId:true}});
+  if(!athlete)return NextResponse.json({error:'Atleta inexistente'},{status:404});
   const periodYear=Number(b?.periodYear),periodQuarter=Number(b?.periodQuarter);
   if(!Number.isInteger(periodYear)||periodYear<2000||periodYear>2100||!Number.isInteger(periodQuarter)||periodQuarter<1||periodQuarter>4)return NextResponse.json({error:'Indica o ano e o trimestre da avaliação.'},{status:400});
   const teamId=typeof b?.teamId==='string'?b.teamId:'';
-  const membership=teamId?await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId,athleteId}},select:{team:{select:{id:true,name:true,season:true,coaches:{select:{userId:true}}}}}}):null;
-  if(!membership||!canCreateEvaluationInTeam(user,{id:membership.team.id,name:membership.team.name,season:membership.team.season,coachIds:membership.team.coaches.map(c=>c.userId)}))return NextResponse.json({error:'Seleciona uma equipa autorizada em que o atleta esteja inscrito.'},{status:403});
+  const membership=teamId?await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId,athleteId}},select:{team:{select:{id:true,name:true,season:true,clubId:true,coaches:{select:{userId:true}}}}}}):null;
+  if(!membership||(principal.clubId&&membership.team.clubId!==principal.clubId)||!canCreateEvaluationInTeam(user,{id:membership.team.id,name:membership.team.name,season:membership.team.season,coachIds:membership.team.coaches.map(c=>c.userId)}))return NextResponse.json({error:'Seleciona uma equipa autorizada em que o atleta esteja inscrito.'},{status:403});
+  const clubId=membership.team.clubId??athlete.clubId??principal.clubId??null;
   if(!validateDraftScores(b?.scores))return NextResponse.json({error:'Classificações inválidas (1 a 5)'},{status:400});
   const birthDate=parseEvaluationBirthDate(b?.birthDate);
   if(birthDate===undefined)return NextResponse.json({error:'Data de nascimento inválida'},{status:400});
   if(!validateEvaluationNotes(b))return NextResponse.json({error:'Posição ou campos de observação inválidos'},{status:400});
-  const evaluation=await prisma.evaluation.create({data:{athleteId,teamId,authorId:user.id,birthDate,periodYear,periodQuarter,observation:b.observation,strengths:b.strengths,improvements:b.improvements,technicalDirector:b.technicalDirector,position:b.position||null,status:'DRAFT',scores:{create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
+  const evaluation=await prisma.evaluation.create({data:{clubId,athleteId,teamId,authorId:user.id,birthDate,periodYear,periodQuarter,observation:b.observation,strengths:b.strengths,improvements:b.improvements,technicalDirector:b.technicalDirector,position:b.position||null,status:'DRAFT',scores:{create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
   return NextResponse.json({evaluation},{status:201});
 }
 export async function PATCH(req:NextRequest) {
@@ -93,7 +95,7 @@ export async function PATCH(req:NextRequest) {
   }
   if(b?.status==='PUBLISHED'&&evaluation.status==='DRAFT'){
     const scores=await prisma.evaluationScore.findMany({where:{evaluationId:id},select:{criterion:true,score:true}});
-    if(!validateEvaluationScores(scores))return NextResponse.json({error:'Completa os 24 critérios antes de publicar.'},{status:400});
+    if(!validateEvaluationScores(scores))return NextResponse.json({error:'Completa os 25 critérios atuais antes de publicar. As avaliações históricas com o critério motor combinado mantêm a validação original.'},{status:400});
     return NextResponse.json({evaluation:await prisma.evaluation.update({where:{id},data:{status:'PUBLISHED'}})});
   }
   return NextResponse.json({error:'Transição de estado inválida'},{status:400});
