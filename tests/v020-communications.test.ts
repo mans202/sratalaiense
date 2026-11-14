@@ -8,7 +8,7 @@ import {
   requestKey,
   NoticeError,
 } from "../lib/announcement-policy";
-import { institutionalEmail, escapeHtml } from "../lib/email/template";
+import { institutionalEmail, escapeHtml, appOrigin } from "../lib/email/template";
 import { outcomeForFailure, retryDelay } from "../lib/email/worker";
 import { MailDeliveryError, deliverMail } from "../lib/mail";
 import { safeReturnPath } from "../lib/safe-return-path";
@@ -111,7 +111,7 @@ test("institutional email escapes content, provides text and table presentation 
     recipientName: "<Nome>",
     action: {
       label: "Abrir",
-      url: "https://sratalaiense.vercel.app/notificacoes",
+      url: new URL("/notificacoes", appOrigin()).toString(),
     },
   });
   assert.ok(mail.html.startsWith("<!doctype html>"));
@@ -120,7 +120,7 @@ test("institutional email escapes content, provides text and table presentation 
   assert.ok(mail.html.includes("&lt;script&gt;"));
   assert.ok(!mail.html.includes("<img onerror"));
   assert.ok(mail.text.includes("Linha 1\n<img"));
-  assert.ok(mail.text.includes("https://sratalaiense.vercel.app/notificacoes"));
+  assert.ok(mail.text.includes(new URL("/notificacoes", appOrigin()).toString()));
   assert.ok(mail.html.includes("@media(max-width:620px)"));
 });
 test("email action URLs cannot use javascript or foreign origins", () => {
