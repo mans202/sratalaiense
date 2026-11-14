@@ -30,14 +30,12 @@ export default function Login() {
       if (!response.ok) {
         if (response.status === 401 || response.status === 400)
           setError("Email ou palavra-passe incorretos.");
+        else if (response.status === 403)
+          setError("A verificação de segurança falhou. Atualize a página e tente novamente.");
         else if (response.status === 429)
-          setError(
-            "Demasiadas tentativas de acesso. Aguarde alguns minutos e tente novamente.",
-          );
+          setError("Demasiadas tentativas de acesso. Aguarde alguns minutos e tente novamente.");
         else
-          setError(
-            "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
-          );
+          setError("O serviço está temporariamente indisponível. Tente novamente mais tarde.");
         return;
       }
       router.replace(
