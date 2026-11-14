@@ -1,3 +1,4 @@
+export const legacyCombinedMotorCriterion = 'Velocidade de deslocamento e coordenação de movimentos' as const;
 export const evaluationGroups=[
  {title:'Competências psicológicas',criteria:[
  'Controlo emocional perante as adversidades',
@@ -18,7 +19,8 @@ export const evaluationGroups=[
  'Reconhecer o espaço e o tempo adequado para conduzir, passar ou rematar',
  'Disciplina tática — assumir o seu posicionamento de forma adequada']},
  {title:'Competências motoras',criteria:[
- 'Velocidade de deslocamento e coordenação de movimentos',
+ 'Velocidade de deslocamento',
+ 'Coordenação de movimentos',
  'Força nos duelos 1x1, choques e cargas',
  'Capacidade de resistir a esforços durante todo o jogo',
  'Agilidade, destreza']},
