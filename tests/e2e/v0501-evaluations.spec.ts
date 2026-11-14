@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 test.describe('v0.50.1 evaluation permissions and family visibility', () => {
   test('SUPER_ADMIN, coordinator and assigned coach have only their authorized evaluation scope', async ({ browser }) => {
@@ -44,6 +45,8 @@ test.describe('v0.50.1 evaluation permissions and family visibility', () => {
 
     await page.goto('/__test__/session?role=COORDINATOR');
     await page.goto('/avaliacoes');
+    const coordinatorA11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(coordinatorA11y.violations, JSON.stringify(coordinatorA11y.violations)).toEqual([]);
     await page.getByRole('button', { name: 'Criar avaliação' }).click();
     await page.getByLabel('Jogador').selectOption('athlete-a');
     await page.getByLabel('Equipa e época').selectOption('team-a');
@@ -92,6 +95,8 @@ test.describe('v0.50.1 evaluation permissions and family visibility', () => {
 
     await page.goto('/__test__/session?role=GUARDIAN');
     await page.goto('/meus-atletas');
+    const guardianA11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(guardianA11y.violations, JSON.stringify(guardianA11y.violations)).toEqual([]);
     await expect(page.getByText(marker)).toBeVisible();
     const familyReport = page.locator('.family-latest-evaluation').filter({ hasText: marker });
     await expect(familyReport).toHaveCount(1);
