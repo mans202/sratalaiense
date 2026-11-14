@@ -117,7 +117,7 @@ export default async function GlobalNavigation() {
       <MobileNavigation />
       <aside className="app-sidebar" id="sra-mobile-navigation" aria-label="Menu da plataforma">
         <div className="sidebar-brand">
-          <Link href="/" aria-label="New Game — início">
+          <Link href="/">
             <PublicBrandImage src={publicAssets.sponsor || publicAssets.logo} fallback="/sponsor-new-game.JPG" alt="" width={44} height={44} />
             <span><strong>NEW GAME</strong><small>Gestão desportiva</small></span>
           </Link>
