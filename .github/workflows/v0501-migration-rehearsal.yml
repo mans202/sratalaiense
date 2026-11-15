@@ -101,11 +101,11 @@ jobs:
           echo "Restored PostgreSQL version: $(psql "$restore_url" -XAt -v ON_ERROR_STOP=1 -c 'SHOW server_version')" >> evidence/RESULT.txt
       - name: Install reviewed dependencies
         env:
-          DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
+          DATABASE_URL: postgresql://restore_test:isolated_runner_only@127.0.0.1:5432/restore_test
         run: npm ci --no-audit --no-fund
       - name: Rehearse exact v0.50.1 migration and verify data preservation
         env:
-          DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
+          DATABASE_URL: postgresql://restore_test:isolated_runner_only@127.0.0.1:5432/restore_test
         run: node scripts/rehearse-v0501-migration.cjs | tee evidence/MIGRATION_RESULT.json
       - name: Upload encrypted backup
         if: success()
