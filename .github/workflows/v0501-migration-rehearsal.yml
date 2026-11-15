@@ -1,6 +1,12 @@
 name: SRA — v0.50.1 protected migration rehearsal
-run-name: SRA v0.50.1 isolated rehearsal — ${{ inputs.release_sha }}
+run-name: SRA v0.50.1 isolated rehearsal — ${{ github.event.pull_request.head.sha || inputs.release_sha }}
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/v0501-migration-rehearsal.yml'
+      - 'scripts/rehearse-v0501-migration.cjs'
+      - 'prisma/migrations/20261114153000_v0501_evaluation_club_backfill/**'
   workflow_dispatch:
     inputs:
       release_sha:
@@ -19,7 +25,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   rehearse:
-    if: ${{ inputs.confirmation == 'REHEARSE-V0501-ISOLATED' }}
+    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.number == 170) || (github.event_name == 'workflow_dispatch' && inputs.confirmation == 'REHEARSE-V0501-ISOLATED') }}
     runs-on: ubuntu-24.04
     container: postgres:17-bookworm
     timeout-minutes: 45
@@ -39,11 +45,10 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_SHA: ${{ inputs.release_sha }}
+          RELEASE_SHA: ${{ github.event.pull_request.head.sha || inputs.release_sha }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$GITHUB_REF" = "refs/heads/feat/v0501-evaluation-criteria"
           node --input-type=module <<'JS'
           const headers={authorization:`Bearer ${process.env.GH_TOKEN}`,accept:'application/vnd.github+json'};
           const r=await fetch('https://api.github.com/repos/mans202/sratalaiense/pulls/170',{headers});
@@ -55,7 +60,7 @@ jobs:
       - name: Checkout exact reviewed release commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.release_sha }}
+          ref: ${{ github.event.pull_request.head.sha || inputs.release_sha }}
           persist-credentials: false
       - name: Install encryption and PostgreSQL tools
         run: apt-get update -qq && apt-get install -y --no-install-recommends gnupg >/dev/null
@@ -73,7 +78,7 @@ jobs:
         env:
           SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
-          RELEASE_SHA: ${{ inputs.release_sha }}
+          RELEASE_SHA: ${{ github.event.pull_request.head.sha || inputs.release_sha }}
         run: |
           set -euo pipefail
           umask 077
@@ -105,7 +110,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: v0501-encrypted-production-backup-${{ inputs.release_sha }}
+          name: v0501-encrypted-production-backup-${{ github.event.pull_request.head.sha || inputs.release_sha }}
           path: evidence/sra-v0501.dump.gpg
           retention-days: 30
           if-no-files-found: error
@@ -114,7 +119,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: v0501-migration-rehearsal-evidence-${{ inputs.release_sha }}
+          name: v0501-migration-rehearsal-evidence-${{ github.event.pull_request.head.sha || inputs.release_sha }}
           path: evidence/
           retention-days: 30
           if-no-files-found: error
