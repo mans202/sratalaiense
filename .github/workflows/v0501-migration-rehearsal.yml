@@ -1,0 +1,121 @@
+name: SRA — v0.50.1 protected migration rehearsal
+run-name: SRA v0.50.1 isolated rehearsal — ${{ inputs.release_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: "Exact PR #170 head SHA to rehearse"
+        required: true
+        type: string
+      confirmation:
+        description: "Type REHEARSE-V0501-ISOLATED"
+        required: true
+        type: string
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: sra-v0501-migration-rehearsal
+  cancel-in-progress: false
+jobs:
+  rehearse:
+    if: ${{ inputs.confirmation == 'REHEARSE-V0501-ISOLATED' }}
+    runs-on: ubuntu-24.04
+    container: postgres:17-bookworm
+    timeout-minutes: 45
+    environment: production-backup
+    services:
+      restore:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: restore_test
+          POSTGRES_PASSWORD: isolated_runner_only
+          POSTGRES_DB: restore_test
+        options: >-
+          --health-cmd "pg_isready -U restore_test -d restore_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - name: Validate reviewed commit and PR #170 head
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_REF" = "refs/heads/feat/v0501-evaluation-criteria"
+          node --input-type=module <<'JS'
+          const headers={authorization:`Bearer ${process.env.GH_TOKEN}`,accept:'application/vnd.github+json'};
+          const r=await fetch('https://api.github.com/repos/mans202/sratalaiense/pulls/170',{headers});
+          if(!r.ok) throw new Error('PR #170 preflight failed');
+          const pr=await r.json();
+          if(pr.state!=='open'||pr.head.ref!=='feat/v0501-evaluation-criteria'||pr.head.sha!==process.env.RELEASE_SHA)
+            throw new Error('PR #170 is not open at the exact selected SHA');
+          JS
+      - name: Checkout exact reviewed release commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.release_sha }}
+          persist-credentials: false
+      - name: Install encryption and PostgreSQL tools
+        run: apt-get update -qq && apt-get install -y --no-install-recommends gnupg >/dev/null
+      - name: Validate read-only backup credentials
+        shell: bash
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$SOURCE_DATABASE_URL" || { echo "::error::SRA_BACKUP_DATABASE_URL missing"; exit 1; }
+          test "${#BACKUP_PASSPHRASE}" -ge 32 || { echo "::error::Backup passphrase too short"; exit 1; }
+      - name: Create encrypted read-only backup and restore to isolated PostgreSQL
+        shell: bash
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p evidence
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          PGOPTIONS="-c default_transaction_read_only=on -c lock_timeout=10000" pg_dump --dbname="$SOURCE_DATABASE_URL" --no-owner --no-acl --format=custom --file="$work/source.dump"
+          pg_restore --list "$work/source.dump" >/dev/null
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output evidence/sra-v0501.dump.gpg "$work/source.dump"
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --output "$work/decrypted.dump" --decrypt evidence/sra-v0501.dump.gpg
+          cmp "$work/source.dump" "$work/decrypted.dump"
+          restore_url='postgresql://restore_test:isolated_runner_only@restore:5432/restore_test'
+          pg_restore --list "$work/decrypted.dump" | awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work/restore.list"
+          pg_restore --exit-on-error --single-transaction --no-owner --no-acl --use-list="$work/restore.list" --dbname="$restore_url" "$work/decrypted.dump"
+          unset SOURCE_DATABASE_URL BACKUP_PASSPHRASE
+          echo "Reviewed release commit: $RELEASE_SHA" > evidence/RESULT.txt
+          echo "Workflow run: $GITHUB_RUN_ID" >> evidence/RESULT.txt
+          echo "Read-only production dump, encrypted backup, byte-for-byte decrypt, isolated restore: PASS" >> evidence/RESULT.txt
+          echo "Restored PostgreSQL version: $(psql "$restore_url" -XAt -v ON_ERROR_STOP=1 -c 'SHOW server_version')" >> evidence/RESULT.txt
+      - name: Install reviewed dependencies
+        env:
+          DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
+        run: npm ci --no-audit --no-fund
+      - name: Rehearse exact v0.50.1 migration and verify data preservation
+        env:
+          DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
+        run: node scripts/rehearse-v0501-migration.cjs | tee evidence/MIGRATION_RESULT.json
+      - name: Upload encrypted backup
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: v0501-encrypted-production-backup-${{ inputs.release_sha }}
+          path: evidence/sra-v0501.dump.gpg
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+      - name: Upload rehearsal evidence
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: v0501-migration-rehearsal-evidence-${{ inputs.release_sha }}
+          path: evidence/
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
