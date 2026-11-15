@@ -3,7 +3,7 @@ name: CI — build, integration and responsive E2E
 on:
   workflow_dispatch:
   push:
-    branches: [main, "stabilization/**", "feat/v0.20-**", "feat/v0501-**"]
+    branches: [main, "stabilization/**", "feat/v0.20-**"]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
