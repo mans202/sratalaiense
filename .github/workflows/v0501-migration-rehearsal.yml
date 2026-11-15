@@ -27,12 +27,13 @@ jobs:
   rehearse:
     if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.number == 170) || (github.event_name == 'workflow_dispatch' && inputs.confirmation == 'REHEARSE-V0501-ISOLATED') }}
     runs-on: ubuntu-24.04
-    container: postgres:17-bookworm
     timeout-minutes: 45
     environment: production-backup
     services:
       restore:
         image: postgres:17-bookworm
+        ports:
+          - 5432:5432
         env:
           POSTGRES_USER: restore_test
           POSTGRES_PASSWORD: isolated_runner_only
@@ -63,7 +64,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || inputs.release_sha }}
           persist-credentials: false
       - name: Install encryption and PostgreSQL tools
-        run: apt-get update -qq && apt-get install -y --no-install-recommends gnupg >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends gnupg postgresql-client >/dev/null
       - name: Validate read-only backup credentials
         shell: bash
         env:
@@ -90,7 +91,7 @@ jobs:
           printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output evidence/sra-v0501.dump.gpg "$work/source.dump"
           printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --output "$work/decrypted.dump" --decrypt evidence/sra-v0501.dump.gpg
           cmp "$work/source.dump" "$work/decrypted.dump"
-          restore_url='postgresql://restore_test:isolated_runner_only@restore:5432/restore_test'
+          restore_url='postgresql://restore_test:isolated_runner_only@127.0.0.1:5432/restore_test'
           pg_restore --list "$work/decrypted.dump" | awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work/restore.list"
           pg_restore --exit-on-error --single-transaction --no-owner --no-acl --use-list="$work/restore.list" --dbname="$restore_url" "$work/decrypted.dump"
           unset SOURCE_DATABASE_URL BACKUP_PASSPHRASE
