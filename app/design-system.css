@@ -840,8 +840,8 @@ body {
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (max-width: 700px) {
   .topbar-actions { gap: 8px; }
-  .nav-command-trigger { min-width: 42px; width: 42px; justify-content: center; padding: 0; }
-  .nav-command-trigger-label,.nav-command-trigger kbd { display: none; }
+  .nav-command-trigger { min-width: 0; width: auto; justify-content: center; padding: 0 10px; }
+  .nav-command-trigger kbd { display: none; }
   .nav-command-dialog { margin: 8vh auto auto; max-height: 84vh; }
   .nav-command-search { padding: 14px; }
   .nav-command-results { max-height: 56vh; }
