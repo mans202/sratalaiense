@@ -78,14 +78,15 @@ export default function NavigationCommand({ items }: { items: QuickLink[] }) {
       <button
         type="button"
         className="nav-command-trigger"
+        aria-labelledby="nav-command-trigger-label"
         aria-keyshortcuts="Control+K Meta+K"
         aria-haspopup="dialog"
         aria-controls="sra-navigation-command"
         onClick={() => { setQuery(""); setActiveIndex(0); setOpen(true); }}
       >
         <span aria-hidden="true">⌕</span>
-        <span className="nav-command-trigger-label">Ir para</span>
-        <kbd>Ctrl/⌘ K</kbd>
+        <span id="nav-command-trigger-label" className="nav-command-trigger-label">Ir para</span>
+        <kbd aria-hidden="true">Ctrl/⌘ K</kbd>
       </button>
       <dialog
         ref={dialogRef}
