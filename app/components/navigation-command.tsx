@@ -78,7 +78,6 @@ export default function NavigationCommand({ items }: { items: QuickLink[] }) {
       <button
         type="button"
         className="nav-command-trigger"
-        aria-label="Ir para Ctrl/⌘ K"
         aria-keyshortcuts="Control+K Meta+K"
         aria-haspopup="dialog"
         aria-controls="sra-navigation-command"
