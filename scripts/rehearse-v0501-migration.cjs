@@ -50,7 +50,7 @@ async function main() {
     const invalid = Number((await db.query(`
       SELECT count(*)::int n FROM "Evaluation" e
       JOIN "Athlete" a ON a."id"=e."athleteId"
-      WHERE e."clubId" IS NOT NULL AND e."clubId" <> a."clubId"
+      WHERE e."clubId" IS NOT NULL AND (a."clubId" IS NULL OR e."clubId" <> a."clubId")
     `)).rows[0].n);
     if (invalid !== 0) throw new Error('Evaluation club differs from athlete club');
     for (const table of tables) {
