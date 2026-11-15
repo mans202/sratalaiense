@@ -1,6 +1,7 @@
 name: CI — build, integration and responsive E2E
 # Re-run the complete responsive and WCAG validation after the shared navigation label fix.
 on:
+  workflow_dispatch:
   push:
     branches: [main, "stabilization/**", "feat/v0.20-**", "feat/v0501-**"]
   pull_request:
