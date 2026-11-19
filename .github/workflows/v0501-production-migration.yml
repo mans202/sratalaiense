@@ -83,16 +83,17 @@ jobs:
           set -euo pipefail
           grep -Fx "Reviewed release commit: $REHEARSAL_SHA" rehearsal-evidence/RESULT.txt
           grep -F "Read-only production dump, encrypted backup, byte-for-byte decrypt, isolated restore: PASS" rehearsal-evidence/RESULT.txt
+      - name: Check out the exact rehearsed source commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.rehearsal_sha }}
+          path: rehearsal-source
+          persist-credentials: false
       - name: Confirm rehearsal and production migration SQL are identical
         shell: bash
-        env:
-          REHEARSAL_SHA: ${{ inputs.rehearsal_sha }}
         run: |
           set -euo pipefail
-          git fetch --no-tags origin "$REHEARSAL_SHA"
-          git cat-file -e "${REHEARSAL_SHA}:prisma/migrations/20261114153000_v0501_evaluation_club_backfill/migration.sql"
-          git show "${REHEARSAL_SHA}:prisma/migrations/20261114153000_v0501_evaluation_club_backfill/migration.sql" > /tmp/rehearsed-migration.sql
-          cmp /tmp/rehearsed-migration.sql prisma/migrations/20261114153000_v0501_evaluation_club_backfill/migration.sql
+          cmp rehearsal-source/prisma/migrations/20261114153000_v0501_evaluation_club_backfill/migration.sql prisma/migrations/20261114153000_v0501_evaluation_club_backfill/migration.sql
           sha256sum prisma/migrations/20261114153000_v0501_evaluation_club_backfill/migration.sql
       - name: Install reviewed dependencies
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
