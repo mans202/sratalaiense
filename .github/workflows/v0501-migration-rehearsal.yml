@@ -1,12 +1,6 @@
 name: SRA — v0.50.1 protected migration rehearsal
-run-name: SRA v0.50.1 isolated rehearsal — ${{ github.event.pull_request.head.sha || inputs.release_sha }}
+run-name: SRA v0.50.1 isolated rehearsal — ${{ inputs.release_sha }}
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - '.github/workflows/v0501-migration-rehearsal.yml'
-      - 'scripts/rehearse-v0501-migration.cjs'
-      - 'prisma/migrations/20261114153000_v0501_evaluation_club_backfill/**'
   workflow_dispatch:
     inputs:
       release_sha:
@@ -25,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   rehearse:
-    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.number == 170) || (github.event_name == 'workflow_dispatch' && inputs.confirmation == 'REHEARSE-V0501-ISOLATED') }}
+    if: ${{ inputs.confirmation == 'REHEARSE-V0501-ISOLATED' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     environment: production-backup
@@ -46,7 +40,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_SHA: ${{ github.event.pull_request.head.sha || inputs.release_sha }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
@@ -61,10 +55,16 @@ jobs:
       - name: Checkout exact reviewed release commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ github.event.pull_request.head.sha || inputs.release_sha }}
+          ref: ${{ inputs.release_sha }}
           persist-credentials: false
-      - name: Install encryption and PostgreSQL tools
-        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends gnupg postgresql-client >/dev/null
+      - name: Install encryption tools and verify Docker
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gnupg >/dev/null
+          docker version
+          docker pull postgres:17-bookworm
       - name: Validate read-only backup credentials
         shell: bash
         env:
@@ -79,26 +79,37 @@ jobs:
         env:
           SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
-          RELEASE_SHA: ${{ github.event.pull_request.head.sha || inputs.release_sha }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
         run: |
           set -euo pipefail
           umask 077
           mkdir -p evidence
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
-          PGOPTIONS="-c default_transaction_read_only=on -c lock_timeout=10000" pg_dump --dbname="$SOURCE_DATABASE_URL" --no-owner --no-acl --format=custom --file="$work/source.dump"
-          pg_restore --list "$work/source.dump" >/dev/null
+          restore_url='postgresql://restore_test:isolated_runner_only@127.0.0.1:5432/restore_test'
+          docker run --rm --network host -v "$work:/work" \
+            -e SOURCE_DATABASE_URL -e RESTORE_URL="$restore_url" \
+            -e PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' \
+            postgres:17-bookworm bash -ceu '
+              pg_dump --version
+              pg_dump --dbname="$SOURCE_DATABASE_URL" --no-owner --no-acl --format=custom --file=/work/source.dump
+              pg_restore --list /work/source.dump >/dev/null
+            '
           printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output evidence/sra-v0501.dump.gpg "$work/source.dump"
           printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --output "$work/decrypted.dump" --decrypt evidence/sra-v0501.dump.gpg
           cmp "$work/source.dump" "$work/decrypted.dump"
-          restore_url='postgresql://restore_test:isolated_runner_only@127.0.0.1:5432/restore_test'
-          pg_restore --list "$work/decrypted.dump" | awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work/restore.list"
-          pg_restore --exit-on-error --single-transaction --no-owner --no-acl --use-list="$work/restore.list" --dbname="$restore_url" "$work/decrypted.dump"
+          docker run --rm --network host -v "$work:/work" -e RESTORE_URL="$restore_url" postgres:17-bookworm bash -ceu '
+            pg_restore --version
+            pg_restore --list /work/decrypted.dump | awk "!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /" > /work/restore.list
+            pg_restore --exit-on-error --single-transaction --no-owner --no-acl --use-list=/work/restore.list --dbname="$RESTORE_URL" /work/decrypted.dump
+            psql "$RESTORE_URL" -XAt -v ON_ERROR_STOP=1 -c "SHOW server_version" > /work/restore-server-version.txt
+          '
           unset SOURCE_DATABASE_URL BACKUP_PASSPHRASE
           echo "Reviewed release commit: $RELEASE_SHA" > evidence/RESULT.txt
           echo "Workflow run: $GITHUB_RUN_ID" >> evidence/RESULT.txt
+          echo "PostgreSQL client: $(docker run --rm postgres:17-bookworm pg_dump --version)" >> evidence/RESULT.txt
           echo "Read-only production dump, encrypted backup, byte-for-byte decrypt, isolated restore: PASS" >> evidence/RESULT.txt
-          echo "Restored PostgreSQL version: $(psql "$restore_url" -XAt -v ON_ERROR_STOP=1 -c 'SHOW server_version')" >> evidence/RESULT.txt
+          echo "Restored PostgreSQL version: $(cat "$work/restore-server-version.txt")" >> evidence/RESULT.txt
       - name: Install reviewed dependencies
         env:
           DATABASE_URL: postgresql://restore_test:isolated_runner_only@127.0.0.1:5432/restore_test
@@ -111,7 +122,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: v0501-encrypted-production-backup-${{ github.event.pull_request.head.sha || inputs.release_sha }}
+          name: v0501-encrypted-production-backup-${{ inputs.release_sha }}
           path: evidence/sra-v0501.dump.gpg
           retention-days: 30
           if-no-files-found: error
@@ -120,7 +131,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: v0501-migration-rehearsal-evidence-${{ github.event.pull_request.head.sha || inputs.release_sha }}
+          name: v0501-migration-rehearsal-evidence-${{ inputs.release_sha }}
           path: evidence/
           retention-days: 30
           if-no-files-found: error
