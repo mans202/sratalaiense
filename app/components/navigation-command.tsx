@@ -7,7 +7,7 @@ import Link from "next/link";
 type QuickLink = { href: string; label: string; section: string };
 
 function normalize(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-PT").trim();
+  return value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("pt-PT").trim();
 }
 
 export default function NavigationCommand({ items }: { items: QuickLink[] }) {
@@ -78,7 +78,6 @@ export default function NavigationCommand({ items }: { items: QuickLink[] }) {
       <button
         type="button"
         className="nav-command-trigger"
-        aria-label="Abrir pesquisa de navegação rápida"
         aria-keyshortcuts="Control+K Meta+K"
         aria-haspopup="dialog"
         aria-controls="sra-navigation-command"
@@ -86,7 +85,7 @@ export default function NavigationCommand({ items }: { items: QuickLink[] }) {
       >
         <span aria-hidden="true">⌕</span>
         <span className="nav-command-trigger-label">Ir para</span>
-        <kbd>Ctrl/⌘ K</kbd>
+        <kbd aria-hidden="true">Ctrl/⌘ K</kbd>
       </button>
       <dialog
         ref={dialogRef}

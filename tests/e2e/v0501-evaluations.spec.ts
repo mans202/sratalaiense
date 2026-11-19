@@ -1,0 +1,110 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test.describe('v0.50.1 evaluation permissions and family visibility', () => {
+  test('SUPER_ADMIN, coordinator and assigned coach have only their authorized evaluation scope', async ({ browser }) => {
+    for (const role of ['SUPER_ADMIN', 'COORDINATOR', 'COACH'] as const) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      try {
+        await page.goto('/__test__/session?role=' + role);
+        const athletes = await page.request.get('/api/evaluation-athletes');
+        const athleteBody = await athletes.text();
+        expect(athletes.status(), role + ' athlete access: ' + athleteBody).toBe(200);
+        const athletePayload = JSON.parse(athleteBody);
+        expect(athletePayload.athletes.some((a: { id: string }) => a.id === 'athlete-a')).toBe(true);
+
+        const ownClub = await page.request.get('/api/evaluations?athleteId=athlete-a');
+        expect(ownClub.status(), role + ' evaluation access: ' + await ownClub.text()).toBe(200);
+        const ownPayload = await ownClub.json();
+        expect(ownPayload.canManage).toBe(role !== 'COACH');
+
+        const otherAthlete = await page.request.get('/api/evaluations?athleteId=athlete-b');
+        if (role === 'SUPER_ADMIN') expect(otherAthlete.status()).toBe(200);
+        else expect(otherAthlete.status()).toBe(403);
+      } finally {
+        await context.close();
+      }
+    }
+
+    const guardianContext = await browser.newContext();
+    try {
+      const guardianPage = await guardianContext.newPage();
+      await guardianPage.goto('/__test__/session?role=GUARDIAN');
+      expect((await guardianPage.request.get('/api/evaluation-athletes')).status()).toBe(403);
+      expect((await guardianPage.request.get('/api/evaluations?athleteId=athlete-a')).status()).toBe(403);
+    } finally {
+      await guardianContext.close();
+    }
+  });
+
+  test('coordinator creates, saves, edits and publishes an evaluation; guardian sees only the individual published report', async ({ page }, info) => {
+    test.setTimeout(90000);
+    const marker = 'QA-V0501-' + info.project.name;
+    const internalNote = 'NOTA_INTERNA-' + info.project.name;
+
+    await page.goto('/__test__/session?role=COORDINATOR');
+    await page.goto('/avaliacoes');
+    const coordinatorA11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(coordinatorA11y.violations, JSON.stringify(coordinatorA11y.violations)).toEqual([]);
+    await page.getByRole('button', { name: 'Criar avaliação' }).click();
+    await page.getByLabel('Jogador').selectOption('athlete-a');
+    await page.getByLabel('Equipa e época').selectOption('team-a');
+    const quarter = info.project.name === 'mobile' ? 3 : 2;
+    await page.getByLabel('Trimestre').selectOption(String(quarter));
+    await page.getByLabel('Ano').fill('2026');
+    await page.getByRole('button', { name: 'Guardar rascunho' }).click();
+    await expect(page.getByText('Rascunho guardado.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Gerir avaliações' }).click();
+    const management = page.locator('section[aria-label="Selecionar atleta para gestão"]');
+    await management.locator('select').selectOption('athlete-a');
+    const draftToEdit = page.locator('.evaluation-history article.card').filter({ hasText: `${quarter}.º trimestre de 2026` }).first();
+    await expect(draftToEdit).toBeVisible();
+    await draftToEdit.getByRole('button', { name: 'Editar rascunho' }).click();
+    await expect(page.getByRole('heading', { name: 'Identificação' })).toBeVisible();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+
+    for (let group = 0; group < 5; group++) {
+      const criteria = page.locator('.evaluation-criterion');
+      const count = await criteria.count();
+      expect(count).toBeGreaterThan(0);
+      for (let index = 0; index < count; index++) {
+        await criteria.nth(index).locator('.rating-options label').nth(4).click();
+      }
+      await page.getByRole('button', { name: 'Continuar' }).click();
+    }
+
+    await page.getByLabel('Observação geral').fill(marker + ' — evolução técnica e comportamento.');
+    await page.getByLabel('Pontos fortes').fill('Passe e comunicação.');
+    await page.getByLabel('Pontos a melhorar').fill('Velocidade de decisão.');
+    await page.getByLabel('Diretor técnico / responsável pela avaliação').fill(internalNote);
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByText('25 de 25 critérios avaliados')).toBeVisible();
+    await page.getByRole('button', { name: 'Guardar alterações' }).click();
+    await expect(page.getByText('Rascunho guardado.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Gerir avaliações' }).click();
+    await management.locator('select').selectOption('athlete-a');
+    const draft = page.locator('.evaluation-history article.card').filter({ hasText: marker });
+    await expect(draft).toBeVisible();
+    await expect(draft).toContainText('Rascunho');
+    page.once('dialog', dialog => dialog.accept());
+    await draft.getByRole('button', { name: 'Publicar avaliação' }).click();
+    await expect(page.getByText('Avaliação publicada.')).toBeVisible();
+
+    await page.goto('/__test__/session?role=GUARDIAN');
+    await page.goto('/meus-atletas');
+    const guardianA11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(guardianA11y.violations, JSON.stringify(guardianA11y.violations)).toEqual([]);
+    await expect(page.getByText(marker)).toBeVisible();
+    const familyReport = page.locator('.family-latest-evaluation').filter({ hasText: marker });
+    await expect(familyReport).toHaveCount(1);
+    await expect(familyReport.getByText('Pontos fortes:')).toBeVisible();
+    await expect(page.getByText(internalNote)).toHaveCount(0);
+    await expect(page.getByText('Análise coletiva')).toHaveCount(0);
+    await expect(page.getByText('Estratégia de jogo')).toHaveCount(0);
+    await expect(page.getByText('Atleta Sintético B')).toHaveCount(0);
+    expect((await page.request.get('/api/evaluations?athleteId=athlete-a')).status()).toBe(403);
+  });
+});

@@ -93,6 +93,12 @@ async function main() {
       create: { userId: "test-admin", clubId: clubA, role: "ADMIN" },
       update: { role: "ADMIN" },
     });
+    // currentClubScope intentionally fails closed for ambiguous active-club membership.
+    // In this two-club fixture, coach and guardian are scoped to club A; the second guardian
+    // belongs only to club B. Remove their rollout-OFF legacy seed before adding club A.
+    await db.prisma.clubMembership.deleteMany({
+      where: { clubId: clubA, userId: { in: ["test-coach", "test-guardian"] } },
+    });
     await db.prisma.clubMembership.createMany({ data: [
       { userId: "test-coach", clubId: clubA, role: "COACH" },
       { userId: "test-guardian", clubId: clubA, role: "GUARDIAN" },
