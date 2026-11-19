@@ -67,12 +67,29 @@ jobs:
           ref: ${{ inputs.release_sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Download non-sensitive evidence from the approved rehearsal
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: v0501-migration-rehearsal-evidence-${{ inputs.rehearsal_sha }}
+          path: rehearsal-evidence
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.rehearsal_run_id }}
+          github-token: ${{ github.token }}
+      - name: Confirm evidence covers the exact rehearsed release
+        shell: bash
+        env:
+          REHEARSAL_SHA: ${{ inputs.rehearsal_sha }}
+        run: |
+          set -euo pipefail
+          grep -Fx "Reviewed release commit: $REHEARSAL_SHA" rehearsal-evidence/RESULT.txt
+          grep -F "Read-only production dump, encrypted backup, byte-for-byte decrypt, isolated restore: PASS" rehearsal-evidence/RESULT.txt
       - name: Confirm rehearsal and production migration SQL are identical
         shell: bash
         env:
           REHEARSAL_SHA: ${{ inputs.rehearsal_sha }}
         run: |
           set -euo pipefail
+          git fetch --no-tags origin "$REHEARSAL_SHA"
           git cat-file -e "${REHEARSAL_SHA}:prisma/migrations/20261114153000_v0501_evaluation_club_backfill/migration.sql"
           git show "${REHEARSAL_SHA}:prisma/migrations/20261114153000_v0501_evaluation_club_backfill/migration.sql" > /tmp/rehearsed-migration.sql
           cmp /tmp/rehearsed-migration.sql prisma/migrations/20261114153000_v0501_evaluation_club_backfill/migration.sql
