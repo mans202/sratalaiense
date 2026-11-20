@@ -8,6 +8,8 @@ const migration = '20261114153000_v0501_evaluation_club_backfill';
 const previous = '20261105090000_v051_visual_training_plans';
 
 async function main() {
+  const mode = process.env.SRA_MIGRATION_MODE || 'diagnose';
+  if (!['diagnose', 'apply'].includes(mode)) throw new Error('Invalid migration mode; use diagnose or apply');
   if (process.env.SRA_MIGRATION_CONFIRMATION !== 'APPLY_V0501_PRODUCTION') {
     throw new Error('Explicit v0.50.1 production confirmation missing');
   }
@@ -30,6 +32,11 @@ async function main() {
         pendingMigrations: pending
       }
     }, null, 2));
+    if (mode === 'diagnose') {
+      console.log('DIAGNOSTIC-ONLY mode: no migration was applied.');
+      return;
+    }
+    console.log('APPLY mode explicitly selected; continuing with guarded migration checks.');
     if (unfinished.length > 0) throw new Error('Unfinished migrations exist: ' + unfinished.join(', '));
     if (!applied.has(previous)) throw new Error('Required baseline migration is not applied: ' + previous);
     if (applied.has(migration)) throw new Error('Target migration is already applied: ' + migration);
