@@ -15,6 +15,14 @@ on:
         description: "Successful isolated rehearsal run ID"
         required: true
         type: string
+      mode:
+        description: "diagnose is read-only; apply runs the reviewed migration"
+        required: true
+        type: choice
+        default: diagnose
+        options:
+          - diagnose
+          - apply
       confirmation:
         description: "Type APPLY_V0501_PRODUCTION"
         required: true
@@ -27,7 +35,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   migrate:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V0501_PRODUCTION' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V0501_PRODUCTION' && (inputs.mode == 'diagnose' || inputs.mode == 'apply') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: production-db
@@ -105,6 +113,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
           SRA_MIGRATION_CONFIRMATION: APPLY_V0501_PRODUCTION
+          SRA_MIGRATION_MODE: ${{ inputs.mode }}
         shell: bash
         run: |
           set -euo pipefail
