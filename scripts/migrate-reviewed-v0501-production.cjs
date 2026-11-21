@@ -9,7 +9,7 @@ const previous = '20261105090000_v051_visual_training_plans';
 
 async function main() {
   const mode = process.env.SRA_MIGRATION_MODE || 'diagnose';
-  if (!['diagnose', 'apply'].includes(mode)) throw new Error('Invalid migration mode; use diagnose or apply');
+  if (!['diagnose', 'verify', 'apply'].includes(mode)) throw new Error('Invalid migration mode; use diagnose, verify or apply');
   if (process.env.SRA_MIGRATION_CONFIRMATION !== 'APPLY_V0501_PRODUCTION') {
     throw new Error('Explicit v0.50.1 production confirmation missing');
   }
@@ -34,6 +34,36 @@ async function main() {
     }, null, 2));
     if (mode === 'diagnose') {
       console.log('DIAGNOSTIC-ONLY mode: no migration was applied.');
+      return;
+    }
+    if (mode === 'verify') {
+      if (unfinished.length > 0) throw new Error('Unfinished migrations exist: ' + unfinished.join(', '));
+      if (!applied.has(previous) || !applied.has(migration)) throw new Error('Required v0.50.1 migrations are not both applied');
+      if (pending.length > 0) throw new Error('Unexpected pending migrations: ' + pending.join(', '));
+      const checks = (await db.query(`
+        SELECT
+          count(*)::int AS total_evaluations,
+          count(*) FILTER (WHERE e."clubId" IS NOT NULL)::int AS assigned_evaluations,
+          count(*) FILTER (
+            WHERE e."clubId" IS NOT NULL AND
+              (a."clubId" IS NULL OR e."clubId" <> a."clubId")
+          )::int AS invalid_athlete_tenant_links,
+          count(*) FILTER (
+            WHERE e."clubId" IS NOT NULL AND e."teamId" IS NOT NULL
+              AND (t."id" IS NULL OR t."clubId" <> e."clubId")
+          )::int AS invalid_team_tenant_links,
+          count(*) FILTER (
+            WHERE e."clubId" IS NULL AND a."clubId" IS NOT NULL
+              AND (e."teamId" IS NULL OR (t."id" IS NOT NULL AND t."clubId" = a."clubId"))
+          )::int AS eligible_but_unassigned
+        FROM "Evaluation" e
+        LEFT JOIN "Athlete" a ON a."id" = e."athleteId"
+        LEFT JOIN "Team" t ON t."id" = e."teamId"
+      `)).rows[0];
+      console.log(JSON.stringify({ readOnlyDataIntegrity: checks }, null, 2));
+      const failures = ['invalid_athlete_tenant_links','invalid_team_tenant_links','eligible_but_unassigned'];
+      for (const key of failures) if (Number(checks[key]) !== 0) throw new Error('Data integrity check failed: ' + key + '=' + checks[key]);
+      console.log('READ-ONLY VERIFICATION PASS: no writes or migrations were executed.');
       return;
     }
     console.log('APPLY mode explicitly selected; continuing with guarded migration checks.');
