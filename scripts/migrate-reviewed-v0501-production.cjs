@@ -8,6 +8,8 @@ const migration = '20261114153000_v0501_evaluation_club_backfill';
 const previous = '20261105090000_v051_visual_training_plans';
 
 async function main() {
+  const mode = process.env.SRA_MIGRATION_MODE || 'diagnose';
+  if (!['diagnose', 'apply'].includes(mode)) throw new Error('Invalid migration mode; use diagnose or apply');
   if (process.env.SRA_MIGRATION_CONFIRMATION !== 'APPLY_V0501_PRODUCTION') {
     throw new Error('Explicit v0.50.1 production confirmation missing');
   }
@@ -17,12 +19,30 @@ async function main() {
   await db.connect();
   try {
     const ledger = (await db.query('SELECT migration_name, finished_at, rolled_back_at FROM "_prisma_migrations"')).rows;
-    if (ledger.some(x => !x.finished_at && !x.rolled_back_at)) throw new Error('Unfinished migration exists');
+    const unfinished = ledger.filter(x => !x.finished_at && !x.rolled_back_at).map(x => x.migration_name).sort();
     const applied = new Set(ledger.filter(x => x.finished_at && !x.rolled_back_at).map(x => x.migration_name));
-    if (!applied.has(previous) || applied.has(migration)) throw new Error('Unexpected production migration baseline');
     const pending = readdirSync('prisma/migrations', { withFileTypes: true })
       .filter(x => x.isDirectory() && !applied.has(x.name)).map(x => x.name).sort();
-    if (JSON.stringify(pending) !== JSON.stringify([migration])) throw new Error('Unexpected pending production migration set');
+    // Emit migration names and state only; never emit connection details or row contents.
+    console.log(JSON.stringify({
+      baselineDiagnostics: {
+        previousMigration: { name: previous, applied: applied.has(previous) },
+        targetMigration: { name: migration, applied: applied.has(migration) },
+        unfinishedMigrations: unfinished,
+        pendingMigrations: pending
+      }
+    }, null, 2));
+    if (mode === 'diagnose') {
+      console.log('DIAGNOSTIC-ONLY mode: no migration was applied.');
+      return;
+    }
+    console.log('APPLY mode explicitly selected; continuing with guarded migration checks.');
+    if (unfinished.length > 0) throw new Error('Unfinished migrations exist: ' + unfinished.join(', '));
+    if (!applied.has(previous)) throw new Error('Required baseline migration is not applied: ' + previous);
+    if (applied.has(migration)) throw new Error('Target migration is already applied: ' + migration);
+    if (JSON.stringify(pending) !== JSON.stringify([migration])) {
+      throw new Error('Unexpected pending production migration set: ' + pending.join(', '));
+    }
 
     const tables = (await db.query("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations' ORDER BY tablename")).rows.map(x => x.tablename);
     if (!tables.includes('Evaluation') || !tables.includes('Athlete') || !tables.includes('Team')) throw new Error('Required v0.50.1 tables missing');
