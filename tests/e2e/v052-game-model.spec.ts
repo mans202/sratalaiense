@@ -46,14 +46,14 @@ test.describe('v0.52 — biblioteca de modelos de jogo', () => {
 
     await page.getByLabel('Nome do modelo').fill(name);
     await page.getByLabel('Época').fill('2026/2027');
-    await page.getByLabel('Descrição', { exact: true }).fill('Modelo criado no teste E2E v0.52.');
+    await page.locator('.game-model-description textarea').fill('Modelo criado no teste E2E v0.52.');
     await page.getByLabel('Descrição e comportamentos').nth(0).fill('Construção apoiada e ocupação racional.');
     await page.getByLabel('Pontos de treino e critérios de sucesso').nth(0).fill('Criar linhas de passe.');
     await page.getByRole('button', { name: 'Guardar novo modelo' }).click();
     await expect(page.getByText('Modelo de jogo guardado com sucesso.')).toBeVisible();
     await expect(page.getByLabel('Modelo existente')).toContainText(name);
 
-    await page.getByLabel('Descrição', { exact: true }).fill('Descrição atualizada pelo teste E2E.');
+    await page.locator('.game-model-description textarea').fill('Descrição atualizada pelo teste E2E.');
     await page.getByRole('button', { name: 'Guardar alterações' }).click();
     await expect(page.getByText('Modelo de jogo guardado com sucesso.')).toBeVisible();
 
