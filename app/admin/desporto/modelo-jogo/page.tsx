@@ -29,6 +29,7 @@ export default function GameModelPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [drawingText, setDrawingText] = useState<Record<PrincipleKey, string>>(() => blankPrinciples() as unknown as Record<PrincipleKey, string>);
 
   const selected = useMemo(() => models.find(model => model.id === selectedId), [models, selectedId]);
   const load = useCallback(async () => {
@@ -43,6 +44,7 @@ export default function GameModelPage() {
       if (rows.length && !selectedId) {
         setSelectedId(rows[0].id);
         setDraft({ ...rows[0], clubId: rows[0].clubId, season: rows[0].season || '', description: rows[0].description || '' });
+        setDrawingText(Object.fromEntries(principleDefinitions.map(({ key }) => [key, JSON.stringify(rows[0].principles[key].drawing, null, 2)])) as Record<PrincipleKey, string>);
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro ao carregar'); }
     finally { setLoading(false); }
@@ -52,11 +54,15 @@ export default function GameModelPage() {
   function choose(id: string) {
     setSelectedId(id);
     const row = models.find(model => model.id === id);
-    if (row) setDraft({ ...row, season: row.season || '', description: row.description || '' });
+    if (row) {
+      setDraft({ ...row, season: row.season || '', description: row.description || '' });
+      setDrawingText(Object.fromEntries(principleDefinitions.map(({ key }) => [key, JSON.stringify(row.principles[key].drawing, null, 2)])) as Record<PrincipleKey, string>);
+    }
   }
   function startNew() {
     setSelectedId('');
     setDraft(emptyModel());
+    setDrawingText(Object.fromEntries(principleDefinitions.map(({ key }) => [key, '{}'])) as Record<PrincipleKey, string>);
     setSuccess('Novo modelo: preenche os campos e guarda.');
     setError('');
   }
@@ -64,9 +70,21 @@ export default function GameModelPage() {
     setDraft(current => ({ ...current, principles: { ...current.principles, [key]: { ...current.principles[key], [field]: value } } }));
   }
   async function save() {
+    const parsedDrawings: Partial<Record<PrincipleKey, Record<string, unknown>>> = {};
+    try {
+      for (const { key } of principleDefinitions) {
+        const parsed: unknown = JSON.parse(drawingText[key] || '{}');
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Cada desenho tático tem de ser um objeto JSON.');
+        parsedDrawings[key] = parsed as Record<string, unknown>;
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Corrige o JSON dos desenhos táticos antes de guardar.');
+      return;
+    }
     setBusy(true); setError(''); setSuccess('');
     try {
-      const payload = { ...draft, season: draft.season || null, description: draft.description || null };
+      const principles = Object.fromEntries(principleDefinitions.map(({ key }) => [key, { ...draft.principles[key], drawing: parsedDrawings[key]! }])) as Model['principles'];
+      const payload = { ...draft, principles, season: draft.season || null, description: draft.description || null };
       const response = await fetch('/api/admin/game-models', {
         method: selectedId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -79,6 +97,7 @@ export default function GameModelPage() {
       if (data.model?.id) {
         setSelectedId(data.model.id);
         setDraft({ ...data.model, season: data.model.season || '', description: data.model.description || '' });
+        setDrawingText(Object.fromEntries(principleDefinitions.map(({ key }) => [key, JSON.stringify(data.model.principles[key].drawing, null, 2)])) as Record<PrincipleKey, string>);
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro ao guardar'); }
     finally { setBusy(false); }
@@ -90,7 +109,7 @@ export default function GameModelPage() {
       const response = await fetch('/api/admin/game-models', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: selectedId, isActive: false }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Não foi possível arquivar');
-      setSelectedId(''); setDraft(emptyModel()); setSuccess('Modelo arquivado.'); await load();
+      setSelectedId(''); setDraft(emptyModel()); setDrawingText(Object.fromEntries(principleDefinitions.map(({ key }) => [key, '{}'])) as Record<PrincipleKey, string>); setSuccess('Modelo arquivado.'); await load();
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro ao arquivar'); }
     finally { setBusy(false); }
   }
@@ -128,10 +147,7 @@ export default function GameModelPage() {
         <label>Pontos de treino e critérios de sucesso<textarea rows={3} maxLength={3000} value={draft.principles[key].coachingPoints} onChange={event => updatePrinciple(key, 'coachingPoints', event.target.value)} placeholder="O que observar e corrigir no treino…" /></label>
         <details className="game-model-drawing">
           <summary>Dados do desenho tático (JSON)</summary>
-          <textarea rows={4} value={JSON.stringify(draft.principles[key].drawing, null, 2)} onChange={event => {
-            try { const parsed = JSON.parse(event.target.value); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) updatePrinciple(key, 'drawing', parsed); }
-            catch { /* Keep the last valid drawing until the JSON is corrected. */ }
-          }} aria-label={'Dados do desenho tático: ' + label} />
+          <textarea rows={4} value={drawingText[key] ?? JSON.stringify(draft.principles[key].drawing, null, 2)} onChange={event => setDrawingText(current => ({ ...current, [key]: event.target.value }))} aria-label={'Dados do desenho tático: ' + label} />
           <small>Estrutura preparada para guardar posicionamentos, linhas, setas e zonas do quadro tático. A edição visual será integrada na fase de estratégia pré-jogo.</small>
         </details>
       </article>)}
