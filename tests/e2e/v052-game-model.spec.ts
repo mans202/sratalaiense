@@ -53,6 +53,12 @@ test.describe('v0.52 — biblioteca de modelos de jogo', () => {
     await expect(page.getByText('Modelo de jogo guardado com sucesso.')).toBeVisible();
     await expect(page.getByLabel('Modelo existente')).toContainText(name);
 
+    // Creating a second model must not let the refresh auto-select the existing one.
+    await page.getByRole('button', { name: 'Criar modelo' }).click();
+    await expect(page.getByLabel('Nome do modelo')).toHaveValue('');
+    await page.getByLabel('Modelo existente').selectOption({ label: name + ' · 2026/2027' });
+    await expect(page.getByLabel('Nome do modelo')).toHaveValue(name);
+
     await page.locator('.game-model-description textarea').fill('Descrição atualizada pelo teste E2E.');
     await page.getByRole('button', { name: 'Guardar alterações' }).click();
     await expect(page.getByText('Modelo de jogo guardado com sucesso.')).toBeVisible();
