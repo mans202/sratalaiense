@@ -89,4 +89,21 @@ test.describe('v0.52 — biblioteca de modelos de jogo', () => {
       expect((await page.request.patch('/api/admin/game-models', { data: { id: created.id, isActive: false } })).status()).toBe(200);
     }
   });
+
+  test('treinador consulta o modelo sem controlos de edição', async ({ page }) => {
+    await page.goto('/__test__/session?role=COACH');
+    await page.goto('/admin/desporto/modelo-jogo');
+
+    await expect(page.getByRole('heading', { name: 'Modelo de jogo' })).toBeVisible();
+    await expect(page.getByText('Modo de consulta: não tens permissões para alterar modelos de jogo.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Criar modelo' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Guardar alterações' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Arquivar modelo' })).toHaveCount(0);
+    await expect(page.getByLabel('Nome do modelo')).toBeDisabled();
+    await expect(page.getByLabel('Época')).toBeDisabled();
+    await expect(page.getByLabel('Descrição')).toBeDisabled();
+    await expect(page.getByLabel('Descrição e comportamentos').first()).toBeDisabled();
+    await expect(page.getByLabel('Pontos de treino e critérios de sucesso').first()).toBeDisabled();
+  });
+
 });
