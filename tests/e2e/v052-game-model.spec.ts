@@ -112,8 +112,8 @@ test.describe('v0.52 — biblioteca de modelos de jogo', () => {
   });
 
   test('treinador consulta o modelo sem controlos de edição', async ({ page }) => {
-    await page.goto('/__test__/session?role=COACH');
-    await page.goto('/admin/desporto/modelo-jogo');
+    await page.goto('/__test__/session?role=COACH', { waitUntil: 'domcontentloaded' });
+    await page.goto('/admin/desporto/modelo-jogo', { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByRole('heading', { name: 'Modelo de jogo' })).toBeVisible();
     await expect(page.getByText('Modo de consulta: não tens permissões para alterar modelos de jogo.')).toBeVisible();
