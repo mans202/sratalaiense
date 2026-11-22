@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import './game-model.css';
 
 type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensiveOrganization' | 'offensiveTransition' | 'offensiveSetPieces' | 'defensiveSetPieces';
@@ -23,6 +23,7 @@ function emptyModel(): Omit<Model, 'id' | 'clubId' | 'updatedAt'> & { clubId: st
 }
 export default function GameModelPage() {
   const [models, setModels] = useState<Model[]>([]);
+  const selectionInitialized = useRef(false);
   const [clubs, setClubs] = useState<Club[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [draft, setDraft] = useState(emptyModel);
@@ -52,10 +53,13 @@ export default function GameModelPage() {
       } else {
         setClubs([]);
       }
-      if (rows.length && !selectedId) {
-        setSelectedId(rows[0].id);
-        setDraft({ ...rows[0], clubId: rows[0].clubId, season: rows[0].season || '', description: rows[0].description || '' });
-        setDrawingText(Object.fromEntries(principleDefinitions.map(({ key }) => [key, JSON.stringify(rows[0].principles[key].drawing, null, 2)])) as Record<PrincipleKey, string>);
+      if (!selectionInitialized.current) {
+        selectionInitialized.current = true;
+        if (rows.length) {
+          setSelectedId(rows[0].id);
+          setDraft({ ...rows[0], clubId: rows[0].clubId, season: rows[0].season || '', description: rows[0].description || '' });
+          setDrawingText(Object.fromEntries(principleDefinitions.map(({ key }) => [key, JSON.stringify(rows[0].principles[key].drawing, null, 2)])) as Record<PrincipleKey, string>);
+        }
       }
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro ao carregar'); }
     finally { setLoading(false); }
