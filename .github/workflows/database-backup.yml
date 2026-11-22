@@ -193,7 +193,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          test "$GITHUB_SHA" = "$REVIEWED_SHA"
+          test "$(git rev-parse HEAD)" = "$REVIEWED_SHA"
           # Apply only checked-in migrations from the immutable reviewed release SHA.
           npx prisma migrate deploy
           # Verify the migration is recorded and the expected table, index and FK exist.
