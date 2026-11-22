@@ -114,7 +114,7 @@ jobs:
             --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only \
             --command="SELECT count(*) AS restored_tables FROM pg_tables WHERE schemaname='public';"
           (cd backup && sha256sum sra.dump.gpg > SHA256SUMS)
-          printf 'Source commit: %s\nRun: %s\nEncrypted artifact decrypted byte-for-byte and restored successfully to isolated PostgreSQL 17 (provider-only prisma_postgres extension omitted from rehearsal, retained in archive).\n' \
+          printf 'Source commit: %s\\nRun: %s\\nEncrypted artifact decrypted byte-for-byte and restored successfully to isolated PostgreSQL 17 (provider-only prisma_postgres extension omitted from rehearsal, retained in archive).\\n' \
             "$GITHUB_SHA" "$GITHUB_RUN_ID" > backup/RESTORE_VERIFIED.txt
       - name: Rehearse v0.39 on isolated restored production copy
         if: inputs.rehearse_v039 == true
@@ -183,7 +183,7 @@ jobs:
           psql -XAt -v ON_ERROR_STOP=1 -c "$snapshot" > "$work_dir/after"
           cmp "$work_dir/before" "$work_dir/after"
           test "$(psql -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "FinancePayment" WHERE "validationStatus" <> '\''CONFIRMED'\'';')" = "0"
-          printf 'Both reviewed v0.23 migrations restored and rehearsed successfully; legacy financial counts and amounts preserved.\n' > backup/V023_MIGRATIONS_VERIFIED.txt
+          printf 'Both reviewed v0.23 migrations restored and rehearsed successfully; legacy financial counts and amounts preserved.\\n' > backup/V023_MIGRATIONS_VERIFIED.txt
       - name: Rehearse exact v0.52 Prisma migration on isolated restored production copy
         if: inputs.rehearse_v052 == true
         env:
@@ -198,7 +198,7 @@ jobs:
           npx prisma migrate deploy
           # Verify the migration is recorded and the expected table, index and FK exist.
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SRA_V052_VERIFY'
-          DO $
+          DO $$
           BEGIN
             IF to_regclass('"TacticalGameModel"') IS NULL THEN
               RAISE EXCEPTION 'v0.52 TacticalGameModel table missing after migration';
@@ -213,7 +213,7 @@ jobs:
             ) THEN
               RAISE EXCEPTION 'v0.52 Club foreign key missing after migration';
             END IF;
-          END $;
+          END $$;
           SELECT migration_name, finished_at
           FROM "_prisma_migrations"
           WHERE migration_name = '20261122120000_v052_tactical_game_models'
@@ -221,7 +221,7 @@ jobs:
             AND rolled_back_at IS NULL;
           SRA_V052_VERIFY
           test "$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM \"_prisma_migrations\" WHERE migration_name='20261122120000_v052_tactical_game_models' AND finished_at IS NOT NULL AND rolled_back_at IS NULL;")" = "1"
-          printf 'Exact v0.52 migration deployed successfully on isolated PostgreSQL 17 restore from backup. Table, index, Club FK and Prisma migration ledger verified.\n' > backup/V052_MIGRATION_REHEARSAL_VERIFIED.txt
+          printf 'Exact v0.52 migration deployed successfully on isolated PostgreSQL 17 restore from backup. Table, index, Club FK and Prisma migration ledger verified.\\n' > backup/V052_MIGRATION_REHEARSAL_VERIFIED.txt
       - name: Upload encrypted recovery artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
