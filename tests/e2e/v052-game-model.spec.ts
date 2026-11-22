@@ -101,7 +101,7 @@ test.describe('v0.52 — biblioteca de modelos de jogo', () => {
     await expect(page.getByRole('button', { name: 'Arquivar modelo' })).toHaveCount(0);
     await expect(page.getByLabel('Nome do modelo')).toBeDisabled();
     await expect(page.getByLabel('Época')).toBeDisabled();
-    await expect(page.getByLabel('Descrição')).toBeDisabled();
+    await expect(page.locator('.game-model-description textarea')).toBeDisabled();
     await expect(page.getByLabel('Descrição e comportamentos').first()).toBeDisabled();
     await expect(page.getByLabel('Pontos de treino e critérios de sucesso').first()).toBeDisabled();
   });
