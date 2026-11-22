@@ -714,6 +714,7 @@ model Club {
   coachMonthlyPlans CoachMonthlyPlan[]
   exercises Exercise[]
   trainingMethodology ClubTrainingMethodology?
+  tacticalGameModels TacticalGameModel[]
   coordinationEvents TechnicalCalendarEvent[]
   staffPayments StaffPayment[]
   equipmentDeliveries EquipmentDelivery[]
@@ -828,4 +829,20 @@ model ClubPermissionAudit {
   actor User @relation("ClubPermissionActor", fields: [actorId], references: [id], onDelete: Restrict)
   @@index([clubId, createdAt])
   @@index([actorId, createdAt])
+}
+
+
+// v0.52 reusable club-level game model library.
+model TacticalGameModel {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  name String @db.VarChar(120)
+  season String? @db.VarChar(30)
+  description String? @db.Text
+  principles Json
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([clubId, isActive, updatedAt])
 }
