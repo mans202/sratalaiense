@@ -11,13 +11,17 @@ const fail = (error: string, status = 400) => NextResponse.json({ error }, { sta
 async function actor(action: 'VIEW' | 'UPDATE' = 'VIEW') {
   const session = await sessionContext();
   if (!session || session.impersonator || !session.user.isActive) return null;
-  if (session.user.role === 'SUPER_ADMIN') return { userId: session.user.id, role: session.user.role, clubId: null as string | null, global: true };
+  if (session.user.role === 'SUPER_ADMIN') return { userId: session.user.id, role: session.user.role, clubId: null as string | null, global: true, canEdit: true };
   const member = await currentClubScope(session.user.id);
   if (!member || !await canPerformClubAction({
     userId: session.user.id, clubId: member.clubId, role: member.role,
     area: 'TECHNICAL_COORDINATION', action,
   })) return null;
-  return { userId: session.user.id, role: member.role, clubId: member.clubId, global: false };
+  const canEdit = action === 'UPDATE' || await canPerformClubAction({
+    userId: session.user.id, clubId: member.clubId, role: member.role,
+    area: 'TECHNICAL_COORDINATION', action: 'UPDATE',
+  });
+  return { userId: session.user.id, role: member.role, clubId: member.clubId, global: false, canEdit };
 }
 function validPrinciples(value: unknown): value is Prisma.InputJsonValue {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -34,7 +38,7 @@ export async function GET(req: NextRequest) {
     include: ctx.global ? { club: { select: { id: true, name: true } } } : undefined,
     orderBy: [{ updatedAt: 'desc' }, { name: 'asc' }],
   });
-  return NextResponse.json({ models, isGlobal: ctx.global });
+  return NextResponse.json({ models, isGlobal: ctx.global, canEdit: ctx.canEdit });
 }
 export async function POST(req: NextRequest) {
   if (!financeOriginAllowed(req)) return fail('Origem não autorizada', 403);
