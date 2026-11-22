@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     include: ctx.global ? { club: { select: { id: true, name: true } } } : undefined,
     orderBy: [{ updatedAt: 'desc' }, { name: 'asc' }],
   });
-  return NextResponse.json({ models });
+  return NextResponse.json({ models, isGlobal: ctx.global });
 }
 export async function POST(req: NextRequest) {
   if (!financeOriginAllowed(req)) return fail('Origem não autorizada', 403);
