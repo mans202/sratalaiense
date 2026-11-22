@@ -11,7 +11,7 @@ test('tenant scope denies forged club and inactive membership', () => {
   assert.equal(resolveClubMembership('user-2', 'club-b', memberships), null);
   assert.equal(resolveClubMembership('user-1', '', memberships), null);
 });
-test('scope only resolves a unique association', () => {
+test('scope only resolves a unique active association', () => {
   const admin = resolveClubMembership('user-1', 'club-a', [memberships[0]]);
   const guardian = resolveClubMembership('user-1', 'club-b', memberships);
   assert.equal(canManageClubFinance(admin), true);
@@ -22,4 +22,10 @@ test('scope only resolves a unique association', () => {
   assert.equal(sameClub(guardian, 'club-a'), false);
   assert.equal(sameClub(null, 'club-a'), false);
   assert.equal(sameClub(admin, null), false);
+});
+test('historical inactive memberships do not invalidate one active club association', () => {
+  const active = { userId: 'user-3', clubId: 'club-a', role: 'COACH' as const, isActive: true };
+  const historical = { userId: 'user-3', clubId: 'club-b', role: 'COACH' as const, isActive: false };
+  assert.deepEqual(resolveClubMembership('user-3', 'club-a', [active, historical]), active);
+  assert.equal(resolveClubMembership('user-3', 'club-b', [active, historical]), null);
 });
