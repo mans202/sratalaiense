@@ -113,6 +113,19 @@ async function main() {
       { teamId: "team-a", athleteId: "athlete-a" },
       { teamId: "team-b", athleteId: "athlete-b" },
     ] });
+    await db.prisma.tacticalGameModel.create({
+      data: {
+        id: "game-model-b", clubId: clubB, name: "Modelo privado Clube B",
+        principles: {
+          offensiveOrganization: { description: "B", coachingPoints: "B", drawing: {} },
+          defensiveTransition: { description: "B", coachingPoints: "B", drawing: {} },
+          defensiveOrganization: { description: "B", coachingPoints: "B", drawing: {} },
+          offensiveTransition: { description: "B", coachingPoints: "B", drawing: {} },
+          offensiveSetPieces: { description: "B", coachingPoints: "B", drawing: {} },
+          defensiveSetPieces: { description: "B", coachingPoints: "B", drawing: {} },
+        },
+      },
+    });
     await db.prisma.opponentClub.createMany({ data: [
       { id: "opponent-a", name: "Synthetic Opponent A", clubId: clubA },
       { id: "opponent-b", name: "Synthetic Opponent B", clubId: clubB },
