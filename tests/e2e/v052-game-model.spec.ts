@@ -90,6 +90,27 @@ test.describe('v0.52 — biblioteca de modelos de jogo', () => {
     }
   });
 
+  test('gestor/coordenador do clube A não enumera nem altera modelos do clube B', async ({ page }) => {
+    test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires isolated two-club fixture');
+    await page.goto('/__test__/session?role=COORDINATOR&club=A');
+
+    const ownScope = await page.request.get('/api/admin/game-models');
+    expect(ownScope.status()).toBe(200);
+    const ownData = await ownScope.json();
+    expect(ownData.models.some((model: { id: string }) => model.id === 'game-model-b')).toBe(false);
+
+    // A non-global user cannot widen the tenant scope by supplying another clubId.
+    const forgedScope = await page.request.get('/api/admin/game-models?clubId=synthetic-club-b');
+    expect(forgedScope.status()).toBe(200);
+    const forgedData = await forgedScope.json();
+    expect(forgedData.models.some((model: { id: string }) => model.id === 'game-model-b')).toBe(false);
+
+    const crossClubEdit = await page.request.patch('/api/admin/game-models', {
+      data: { id: 'game-model-b', isActive: false },
+    });
+    expect(crossClubEdit.status()).toBe(404);
+  });
+
   test('treinador consulta o modelo sem controlos de edição', async ({ page }) => {
     await page.goto('/__test__/session?role=COACH');
     await page.goto('/admin/desporto/modelo-jogo');
