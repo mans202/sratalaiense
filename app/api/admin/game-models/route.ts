@@ -4,7 +4,7 @@ import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
 import { sessionContext } from '../../../../lib/session';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
-import { emptyTacticalPrinciples, validateTacticalGameModel } from '../../../../lib/tactical-game-model';
+import { validateTacticalGameModel } from '../../../../lib/tactical-game-model';
 import type { Prisma } from '@prisma/client';
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
