@@ -29,7 +29,7 @@ export default function GameModelPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [drawingText, setDrawingText] = useState<Record<PrincipleKey, string>>(() => blankPrinciples() as unknown as Record<PrincipleKey, string>);
+  const [drawingText, setDrawingText] = useState<Record<PrincipleKey, string>>(() => Object.fromEntries(principleDefinitions.map(({ key }) => [key, '{}'])) as Record<PrincipleKey, string>);
 
   const selected = useMemo(() => models.find(model => model.id === selectedId), [models, selectedId]);
   const load = useCallback(async () => {
