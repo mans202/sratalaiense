@@ -18,3 +18,18 @@ test('validates model name and all principle content', () => {
   assert.match(validateTacticalGameModel({ name: 'Modelo', principles: incomplete }) || '', /princípio/);
   assert.match(validateTacticalGameModel({ name: 'Modelo', principles: { ...principles, defensiveTransition: { ...principles.defensiveTransition, description: 4 } } }) || '', /Descrição/);
 });
+
+test('rejects invalid optional metadata, oversized content and malformed drawings', () => {
+  const principles = emptyTacticalPrinciples();
+  assert.match(validateTacticalGameModel({ name: 'Modelo', season: 'x'.repeat(31), principles }) || '', /Época/);
+  assert.match(validateTacticalGameModel({ name: 'Modelo', description: 'x'.repeat(3001), principles }) || '', /Descrição inválida/);
+  assert.match(validateTacticalGameModel({ name: 'Modelo', principles: { ...principles, offensiveOrganization: { ...principles.offensiveOrganization, drawing: [] } } }) || '', /Desenho tático/);
+  assert.match(validateTacticalGameModel({ name: 'Modelo', principles: { ...principles, offensiveOrganization: { ...principles.offensiveOrganization, coachingPoints: 'x'.repeat(3001) } } }) || '', /Pontos de treino/);
+});
+
+test('rejects non-object model payloads and oversized tactical JSON', () => {
+  assert.match(validateTacticalGameModel(null) || '', /Modelo inválido/);
+  const principles = emptyTacticalPrinciples();
+  principles.offensiveOrganization.drawing = { content: 'x'.repeat(121_000) };
+  assert.match(validateTacticalGameModel({ name: 'Modelo', principles }) || '', /limite permitido/);
+});
