@@ -39,7 +39,7 @@ export default function GameModelPage() {
       if (!response.ok) throw new Error(data.error || 'Não foi possível carregar os modelos');
       const rows = (data.models || []) as Model[];
       setModels(rows);
-      setIsGlobal(rows.some(row => !!row.club));
+      setIsGlobal(data.isGlobal === true);
       if (rows.length && !selectedId) {
         setSelectedId(rows[0].id);
         setDraft({ ...rows[0], clubId: rows[0].clubId, season: rows[0].season || '', description: rows[0].description || '' });
