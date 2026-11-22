@@ -1,0 +1,144 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import './game-model.css';
+
+type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensiveOrganization' | 'offensiveTransition' | 'offensiveSetPieces' | 'defensiveSetPieces';
+type Principle = { description: string; coachingPoints: string; drawing: Record<string, unknown> };
+type Model = { id: string; clubId: string; name: string; season: string | null; description: string | null; principles: Record<PrincipleKey, Principle>; updatedAt: string; club?: { id: string; name: string } };
+const principleDefinitions: { key: PrincipleKey; label: string }[] = [
+  { key: 'offensiveOrganization', label: 'Organização ofensiva' },
+  { key: 'defensiveTransition', label: 'Transição defensiva' },
+  { key: 'defensiveOrganization', label: 'Organização defensiva' },
+  { key: 'offensiveTransition', label: 'Transição ofensiva' },
+  { key: 'offensiveSetPieces', label: 'Bolas paradas ofensivas' },
+  { key: 'defensiveSetPieces', label: 'Bolas paradas defensivas' },
+];
+function blankPrinciples(): Record<PrincipleKey, Principle> {
+  return Object.fromEntries(principleDefinitions.map(({ key }) => [key, { description: '', coachingPoints: '', drawing: {} }])) as Record<PrincipleKey, Principle>;
+}
+function emptyModel(): Omit<Model, 'id' | 'clubId' | 'updatedAt'> & { clubId: string } {
+  return { clubId: '', name: '', season: '', description: '', principles: blankPrinciples() };
+}
+export default function GameModelPage() {
+  const [models, setModels] = useState<Model[]>([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [draft, setDraft] = useState(emptyModel);
+  const [isGlobal, setIsGlobal] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const selected = useMemo(() => models.find(model => model.id === selectedId), [models, selectedId]);
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const response = await fetch('/api/admin/game-models', { cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Não foi possível carregar os modelos');
+      const rows = (data.models || []) as Model[];
+      setModels(rows);
+      setIsGlobal(rows.some(row => !!row.club));
+      if (rows.length && !selectedId) {
+        setSelectedId(rows[0].id);
+        setDraft({ ...rows[0], clubId: rows[0].clubId, season: rows[0].season || '', description: rows[0].description || '' });
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro ao carregar'); }
+    finally { setLoading(false); }
+  }, [selectedId]);
+  useEffect(() => { void load(); }, [load]);
+
+  function choose(id: string) {
+    setSelectedId(id);
+    const row = models.find(model => model.id === id);
+    if (row) setDraft({ ...row, season: row.season || '', description: row.description || '' });
+  }
+  function startNew() {
+    setSelectedId('');
+    setDraft(emptyModel());
+    setSuccess('Novo modelo: preenche os campos e guarda.');
+    setError('');
+  }
+  function updatePrinciple(key: PrincipleKey, field: keyof Principle, value: string | Record<string, unknown>) {
+    setDraft(current => ({ ...current, principles: { ...current.principles, [key]: { ...current.principles[key], [field]: value } } }));
+  }
+  async function save() {
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      const payload = { ...draft, season: draft.season || null, description: draft.description || null };
+      const response = await fetch('/api/admin/game-models', {
+        method: selectedId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(selectedId ? { ...payload, id: selectedId } : payload),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Não foi possível guardar o modelo');
+      setSuccess('Modelo de jogo guardado com sucesso.');
+      await load();
+      if (data.model?.id) {
+        setSelectedId(data.model.id);
+        setDraft({ ...data.model, season: data.model.season || '', description: data.model.description || '' });
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro ao guardar'); }
+    finally { setBusy(false); }
+  }
+  async function archive() {
+    if (!selectedId || !window.confirm('Arquivar este modelo? Deixará de aparecer na biblioteca, mas não será apagado.')) return;
+    setBusy(true); setError(''); setSuccess('');
+    try {
+      const response = await fetch('/api/admin/game-models', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: selectedId, isActive: false }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Não foi possível arquivar');
+      setSelectedId(''); setDraft(emptyModel()); setSuccess('Modelo arquivado.'); await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro ao arquivar'); }
+    finally { setBusy(false); }
+  }
+
+  return <main className="game-model-page">
+    <header className="game-model-hero">
+      <div><span className="game-model-kicker">METODOLOGIA DESPORTIVA</span><h1>Modelo de jogo</h1><p>Cria uma biblioteca de modelos reutilizáveis. Cada modelo reúne os seis princípios, conteúdos de treino e dados dos desenhos táticos.</p></div>
+      <div className="game-model-hero-mark" aria-hidden="true">6</div>
+    </header>
+    <section className="game-model-toolbar" aria-label="Biblioteca de modelos">
+      <label>Modelo existente
+        <select value={selectedId} onChange={event => choose(event.target.value)}>
+          <option value="">Novo modelo</option>
+          {models.map(model => <option key={model.id} value={model.id}>{model.name}{model.season ? ' · ' + model.season : ''}{model.club ? ' · ' + model.club.name : ''}</option>)}
+        </select>
+      </label>
+      <button type="button" onClick={startNew}>Criar modelo</button>
+    </section>
+    {loading && <p role="status">A carregar modelos de jogo…</p>}
+    {error && <p className="game-model-error" role="alert">{error}</p>}
+    {success && <p className="game-model-success" role="status">{success}</p>}
+    <section className="game-model-details">
+      <div className="game-model-fields">
+        <label>Nome do modelo<input value={draft.name} maxLength={120} onChange={event => setDraft(current => ({ ...current, name: event.target.value }))} placeholder="Ex.: Modelo principal 4-3-3" /></label>
+        <label>Época<input value={draft.season || ''} maxLength={30} onChange={event => setDraft(current => ({ ...current, season: event.target.value }))} placeholder="Ex.: 2026/2027" /></label>
+        {isGlobal && <label>Identificador do clube<input value={draft.clubId} onChange={event => setDraft(current => ({ ...current, clubId: event.target.value }))} placeholder="ID do clube" /></label>}
+        <label className="game-model-description">Descrição<textarea value={draft.description || ''} maxLength={3000} rows={3} onChange={event => setDraft(current => ({ ...current, description: event.target.value }))} placeholder="Contexto, identidade e objetivos do modelo…" /></label>
+      </div>
+    </section>
+    <div className="game-model-section-heading"><div><span className="game-model-kicker">IDENTIDADE TÁTICA</span><h2>Os seis princípios</h2></div><p>Guarda cada princípio de forma independente para o reutilizar nas estratégias dos jogos.</p></div>
+    <section className="game-model-principles">
+      {principleDefinitions.map(({ key, label }, index) => <article className="game-model-principle" key={key}>
+        <div className="game-model-principle-heading"><span>{String(index + 1).padStart(2, '0')}</span><h3>{label}</h3></div>
+        <label>Descrição e comportamentos<textarea rows={4} maxLength={5000} value={draft.principles[key].description} onChange={event => updatePrinciple(key, 'description', event.target.value)} placeholder="Descreve os comportamentos pretendidos…" /></label>
+        <label>Pontos de treino e critérios de sucesso<textarea rows={3} maxLength={3000} value={draft.principles[key].coachingPoints} onChange={event => updatePrinciple(key, 'coachingPoints', event.target.value)} placeholder="O que observar e corrigir no treino…" /></label>
+        <details className="game-model-drawing">
+          <summary>Dados do desenho tático (JSON)</summary>
+          <textarea rows={4} value={JSON.stringify(draft.principles[key].drawing, null, 2)} onChange={event => {
+            try { const parsed = JSON.parse(event.target.value); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) updatePrinciple(key, 'drawing', parsed); }
+            catch { /* Keep the last valid drawing until the JSON is corrected. */ }
+          }} aria-label={'Dados do desenho tático: ' + label} />
+          <small>Estrutura preparada para guardar posicionamentos, linhas, setas e zonas do quadro tático. A edição visual será integrada na fase de estratégia pré-jogo.</small>
+        </details>
+      </article>)}
+    </section>
+    <footer className="game-model-actions">
+      <button type="button" disabled={busy || loading} onClick={save}>{busy ? 'A guardar…' : selectedId ? 'Guardar alterações' : 'Guardar novo modelo'}</button>
+      {selectedId && <button type="button" className="game-model-archive" disabled={busy} onClick={archive}>Arquivar modelo</button>}
+    </footer>
+  </main>;
+}
