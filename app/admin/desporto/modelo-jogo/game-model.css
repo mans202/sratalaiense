@@ -1,0 +1,38 @@
+.game-model-page{width:min(100%,1440px);margin:auto;padding:clamp(16px,3vw,40px);color:#173b2a}
+.game-model-page h1,.game-model-page h2,.game-model-page h3{letter-spacing:-.025em}
+.game-model-hero{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:clamp(22px,4vw,42px);border:1px solid #d8e9dd;border-radius:22px;background:linear-gradient(120deg,#eff8f1,#f8fbf8 70%,#eaf5ed)}
+.game-model-kicker{font-size:.7rem;font-weight:900;letter-spacing:.14em;color:#328056}
+.game-model-hero h1{margin:8px 0;font-size:clamp(2rem,4vw,3rem);line-height:1.05}
+.game-model-hero p{max-width:68ch;margin:0;color:#536c5e;line-height:1.6}
+.game-model-hero-mark{display:grid;place-items:center;flex:0 0 86px;aspect-ratio:1;border-radius:24px;background:#087b52;color:white;font-size:2.7rem;font-weight:900}
+.game-model-toolbar{display:flex;align-items:end;gap:14px;margin:20px 0;padding:16px;border:1px solid #dce9df;border-radius:14px;background:#fff}
+.game-model-toolbar label,.game-model-fields label,.game-model-principle label{display:grid;gap:6px;color:#355743;font-size:.85rem;font-weight:800}
+.game-model-toolbar label{flex:1;max-width:620px}
+.game-model-page input,.game-model-page select,.game-model-page textarea{width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #c8d9ce;border-radius:9px;background:#fff;color:#183b2b;font:inherit}
+.game-model-page textarea{resize:vertical;line-height:1.5}
+.game-model-page input:focus-visible,.game-model-page select:focus-visible,.game-model-page textarea:focus-visible,.game-model-page button:focus-visible{outline:3px solid #e9ad35;outline-offset:2px}
+.game-model-page button{min-height:44px;padding:10px 15px;border:1px solid #087b52;border-radius:9px;background:#087b52;color:white;font:inherit;font-weight:850;cursor:pointer}
+.game-model-page button:disabled{opacity:.55;cursor:not-allowed}
+.game-model-details{padding:20px;margin-bottom:26px;border:1px solid #dce9df;border-radius:16px;background:#fff}
+.game-model-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.game-model-description{grid-column:1/-1}
+.game-model-section-heading{display:flex;justify-content:space-between;align-items:end;gap:20px;margin:26px 0 14px}
+.game-model-section-heading h2{margin:5px 0 0;font-size:1.6rem}
+.game-model-section-heading p{max-width:52ch;margin:0;color:#60776a;line-height:1.5}
+.game-model-principles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.game-model-principle{min-width:0;padding:18px;border:1px solid #dce9df;border-radius:15px;background:#fff;box-shadow:0 5px 18px rgba(20,58,37,.035)}
+.game-model-principle-heading{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.game-model-principle-heading span{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#e8f4eb;color:#17623a;font-size:.8rem;font-weight:900}
+.game-model-principle-heading h3{margin:0;font-size:1.08rem}
+.game-model-principle>label{margin:12px 0}
+.game-model-drawing{margin-top:14px;padding-top:12px;border-top:1px solid #e4eee7}
+.game-model-drawing summary{cursor:pointer;color:#17623a;font-weight:850}
+.game-model-drawing textarea{margin-top:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.82rem}
+.game-model-drawing small{display:block;margin-top:7px;color:#60776a;line-height:1.5}
+.game-model-actions{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}
+.game-model-page .game-model-archive{border-color:#c8d9ce;background:#fff;color:#7c3a32}
+.game-model-error,.game-model-success{padding:12px 14px;border-radius:10px}
+.game-model-error{border:1px solid #efc7c2;background:#fff0ee;color:#8b2525}
+.game-model-success{border:1px solid #cfe4d5;background:#eff8f1;color:#245b38}
+@media(max-width:760px){.game-model-hero{align-items:flex-start}.game-model-hero-mark{flex-basis:58px;border-radius:17px;font-size:1.8rem}.game-model-toolbar,.game-model-section-heading{align-items:stretch;flex-direction:column}.game-model-fields,.game-model-principles{grid-template-columns:1fr}.game-model-description{grid-column:auto}.game-model-toolbar button{width:100%}}
+@media(prefers-reduced-motion:reduce){.game-model-page *{scroll-behavior:auto}}
