@@ -108,6 +108,15 @@ async function main() {
       { userId: "test-guardian", clubId: clubA, role: "GUARDIAN" },
       { userId: "test-b-guardian", clubId: clubB, role: "GUARDIAN" },
     ], skipDuplicates: true });
+    // A COACH must be able to read the game model; keep this explicit in the
+    // opt-in fixture even if another test or migration introduced a deny override.
+    await db.prisma.clubPermission.upsert({
+      where: { clubId_role_area_action: {
+        clubId: clubA, role: "COACH", area: "TECHNICAL_COORDINATION", action: "VIEW",
+      } },
+      create: { clubId: clubA, role: "COACH", area: "TECHNICAL_COORDINATION", action: "VIEW", allowed: true },
+      update: { allowed: true },
+    });
     await db.prisma.teamMembership.deleteMany({ where: { teamId: { in: ["team-a", "team-b"] } } });
     await db.prisma.team.update({ where: { id: "team-a" }, data: { clubId: clubA } });
     await db.prisma.team.update({ where: { id: "team-b" }, data: { clubId: clubB } });
