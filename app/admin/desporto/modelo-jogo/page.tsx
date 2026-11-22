@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import './game-model.css';
 
 type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensiveOrganization' | 'offensiveTransition' | 'offensiveSetPieces' | 'defensiveSetPieces';
 type Principle = { description: string; coachingPoints: string; drawing: Record<string, unknown> };
 type Model = { id: string; clubId: string; name: string; season: string | null; description: string | null; principles: Record<PrincipleKey, Principle>; updatedAt: string; club?: { id: string; name: string } };
+type Club = { id: string; name: string; isActive: boolean };
 const principleDefinitions: { key: PrincipleKey; label: string }[] = [
   { key: 'offensiveOrganization', label: 'Organização ofensiva' },
   { key: 'defensiveTransition', label: 'Transição defensiva' },
@@ -22,6 +23,7 @@ function emptyModel(): Omit<Model, 'id' | 'clubId' | 'updatedAt'> & { clubId: st
 }
 export default function GameModelPage() {
   const [models, setModels] = useState<Model[]>([]);
+  const [clubs, setClubs] = useState<Club[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [draft, setDraft] = useState(emptyModel);
   const [isGlobal, setIsGlobal] = useState(false);
@@ -31,7 +33,6 @@ export default function GameModelPage() {
   const [success, setSuccess] = useState('');
   const [drawingText, setDrawingText] = useState<Record<PrincipleKey, string>>(() => Object.fromEntries(principleDefinitions.map(({ key }) => [key, '{}'])) as Record<PrincipleKey, string>);
 
-  const selected = useMemo(() => models.find(model => model.id === selectedId), [models, selectedId]);
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
@@ -41,6 +42,14 @@ export default function GameModelPage() {
       const rows = (data.models || []) as Model[];
       setModels(rows);
       setIsGlobal(data.isGlobal === true);
+      if (data.isGlobal === true) {
+        const clubsResponse = await fetch('/api/clubs', { cache: 'no-store' });
+        const clubsData = await clubsResponse.json();
+        if (!clubsResponse.ok) throw new Error(clubsData.error || 'Não foi possível carregar os clubes');
+        setClubs(((clubsData.clubs || []) as Club[]).filter(club => club.isActive));
+      } else {
+        setClubs([]);
+      }
       if (rows.length && !selectedId) {
         setSelectedId(rows[0].id);
         setDraft({ ...rows[0], clubId: rows[0].clubId, season: rows[0].season || '', description: rows[0].description || '' });
@@ -135,7 +144,7 @@ export default function GameModelPage() {
       <div className="game-model-fields">
         <label>Nome do modelo<input value={draft.name} maxLength={120} onChange={event => setDraft(current => ({ ...current, name: event.target.value }))} placeholder="Ex.: Modelo principal 4-3-3" /></label>
         <label>Época<input value={draft.season || ''} maxLength={30} onChange={event => setDraft(current => ({ ...current, season: event.target.value }))} placeholder="Ex.: 2026/2027" /></label>
-        {isGlobal && <label>Identificador do clube<input value={draft.clubId} onChange={event => setDraft(current => ({ ...current, clubId: event.target.value }))} placeholder="ID do clube" /></label>}
+        {isGlobal && <label>Clube do modelo<select required value={draft.clubId} onChange={event => setDraft(current => ({ ...current, clubId: event.target.value }))}><option value="">Seleciona um clube ativo</option>{clubs.map(club => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>}
         <label className="game-model-description">Descrição<textarea value={draft.description || ''} maxLength={3000} rows={3} onChange={event => setDraft(current => ({ ...current, description: event.target.value }))} placeholder="Contexto, identidade e objetivos do modelo…" /></label>
       </div>
     </section>
