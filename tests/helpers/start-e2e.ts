@@ -96,10 +96,14 @@ async function main() {
     // currentClubScope intentionally fails closed for ambiguous active-club membership.
     // In this two-club fixture, coach and guardian are scoped to club A; the second guardian
     // belongs only to club B. Remove their rollout-OFF legacy seed before adding club A.
+    // Make every role used by the v0.52 suite deterministic in the opt-in tenant fixture.
+    // The rollout-OFF fixture relies on legacy behavior; with multi-club enabled every
+    // non-global user must have exactly one explicit membership.
     await db.prisma.clubMembership.deleteMany({
-      where: { clubId: clubA, userId: { in: ["test-coach", "test-guardian"] } },
+      where: { userId: { in: ["test-club-manager", "test-coach", "test-guardian"] } },
     });
     await db.prisma.clubMembership.createMany({ data: [
+      { userId: "test-club-manager", clubId: clubA, role: "CLUB_MANAGER" },
       { userId: "test-coach", clubId: clubA, role: "COACH" },
       { userId: "test-guardian", clubId: clubA, role: "GUARDIAN" },
       { userId: "test-b-guardian", clubId: clubB, role: "GUARDIAN" },
