@@ -33,3 +33,9 @@ test('rejects non-object model payloads and oversized tactical JSON', () => {
   principles.offensiveOrganization.drawing = { content: 'x'.repeat(121_000) };
   assert.match(validateTacticalGameModel({ name: 'Modelo', principles }) || '', /limite permitido/);
 });
+
+test('enforces the model name length boundary', () => {
+  const principles = emptyTacticalPrinciples();
+  assert.equal(validateTacticalGameModel({ name: 'M'.repeat(120), principles }), null);
+  assert.match(validateTacticalGameModel({ name: 'M'.repeat(121), principles }) || '', /nome/);
+});
