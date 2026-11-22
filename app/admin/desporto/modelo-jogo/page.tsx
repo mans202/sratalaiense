@@ -27,6 +27,7 @@ export default function GameModelPage() {
   const [selectedId, setSelectedId] = useState('');
   const [draft, setDraft] = useState(emptyModel);
   const [isGlobal, setIsGlobal] = useState(false);
+  const [canEdit, setCanEdit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -42,6 +43,7 @@ export default function GameModelPage() {
       const rows = (data.models || []) as Model[];
       setModels(rows);
       setIsGlobal(data.isGlobal === true);
+      setCanEdit(data.canEdit === true);
       if (data.isGlobal === true) {
         const clubsResponse = await fetch('/api/clubs', { cache: 'no-store' });
         const clubsData = await clubsResponse.json();
@@ -131,39 +133,40 @@ export default function GameModelPage() {
     <section className="game-model-toolbar" aria-label="Biblioteca de modelos">
       <label>Modelo existente
         <select value={selectedId} onChange={event => choose(event.target.value)}>
-          <option value="">Novo modelo</option>
+          {canEdit && <option value="">Novo modelo</option>}
           {models.map(model => <option key={model.id} value={model.id}>{model.name}{model.season ? ' · ' + model.season : ''}{model.club ? ' · ' + model.club.name : ''}</option>)}
         </select>
       </label>
-      <button type="button" onClick={startNew}>Criar modelo</button>
+      {canEdit && <button type="button" onClick={startNew}>Criar modelo</button>}
     </section>
     {loading && <p role="status">A carregar modelos de jogo…</p>}
     {error && <p className="game-model-error" role="alert">{error}</p>}
     {success && <p className="game-model-success" role="status">{success}</p>}
     <section className="game-model-details">
       <div className="game-model-fields">
-        <label>Nome do modelo<input value={draft.name} maxLength={120} onChange={event => setDraft(current => ({ ...current, name: event.target.value }))} placeholder="Ex.: Modelo principal 4-3-3" /></label>
-        <label>Época<input value={draft.season || ''} maxLength={30} onChange={event => setDraft(current => ({ ...current, season: event.target.value }))} placeholder="Ex.: 2026/2027" /></label>
-        {isGlobal && <label>Clube do modelo<select required value={draft.clubId} onChange={event => setDraft(current => ({ ...current, clubId: event.target.value }))}><option value="">Seleciona um clube ativo</option>{clubs.map(club => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>}
-        <label className="game-model-description">Descrição<textarea value={draft.description || ''} maxLength={3000} rows={3} onChange={event => setDraft(current => ({ ...current, description: event.target.value }))} placeholder="Contexto, identidade e objetivos do modelo…" /></label>
+        <label>Nome do modelo<input disabled={!canEdit} value={draft.name} maxLength={120} onChange={event => setDraft(current => ({ ...current, name: event.target.value }))} placeholder="Ex.: Modelo principal 4-3-3" /></label>
+        <label>Época<input disabled={!canEdit} value={draft.season || ''} maxLength={30} onChange={event => setDraft(current => ({ ...current, season: event.target.value }))} placeholder="Ex.: 2026/2027" /></label>
+        {isGlobal && <label>Clube do modelo<select disabled={!canEdit} required value={draft.clubId} onChange={event => setDraft(current => ({ ...current, clubId: event.target.value }))}><option value="">Seleciona um clube ativo</option>{clubs.map(club => <option key={club.id} value={club.id}>{club.name}</option>)}</select></label>}
+        <label className="game-model-description">Descrição<textarea disabled={!canEdit} value={draft.description || ''} maxLength={3000} rows={3} onChange={event => setDraft(current => ({ ...current, description: event.target.value }))} placeholder="Contexto, identidade e objetivos do modelo…" /></label>
       </div>
     </section>
     <div className="game-model-section-heading"><div><span className="game-model-kicker">IDENTIDADE TÁTICA</span><h2>Os seis princípios</h2></div><p>Guarda cada princípio de forma independente para o reutilizar nas estratégias dos jogos.</p></div>
     <section className="game-model-principles">
       {principleDefinitions.map(({ key, label }, index) => <article className="game-model-principle" key={key}>
         <div className="game-model-principle-heading"><span>{String(index + 1).padStart(2, '0')}</span><h3>{label}</h3></div>
-        <label>Descrição e comportamentos<textarea rows={4} maxLength={5000} value={draft.principles[key].description} onChange={event => updatePrinciple(key, 'description', event.target.value)} placeholder="Descreve os comportamentos pretendidos…" /></label>
-        <label>Pontos de treino e critérios de sucesso<textarea rows={3} maxLength={3000} value={draft.principles[key].coachingPoints} onChange={event => updatePrinciple(key, 'coachingPoints', event.target.value)} placeholder="O que observar e corrigir no treino…" /></label>
+        <label>Descrição e comportamentos<textarea disabled={!canEdit} rows={4} maxLength={5000} value={draft.principles[key].description} onChange={event => updatePrinciple(key, 'description', event.target.value)} placeholder="Descreve os comportamentos pretendidos…" /></label>
+        <label>Pontos de treino e critérios de sucesso<textarea disabled={!canEdit} rows={3} maxLength={3000} value={draft.principles[key].coachingPoints} onChange={event => updatePrinciple(key, 'coachingPoints', event.target.value)} placeholder="O que observar e corrigir no treino…" /></label>
         <details className="game-model-drawing">
           <summary>Dados do desenho tático (JSON)</summary>
-          <textarea rows={4} value={drawingText[key] ?? JSON.stringify(draft.principles[key].drawing, null, 2)} onChange={event => setDrawingText(current => ({ ...current, [key]: event.target.value }))} aria-label={'Dados do desenho tático: ' + label} />
+          <textarea disabled={!canEdit} rows={4} value={drawingText[key] ?? JSON.stringify(draft.principles[key].drawing, null, 2)} onChange={event => setDrawingText(current => ({ ...current, [key]: event.target.value }))} aria-label={'Dados do desenho tático: ' + label} />
           <small>Estrutura preparada para guardar posicionamentos, linhas, setas e zonas do quadro tático. A edição visual será integrada na fase de estratégia pré-jogo.</small>
         </details>
       </article>)}
     </section>
-    <footer className="game-model-actions">
+    {canEdit && <footer className="game-model-actions">
       <button type="button" disabled={busy || loading} onClick={save}>{busy ? 'A guardar…' : selectedId ? 'Guardar alterações' : 'Guardar novo modelo'}</button>
       {selectedId && <button type="button" className="game-model-archive" disabled={busy} onClick={archive}>Arquivar modelo</button>}
-    </footer>
+    </footer>}
+    {!canEdit && !loading && <p role="status">Modo de consulta: não tens permissões para alterar modelos de jogo.</p>}
   </main>;
 }
