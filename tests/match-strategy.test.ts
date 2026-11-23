@@ -18,6 +18,7 @@ function validStrategy(): MatchStrategy {
       defensiveSetPieces: 'Defender zona',
     },
     positions: [{ athleteId: 'athlete-1', x: 50, y: 75 }],
+    drawings: [],
   };
 }
 
