@@ -243,7 +243,7 @@ jobs:
           npx prisma migrate deploy
           # Verify the new strategy column is JSONB and the exact migration is recorded as applied.
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SRA_V053_VERIFY'
-          DO $
+          DO $v053$
           DECLARE
             strategy_type text;
           BEGIN
@@ -263,7 +263,7 @@ jobs:
             ) THEN
               RAISE EXCEPTION 'v0.53 Prisma migration is not recorded as successfully applied';
             END IF;
-          END $;
+          END $v053$;
           SELECT migration_name, finished_at
           FROM "_prisma_migrations"
           WHERE migration_name = '20261123130000_v053_match_strategy'
