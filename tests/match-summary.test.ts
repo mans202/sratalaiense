@@ -28,3 +28,34 @@ test('handles empty or unrated match records', () => {
     { minutes: 40, goals: 0, assists: 0, rating: null },
   ]).averageRating, null);
 });
+
+import { summarizeTeamMatchResults } from '../lib/match-summary';
+
+test('summarizes wins, draws, losses and goal difference for completed matches', () => {
+  assert.deepEqual(summarizeTeamMatchResults([
+    { goalsFor: 3, goalsAgainst: 1 },
+    { goalsFor: 2, goalsAgainst: 2 },
+    { goalsFor: 0, goalsAgainst: 1 },
+    { goalsFor: 1, goalsAgainst: 0 },
+  ]), {
+    games: 4,
+    wins: 2,
+    draws: 1,
+    losses: 1,
+    goalsFor: 6,
+    goalsAgainst: 4,
+    goalDifference: 2,
+  });
+});
+
+test('returns zeroed collective statistics when there are no completed matches', () => {
+  assert.deepEqual(summarizeTeamMatchResults([]), {
+    games: 0,
+    wins: 0,
+    draws: 0,
+    losses: 0,
+    goalsFor: 0,
+    goalsAgainst: 0,
+    goalDifference: 0,
+  });
+});
