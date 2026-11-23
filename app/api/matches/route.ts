@@ -4,6 +4,7 @@ import {currentUser,sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
 import {canPerformClubAction} from '../../../lib/club-permissions';
 import {parseMatch,parseMatchPlayer} from '../../../lib/match-validation';
+import {financeOriginAllowed} from '../../../lib/finance-origin';
 
 /** Authorization never depends on the multi-club rollout flag. */
 async function secureClubScope(userId:string){
