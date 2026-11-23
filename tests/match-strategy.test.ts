@@ -39,6 +39,7 @@ test('requires all six principle fields and valid unique player coordinates', ()
   assert.match(validateMatchStrategy({ ...strategy, positions: [{ athleteId: 'a', x: 101, y: 50 }] }) || '', /Coordenadas/);
   assert.match(validateMatchStrategy({ ...strategy, positions: [{ athleteId: 'athlete-1', x: 50, y: 50 }, { athleteId: 'athlete-1', x: 20, y: 20 }] }) || '', /duplicado/);
   assert.match(validateMatchStrategy({ ...strategy, startingAthleteIds: ['not-called-up'] }) || '', /titulares/);
+  assert.match(validateMatchStrategy({ ...strategy, calledUpAthleteIds: Array.from({ length: 12 }, (_, index) => 'p' + index), startingAthleteIds: Array.from({ length: 12 }, (_, index) => 'p' + index), positions: [] }) || '', /exceder 11/);
   assert.match(validateMatchStrategy({ ...strategy, positions: [{ athleteId: 'not-called-up', x: 50, y: 50 }] }) || '', /convocados/);
   assert.match(validateMatchStrategy({ ...strategy, drawings: [{ kind: 'arrow', x1: 0, y1: 0, x2: 101, y2: 50, label: '' }] }) || '', /Coordenadas do desenho/);
 });
