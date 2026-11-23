@@ -44,8 +44,10 @@ export async function GET(req:NextRequest){
  const allowedTeamIds=teams.map(t=>t.id);
  if(teamId&&!allowedTeamIds.includes(teamId))return NextResponse.json({error:'Equipa não autorizada'},{status:403});
  const matches=await prisma.match.findMany({where:{...(scope?{clubId:scope.clubId}:{}),teamId:teamId||{in:allowedTeamIds}},include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,jerseyNumber:true}}}}},orderBy:{kickoff:'desc'},take:200});
+ const canManageAnalysis=['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH'].includes(role);
+ const visibleMatches=canManageAnalysis?matches:matches.map(({collectiveReport,materialChecklist,...match})=>({...match,collectiveReport:null,materialChecklist:null}));
  const athletes=await prisma.athlete.findMany({where:{...(scope?{clubId:scope.clubId}:{}),memberships:{some:{teamId:{in:allowedTeamIds}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
- return NextResponse.json({matches,teams:teamsWithClub,athletes});
+ return NextResponse.json({matches:visibleMatches,teams:teamsWithClub,athletes,canManageAnalysis});
 }
 export async function POST(req:NextRequest){
  try{
@@ -103,6 +105,11 @@ export async function PATCH(req:NextRequest){
    return NextResponse.json({match});
   }
   if(b.action==='report'){
+   const role=scope?.role??user.role;
+   if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH'].includes(role))return NextResponse.json({error:'A análise pós-jogo está reservada à equipa técnica'},{status:403});
+   if(old.status!=='COMPLETED')return NextResponse.json({error:'Só é possível registar a análise depois de terminar o jogo'},{status:409});
+   if(!financeOriginAllowed(req))return NextResponse.json({error:'Origem não autorizada'},{status:403});
+   if(req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'JSON obrigatório'},{status:415});
    const checklist=b.materialChecklist;
    const report=b.collectiveReport;
    const keys=['offensiveOrganization','defensiveTransition','defensiveOrganization','offensiveTransition','defensiveSetPieces','offensiveSetPieces','statistics'];
