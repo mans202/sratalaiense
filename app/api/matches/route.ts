@@ -86,13 +86,17 @@ export async function PATCH(req:NextRequest){
     const model=await prisma.tacticalGameModel.findFirst({where:{id:modelId,clubId:team.clubId,isActive:true},select:{id:true}});
     if(!model)return NextResponse.json({error:'O modelo de jogo não pertence ao clube da equipa ou está arquivado'},{status:400});
    }
-   const athleteIds=(b.strategy.positions as {athleteId:string}[]).map(position=>position.athleteId);
+   const athleteIds=[...new Set([
+    ...(b.strategy.positions as {athleteId:string}[]).map(position=>position.athleteId),
+    ...(b.strategy.calledUpAthleteIds as string[]),
+    ...(b.strategy.startingAthleteIds as string[]),
+   ])];
    if(athleteIds.length){
     const [members,athletesInClub]=await Promise.all([
      prisma.teamMembership.findMany({where:{teamId:old.teamId,athleteId:{in:athleteIds}},select:{athleteId:true}}),
      prisma.athlete.findMany({where:{id:{in:athleteIds},...(team.clubId?{clubId:team.clubId}:{})},select:{id:true}}),
     ]);
-    if(new Set(members.map(member=>member.athleteId)).size!==athleteIds.length||new Set(athletesInClub.map(athlete=>athlete.id)).size!==athleteIds.length)return NextResponse.json({error:'O quadro tático contém atletas que não pertencem a esta equipa e clube'},{status:400});
+    if(new Set(members.map(member=>member.athleteId)).size!==athleteIds.length||new Set(athletesInClub.map(athlete=>athlete.id)).size!==athleteIds.length)return NextResponse.json({error:'A estratégia contém atletas que não pertencem a esta equipa e clube'},{status:400});
    }
    const match=await prisma.match.update({where:{id},data:{strategy:b.strategy}});
    return NextResponse.json({match});
