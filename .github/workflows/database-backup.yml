@@ -51,7 +51,8 @@ jobs:
         env:
           REVIEWED_SHA: ${{ inputs.release_sha }}
         run: '[[ "$REVIEWED_SHA" =~ ^[0-9a-f]{40}$ ]]'
-      - name: Checkout immutable reviewed rehearsal source
+      - id: reviewed_source
+        name: Checkout immutable reviewed rehearsal source
         if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -193,7 +194,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          test "$(git rev-parse HEAD)" = "$REVIEWED_SHA"
+          test "${{ steps.reviewed_source.outputs.commit }}" = "$REVIEWED_SHA"
           # Apply only checked-in migrations from the immutable reviewed release SHA.
           npx prisma migrate deploy
           # Verify the migration is recorded and the expected table, index and FK exist.
