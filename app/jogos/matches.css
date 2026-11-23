@@ -41,3 +41,5 @@
  .match-print-roster tr{break-inside:avoid}
  .match-print-report>div{break-inside:avoid}
 }
+
+.matches-strategy-link{display:inline-flex;align-items:center;justify-content:center;min-height:42px;margin-top:16px;padding:9px 14px;border:1px solid #c9f0d8;border-radius:9px;color:#fff;text-decoration:none;font-weight:750;width:max-content;max-width:100%}.matches-strategy-link:hover{background:#ffffff18}.matches-hero a:focus-visible{outline:3px solid #f4aa28;outline-offset:3px}

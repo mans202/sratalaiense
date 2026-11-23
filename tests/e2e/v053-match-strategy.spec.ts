@@ -1,0 +1,70 @@
+import { test, expect } from '@playwright/test';
+
+const principles = {
+  offensiveOrganization: { description: 'Criar largura e linhas de passe.', coachingPoints: 'Ocupar os corredores.' , drawing: {} },
+  defensiveTransition: { description: 'Reagir à perda.', coachingPoints: 'Pressão imediata.', drawing: {} },
+  defensiveOrganization: { description: 'Fechar o corredor central.', coachingPoints: 'Manter compactação.', drawing: {} },
+  offensiveTransition: { description: 'Progredir rapidamente.', coachingPoints: 'Atacar espaço livre.', drawing: {} },
+  offensiveSetPieces: { description: 'Atacar primeiro poste.', coachingPoints: 'Tempos de entrada.', drawing: {} },
+  defensiveSetPieces: { description: 'Defender zona.', coachingPoints: 'Atacar a bola.', drawing: {} },
+};
+
+test.describe('v0.53 — preparação e estratégia de jogo', () => {
+  test('importa o modelo, monta titulares, desenha uma seta e guarda estratégia e convocatória', async ({ page }) => {
+    test.setTimeout(90000);
+    let savedStrategy: any = null;
+    const playerUpdates: any[] = [];
+    const matchPayload = {
+      matches: [{
+        id: 'match-v053', teamId: 'team-v053', opponent: 'Adversário E2E',
+        kickoff: '2026-11-30T15:00:00.000Z', status: 'SCHEDULED', strategy: null, players: [],
+        team: { id: 'team-v053', name: 'Sub-15', season: '2026/2027' },
+      }],
+      teams: [{ id: 'team-v053', clubId: 'club-v053', name: 'Sub-15', season: '2026/2027', clubName: 'Clube E2E' }],
+      athletes: [{ id: 'athlete-v053', name: 'Atleta Teste', jerseyNumber: 7, memberships: [{ teamId: 'team-v053' }] }],
+    };
+
+    await page.goto('/__test__/session?role=COORDINATOR');
+    await page.route('**/api/matches', async route => {
+      if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(matchPayload) });
+      const body = route.request().postDataJSON();
+      if (body.action === 'strategy') savedStrategy = body.strategy;
+      if (body.action === 'player') playerUpdates.push(body);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ match: { id: 'match-v053' }, player: body }) });
+    });
+    await page.route('**/api/admin/game-models', route => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ models: [{ id: 'model-v053', clubId: 'club-v053', name: 'Modelo 4-3-3', season: '2026/2027', principles }], isGlobal: false, canEdit: true }),
+    }));
+
+    await page.goto('/jogos/estrategia');
+    await expect(page.getByRole('heading', { name: 'Estratégia de jogo' })).toBeVisible();
+    await page.getByLabel('Modelo de Jogo').selectOption('model-v053');
+    await expect(page.locator('.strategy-principles textarea').first()).toHaveValue('Criar largura e linhas de passe.\n\nOcupar os corredores.');
+
+    const row = page.locator('.strategy-roster-row').first();
+    await row.getByRole('checkbox').nth(0).check();
+    await row.getByRole('checkbox').nth(1).check();
+    await page.getByRole('button', { name: 'Aplicar aos titulares' }).click();
+
+    await page.getByRole('button', { name: 'Adicionar seta tática' }).click();
+    const pitch = page.locator('.strategy-pitch');
+    await pitch.click({ position: { x: 30, y: 60 } });
+    await pitch.click({ position: { x: 130, y: 180 } });
+    await expect(page.getByText('Seta tática adicionada. Guarda a estratégia para a manter.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Guardar estratégia e convocatória' }).click();
+    await expect(page.getByText('Estratégia, posicionamentos e convocatória guardados.')).toBeVisible();
+    expect(savedStrategy).toMatchObject({
+      tacticalGameModelId: 'model-v053',
+      formation: '4-3-3',
+      calledUpAthleteIds: ['athlete-v053'],
+      startingAthleteIds: ['athlete-v053'],
+    });
+    expect(savedStrategy.principles.offensiveOrganization).toContain('Criar largura');
+    expect(savedStrategy.positions).toHaveLength(1);
+    expect(savedStrategy.drawings).toHaveLength(1);
+    expect(playerUpdates).toHaveLength(1);
+    expect(playerUpdates[0]).toMatchObject({ athleteId: 'athlete-v053', calledUp: true, starter: false });
+  });
+});

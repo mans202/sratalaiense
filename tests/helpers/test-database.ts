@@ -56,6 +56,8 @@ export async function createTestDatabase() {
   await client.query(await readFile('prisma/migrations/20261114153000_v0501_evaluation_club_backfill/migration.sql', 'utf8'));
   // v0.52 tactical game model table is required by the API E2E suite.
   await client.query(await readFile('prisma/migrations/20261122120000_v052_tactical_game_models/migration.sql', 'utf8'));
+  // v0.53 match strategy JSON must exist before Prisma reads Match in E2E.
+  await client.query(await readFile('prisma/migrations/20261123130000_v053_match_strategy/migration.sql', 'utf8'));
   const migrationSnapshot = await client.query(
     `SELECT a.title,a.body,a.status,a."publishedAt",n."readAt",to_char(a."publishedAt",'YYYY-MM-DD HH24:MI') AS published_civil,to_char(n."readAt",'YYYY-MM-DD HH24:MI') AS read_civil,(SELECT count(*) FROM "EmailDelivery") AS emails FROM "Announcement" a JOIN "Notification" n ON n."announcementId"=a.id WHERE a.id='legacy-notice'`,
   );

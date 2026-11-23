@@ -4,6 +4,7 @@ import {currentUser,sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
 import {canPerformClubAction} from '../../../lib/club-permissions';
 import {parseMatch,parseMatchPlayer} from '../../../lib/match-validation';
+import {financeOriginAllowed} from '../../../lib/finance-origin';
 
 /** Authorization never depends on the multi-club rollout flag. */
 async function secureClubScope(userId:string){
@@ -69,6 +70,38 @@ export async function PATCH(req:NextRequest){
   const old=id?await prisma.match.findUnique({where:{id}}):null;
   if(!old||(scope&&old.clubId!==scope.clubId))return NextResponse.json({error:'Jogo não encontrado'},{status:404});
   if(!await access(old.teamId,true))return NextResponse.json({error:'Acesso negado'},{status:403});
+  if(b.action==='strategy'){
+   if(old.status==='COMPLETED'||old.status==='CANCELLED')return NextResponse.json({error:'Não é possível alterar a estratégia de um jogo terminado ou cancelado'},{status:409});
+   if(!financeOriginAllowed(req))return NextResponse.json({error:'Origem não autorizada'},{status:403});
+   if(req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'JSON obrigatório'},{status:415});
+   const role=scope?.role??user.role;
+   if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH'].includes(role))return NextResponse.json({error:'Sem permissão para editar a estratégia deste jogo'},{status:403});
+   const {validateMatchStrategy}=await import('../../../lib/match-strategy');
+   const validation=validateMatchStrategy(b.strategy);
+   if(validation)return NextResponse.json({error:validation},{status:400});
+   const team=await prisma.team.findFirst({where:{id:old.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true}});
+   if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
+   const modelId=b.strategy.tacticalGameModelId;
+   if(modelId){
+    if(!team.clubId)return NextResponse.json({error:'A equipa ainda não está associada a um clube'},{status:400});
+    const model=await prisma.tacticalGameModel.findFirst({where:{id:modelId,clubId:team.clubId,isActive:true},select:{id:true}});
+    if(!model)return NextResponse.json({error:'O modelo de jogo não pertence ao clube da equipa ou está arquivado'},{status:400});
+   }
+   const athleteIds=[...new Set([
+    ...(b.strategy.positions as {athleteId:string}[]).map(position=>position.athleteId),
+    ...(b.strategy.calledUpAthleteIds as string[]),
+    ...(b.strategy.startingAthleteIds as string[]),
+   ])];
+   if(athleteIds.length){
+    const [members,athletesInClub]=await Promise.all([
+     prisma.teamMembership.findMany({where:{teamId:old.teamId,athleteId:{in:athleteIds}},select:{athleteId:true}}),
+     prisma.athlete.findMany({where:{id:{in:athleteIds},...(team.clubId?{clubId:team.clubId}:{})},select:{id:true}}),
+    ]);
+    if(new Set(members.map(member=>member.athleteId)).size!==athleteIds.length||new Set(athletesInClub.map(athlete=>athlete.id)).size!==athleteIds.length)return NextResponse.json({error:'A estratégia contém atletas que não pertencem a esta equipa e clube'},{status:400});
+   }
+   const match=await prisma.match.update({where:{id},data:{strategy:b.strategy}});
+   return NextResponse.json({match});
+  }
   if(b.action==='report'){
    const checklist=b.materialChecklist;
    const report=b.collectiveReport;
