@@ -1,0 +1,160 @@
+name: SRA v0.52 protected production migration
+run-name: SRA v0.52 production migration — ${{ inputs.release_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: "Exact merged main SHA for v0.52"
+        required: true
+        type: string
+      rehearsal_sha:
+        description: "Exact source SHA used in the successful isolated v0.52 rehearsal"
+        required: true
+        type: string
+      backup_run_id:
+        description: "Successful encrypted backup and isolated migration rehearsal run ID"
+        required: true
+        type: string
+      backup_head_sha:
+        description: "Exact main SHA that produced the backup/rehearsal run"
+        required: true
+        type: string
+      confirmation:
+        description: "Type APPLY_V052_PRODUCTION"
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: sra-v052-production-migration
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V052_PRODUCTION' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: production-db
+    steps:
+      - name: Validate exact release, rehearsal run and encrypted backup artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          REHEARSAL_SHA: ${{ inputs.rehearsal_sha }}
+          BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+          BACKUP_HEAD_SHA: ${{ inputs.backup_head_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$REHEARSAL_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$BACKUP_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$BACKUP_RUN_ID" =~ ^[0-9]+$ ]]
+          test "$RELEASE_SHA" = "$GITHUB_SHA"
+          node --input-type=module <<'JS'
+          const headers = { authorization: `Bearer ${process.env.GH_TOKEN}`, accept: 'application/vnd.github+json' };
+          const base = 'https://api.github.com/repos/mans202/sratalaiense';
+          const runResponse = await fetch(base + '/actions/runs/' + process.env.BACKUP_RUN_ID, { headers });
+          if (!runResponse.ok) throw new Error('Approved v0.52 rehearsal run unavailable');
+          const run = await runResponse.json();
+          if (run.event !== 'workflow_dispatch' || run.head_branch !== 'main' ||
+              run.head_sha !== process.env.BACKUP_HEAD_SHA || run.conclusion !== 'success' ||
+              run.path !== '.github/workflows/database-backup.yml') {
+            throw new Error('A matching successful main-branch backup/rehearsal run is required');
+          }
+          const response = await fetch(base + '/actions/runs/' + process.env.BACKUP_RUN_ID + '/artifacts', { headers });
+          if (!response.ok) throw new Error('Backup artifacts unavailable');
+          const artifacts = (await response.json()).artifacts || [];
+          const name = 'sra-pg-encrypted-' + process.env.BACKUP_RUN_ID;
+          if (!artifacts.some(a => a.name === name && !a.expired && a.size_in_bytes > 0)) {
+            throw new Error('Required encrypted PostgreSQL recovery artifact missing or expired');
+          }
+          JS
+      - name: Check out exact merged production release
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.release_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out exact rehearsed source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.rehearsal_sha }}
+          path: rehearsal-source
+          persist-credentials: false
+      - name: Confirm production and rehearsed migration SQL are byte-identical
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ inputs.release_sha }}"
+          cmp rehearsal-source/prisma/migrations/20261122120000_v052_tactical_game_models/migration.sql prisma/migrations/20261122120000_v052_tactical_game_models/migration.sql
+          sha256sum prisma/migrations/20261122120000_v052_tactical_game_models/migration.sql
+      - name: Download encrypted recovery artifact from successful rehearsal
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: sra-pg-encrypted-${{ inputs.backup_run_id }}
+          path: backup-evidence
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.backup_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify encrypted backup checksum and isolated v0.52 rehearsal marker
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s backup-evidence/backup/sra.dump.gpg
+          (cd backup-evidence/backup && sha256sum --check SHA256SUMS)
+          grep -F "Exact v0.52 migration deployed successfully on isolated PostgreSQL 17 restore from backup." backup-evidence/backup/V052_MIGRATION_REHEARSAL_VERIFIED.txt
+      - name: Install reviewed dependencies
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Preflight production migration ledger — no unrelated pending migrations
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" || { echo "::error::PRODUCTION_DATABASE_URL missing in production-db"; exit 1; }
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import { PrismaClient } from '@prisma/client';
+          const target = '20261122120000_v052_tactical_game_models';
+          const dirs = fs.readdirSync('prisma/migrations', { withFileTypes: true }).filter(x => x.isDirectory()).map(x => x.name);
+          const prisma = new PrismaClient();
+          try {
+            const rows = await prisma.$queryRawUnsafe('SELECT migration_name, finished_at, rolled_back_at FROM "_prisma_migrations"');
+            for (const name of dirs) {
+              const row = rows.find(x => x.migration_name === name);
+              if (name === target) {
+                if (row && (!row.finished_at || row.rolled_back_at)) throw new Error('v0.52 migration has an incomplete or rolled-back ledger entry; stop for investigation');
+              } else if (!row || !row.finished_at || row.rolled_back_at) {
+                throw new Error('Unrelated migration is pending or failed: ' + name);
+              }
+            }
+            console.log('Preflight passed: no unrelated pending migrations; v0.52 is pending or already complete.');
+          } finally { await prisma.$disconnect(); }
+          JS
+      - name: Apply pending reviewed migrations and verify v0.52 schema
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx prisma migrate deploy
+          node --input-type=module <<'JS'
+          import { PrismaClient } from '@prisma/client';
+          const prisma = new PrismaClient();
+          try {
+            const [table] = await prisma.$queryRawUnsafe(`SELECT to_regclass('"TacticalGameModel"')::text AS name`);
+            const [index] = await prisma.$queryRawUnsafe(`SELECT to_regclass('"TacticalGameModel_clubId_isActive_updatedAt_idx"')::text AS name`);
+            const [fk] = await prisma.$queryRawUnsafe(`SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'TacticalGameModel_clubId_fkey' AND conrelid = '"TacticalGameModel"'::regclass) AS present`);
+            const [migration] = await prisma.$queryRawUnsafe(`SELECT count(*)::int AS count FROM "_prisma_migrations" WHERE migration_name = '20261122120000_v052_tactical_game_models' AND finished_at IS NOT NULL AND rolled_back_at IS NULL`);
+            if (!table?.name || !index?.name || !fk?.present || migration?.count !== 1) {
+              throw new Error('Production v0.52 verification failed: table, index, Club FK or migration ledger missing');
+            }
+            console.log('Production v0.52 verified: TacticalGameModel table, index, Club FK and completed Prisma migration ledger.');
+          } finally { await prisma.$disconnect(); }
+          JS
