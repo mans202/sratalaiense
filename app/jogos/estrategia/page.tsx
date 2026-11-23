@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import './strategy.css';
 
 type Team = { id: string; name: string; season: string; clubName: string };
@@ -10,7 +10,8 @@ type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensive
 type Principle = { description: string; coachingPoints: string; drawing?: Record<string, unknown> };
 type Model = { id: string; clubId: string; name: string; season: string | null; principles: Record<PrincipleKey, Principle> };
 type Position = { athleteId: string; x: number; y: number };
-type Strategy = { tacticalGameModelId: string | null; formation: string; notes: string; principles: Record<PrincipleKey, string>; calledUpAthleteIds: string[]; startingAthleteIds: string[]; positions: Position[] };
+type Drawing = { kind: 'arrow' | 'line'; x1: number; y1: number; x2: number; y2: number; label: string };
+type Strategy = { tacticalGameModelId: string | null; formation: string; notes: string; principles: Record<PrincipleKey, string>; calledUpAthleteIds: string[]; startingAthleteIds: string[]; positions: Position[]; drawings: Drawing[] };
 type Match = { id: string; teamId: string; opponent: string; kickoff: string; status: string; strategy: Strategy | null; players: Player[]; team: Team };
 const definitions: { key: PrincipleKey; label: string }[] = [
   { key: 'offensiveOrganization', label: 'Organização ofensiva' },
@@ -21,7 +22,7 @@ const definitions: { key: PrincipleKey; label: string }[] = [
   { key: 'defensiveSetPieces', label: 'Bolas paradas defensivas' },
 ];
 const blankPrinciples = (): Record<PrincipleKey, string> => Object.fromEntries(definitions.map(item => [item.key, ''])) as Record<PrincipleKey, string>;
-const blankStrategy = (): Strategy => ({ tacticalGameModelId: null, formation: '4-3-3', notes: '', principles: blankPrinciples(), calledUpAthleteIds: [], startingAthleteIds: [], positions: [] });
+const blankStrategy = (): Strategy => ({ tacticalGameModelId: null, formation: '4-3-3', notes: '', principles: blankPrinciples(), calledUpAthleteIds: [], startingAthleteIds: [], positions: [], drawings: [] });
 async function readJson(response: Response): Promise<any> {
   const raw = await response.text();
   try { return JSON.parse(raw); } catch { throw new Error('Resposta inválida do servidor (HTTP ' + response.status + ').'); }
@@ -37,6 +38,8 @@ export default function MatchStrategyPage() {
   const [calledUp, setCalledUp] = useState<string[]>([]);
   const [starters, setStarters] = useState<string[]>([]);
   const [selectedAthlete, setSelectedAthlete] = useState('');
+  const [drawingMode, setDrawingMode] = useState(false);
+  const [pendingStart, setPendingStart] = useState<{ x: number; y: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -83,7 +86,7 @@ export default function MatchStrategyPage() {
     setStrategy(next?.strategy || blankStrategy());
     setCalledUp(next?.strategy?.calledUpAthleteIds || next?.players.filter(player => player.calledUp).map(player => player.athleteId) || []);
     setStarters(next?.strategy?.startingAthleteIds || []);
-    setSelectedAthlete('');
+    setSelectedAthlete(''); setDrawingMode(false); setPendingStart(null);
   }
   function chooseModel(id: string) {
     const model = models.find(item => item.id === id);
@@ -108,6 +111,23 @@ export default function MatchStrategyPage() {
     const y = Math.round(((event.clientY - rect.top) / rect.height) * 100);
     setStrategy(current => ({ ...current, positions: [...current.positions.filter(item => item.athleteId !== athleteId), { athleteId, x: Math.min(100, Math.max(0, x)), y: Math.min(100, Math.max(0, y)) }] }));
     setSelectedAthlete(athleteId);
+  }
+  function drawOnField(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!drawingMode) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const point = { x: Math.round(((event.clientX - rect.left) / rect.width) * 100), y: Math.round(((event.clientY - rect.top) / rect.height) * 100) };
+    const bounded = { x: Math.min(100, Math.max(0, point.x)), y: Math.min(100, Math.max(0, point.y)) };
+    if (!pendingStart) {
+      setPendingStart(bounded);
+      setMessage('Ponto inicial definido. Toca no destino para concluir a seta.');
+      return;
+    }
+    setStrategy(current => ({ ...current, drawings: [...current.drawings, { kind: 'arrow', x1: pendingStart.x, y1: pendingStart.y, x2: bounded.x, y2: bounded.y, label: '' }] }));
+    setPendingStart(null); setDrawingMode(false); setMessage('Seta tática adicionada. Guarda a estratégia para a manter.');
+  }
+  function clearDrawings() {
+    setStrategy(current => ({ ...current, drawings: [] }));
+    setPendingStart(null); setDrawingMode(false);
   }
   function movePlayer(id: string, event: KeyboardEvent<HTMLButtonElement>) {
     const delta = event.shiftKey ? 5 : 2;
@@ -172,11 +192,20 @@ export default function MatchStrategyPage() {
       <div className="strategy-layout">
         <section className="strategy-panel">
           <div className="strategy-heading"><div><span>QUADRO TÁTICO</span><h2>{current?.team.name} · {current?.opponent}</h2></div><small>Arrasta os atletas para ajustar posições. Usa as setas do teclado para afinar.</small></div>
-          <div className="strategy-pitch" onDragOver={event => event.preventDefault()} onDrop={dropPlayer} aria-label="Campo tático. Arrasta os atletas convocados para definir posições.">
+          <div className="strategy-drawing-tools">
+            <button type="button" className={drawingMode ? 'is-active' : ''} onClick={() => { setDrawingMode(value => !value); setPendingStart(null); setMessage(drawingMode ? 'Modo de desenho terminado.' : 'Toca no campo para marcar o início e o destino da seta.'); }}>{drawingMode ? 'Cancelar seta' : 'Adicionar seta tática'}</button>
+            <button type="button" className="strategy-clear-drawings" disabled={!strategy.drawings.length} onClick={clearDrawings}>Limpar desenhos</button>
+          </div>
+          <div className="strategy-pitch" style={{ touchAction: drawingMode ? 'none' : 'pan-y', cursor: drawingMode ? 'crosshair' : 'default' }} onPointerDown={drawOnField} onDragOver={event => event.preventDefault()} onDrop={dropPlayer} aria-label="Campo tático. Arrasta os atletas convocados ou desenha setas táticas com dois toques.">
             <div className="pitch-halfway"/><div className="pitch-circle"/><div className="pitch-box pitch-box-top"/><div className="pitch-box pitch-box-bottom"/>
+            <svg className="strategy-drawing-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs><marker id="strategy-arrowhead" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0 L5 2.5 L0 5 Z" fill="#fff"/></marker></defs>
+              {strategy.drawings.map((drawing, index) => <line key={index} x1={drawing.x1} y1={drawing.y1} x2={drawing.x2} y2={drawing.y2} stroke="#fff" strokeWidth="0.8" strokeDasharray={drawing.kind === 'line' ? '2 1' : undefined} markerEnd={drawing.kind === 'arrow' ? 'url(#strategy-arrowhead)' : undefined}/>)}
+              {pendingStart && <circle cx={pendingStart.x} cy={pendingStart.y} r="1.8" fill="#f5b301" stroke="#fff" strokeWidth=".5"/>}
+            </svg>
             {roster.filter(athlete => calledUp.includes(athlete.id)).map((athlete, index) => {
               const position = positionFor(athlete.id, index);
-              return <button key={athlete.id} type="button" draggable onDragStart={event => event.dataTransfer.setData('text/athlete-id', athlete.id)} onKeyDown={event => movePlayer(athlete.id, event)} onClick={() => setSelectedAthlete(athlete.id)} className={'strategy-player'+(selectedAthlete === athlete.id ? ' is-selected' : '')+(starters.includes(athlete.id) ? ' is-starter' : '')} style={{ left: position.x + '%', top: position.y + '%' }} aria-label={athlete.name + ', posição ' + position.x + ', ' + position.y + '. Usa as setas para mover.'} title={athlete.name}>{athlete.jerseyNumber ?? index + 1}<span>{athlete.name.split(' ')[0]}</span></button>;
+              return <button key={athlete.id} type="button" draggable onPointerDown={event => event.stopPropagation()} onDragStart={event => event.dataTransfer.setData('text/athlete-id', athlete.id)} onKeyDown={event => movePlayer(athlete.id, event)} onClick={() => setSelectedAthlete(athlete.id)} className={'strategy-player'+(selectedAthlete === athlete.id ? ' is-selected' : '')+(starters.includes(athlete.id) ? ' is-starter' : '')} style={{ left: position.x + '%', top: position.y + '%' }} aria-label={athlete.name + ', posição ' + position.x + ', ' + position.y + '. Usa as setas para mover.'} title={athlete.name}>{athlete.jerseyNumber ?? index + 1}<span>{athlete.name.split(' ')[0]}</span></button>;
             })}
           </div>
           <p className="strategy-hint">Campo orientado na vertical. Seleciona um atleta e usa as setas ← ↑ → ↓ para ajustar a posição (Shift para movimentos maiores).</p>
