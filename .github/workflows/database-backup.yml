@@ -18,6 +18,10 @@ on:
         description: 'Rehearse exact reviewed v0.52 Prisma migrations on the isolated production restore only'
         type: boolean
         default: false
+      rehearse_v053:
+        description: 'Rehearse exact reviewed v0.53 Prisma migration on the isolated production restore only'
+        type: boolean
+        default: false
   schedule:
     - cron: '15 3 * * *'
 permissions:
@@ -46,25 +50,25 @@ jobs:
           --health-retries 12
     steps:
       - name: Validate immutable rehearsal SHA
-        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true
+        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true
         shell: bash
         env:
           REVIEWED_SHA: ${{ inputs.release_sha }}
         run: '[[ "$REVIEWED_SHA" =~ ^[0-9a-f]{40}$ ]]'
       - id: reviewed_source
         name: Checkout immutable reviewed rehearsal source
-        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true
+        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ inputs.release_sha }}
           persist-credentials: false
       - name: Set up reviewed Node runtime without production credentials
-        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true
+        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - name: Install reviewed dependencies without production credentials
-        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true
+        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true
         env:
           DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
         run: npm ci --no-audit --no-fund
@@ -225,6 +229,49 @@ jobs:
           SRA_V052_VERIFY
           test "$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM \"_prisma_migrations\" WHERE migration_name='20261122120000_v052_tactical_game_models' AND finished_at IS NOT NULL AND rolled_back_at IS NULL;")" = "1"
           printf 'Exact v0.52 migration deployed successfully on isolated PostgreSQL 17 restore from backup. Table, index, Club FK and Prisma migration ledger verified.\\n' > backup/V052_MIGRATION_REHEARSAL_VERIFIED.txt
+      - name: Rehearse exact v0.53 Prisma migration on isolated restored production copy
+        if: inputs.rehearse_v053 == true
+        env:
+          DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
+          REVIEWED_SHA: ${{ inputs.release_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "${#REVIEWED_SHA}" -eq 40
+          # Apply only the checked-in migrations from the immutable reviewed v0.53 commit.
+          npx prisma migrate deploy
+          # Verify the new strategy column is JSONB and the exact migration is recorded as applied.
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SRA_V053_VERIFY'
+          DO $
+          DECLARE
+            strategy_type text;
+          BEGIN
+            SELECT data_type INTO strategy_type
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'Match'
+              AND column_name = 'strategy';
+            IF strategy_type IS DISTINCT FROM 'jsonb' THEN
+              RAISE EXCEPTION 'v0.53 Match.strategy must exist as JSONB; found %', strategy_type;
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM "_prisma_migrations"
+              WHERE migration_name = '20261123130000_v053_match_strategy'
+                AND finished_at IS NOT NULL
+                AND rolled_back_at IS NULL
+            ) THEN
+              RAISE EXCEPTION 'v0.53 Prisma migration is not recorded as successfully applied';
+            END IF;
+          END $;
+          SELECT migration_name, finished_at
+          FROM "_prisma_migrations"
+          WHERE migration_name = '20261123130000_v053_match_strategy'
+            AND finished_at IS NOT NULL
+            AND rolled_back_at IS NULL;
+          SRA_V053_VERIFY
+          test "$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM \"_prisma_migrations\" WHERE migration_name='20261123130000_v053_match_strategy' AND finished_at IS NOT NULL AND rolled_back_at IS NULL;")" = "1"
+          printf 'Exact v0.53 migration deployed successfully on isolated PostgreSQL 17 restore. Match.strategy exists as JSONB and Prisma migration ledger is verified.\\n' > backup/V053_MIGRATION_REHEARSAL_VERIFIED.txt
       - name: Upload encrypted recovery artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
