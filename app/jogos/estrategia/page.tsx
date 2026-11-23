@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import './strategy.css';
 
-type Team = { id: string; name: string; season: string; clubName: string };
+type Team = { id: string; name: string; season: string; clubId: string | null; clubName: string };
 type Athlete = { id: string; name: string; jerseyNumber: number | null; memberships: { teamId: string }[] };
 type Player = { athleteId: string; calledUp: boolean; starter: boolean; played: boolean; minutes: number; goals: number; assists: number; rating: number | null; notes: string | null };
 type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensiveOrganization' | 'offensiveTransition' | 'offensiveSetPieces' | 'defensiveSetPieces';
@@ -31,6 +31,7 @@ function errorText(data: any, fallback: string) { return typeof data?.error === 
 
 export default function MatchStrategyPage() {
   const [matches, setMatches] = useState<Match[]>([]);
+  const [teams, setTeams] = useState<Team[]>([]);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [models, setModels] = useState<Model[]>([]);
   const [matchId, setMatchId] = useState('');
@@ -48,6 +49,8 @@ export default function MatchStrategyPage() {
   const current = matches.find(match => match.id === matchId) || null;
   const roster = useMemo(() => athletes.filter(athlete => athlete.memberships.some(item => item.teamId === current?.teamId)), [athletes, current?.teamId]);
   const selectedModel = models.find(model => model.id === strategy.tacticalGameModelId) || null;
+  const currentTeam = teams.find(team => team.id === current?.teamId) || null;
+  const availableModels = models.filter(model => !!currentTeam?.clubId && model.clubId === currentTeam.clubId);
 
   useEffect(() => {
     let active = true;
@@ -64,6 +67,7 @@ export default function MatchStrategyPage() {
         if (!active) return;
         const rows = (matchData.matches || []) as Match[];
         setMatches(rows);
+        setTeams((matchData.teams || []) as Team[]);
         setAthletes((matchData.athletes || []) as Athlete[]);
         setModels((modelData.models || []) as Model[]);
         const first = rows.find(item => item.status !== 'COMPLETED' && item.status !== 'CANCELLED') || rows[0];
@@ -185,7 +189,7 @@ export default function MatchStrategyPage() {
     {!!matches.length && <>
       <section className="strategy-panel strategy-toolbar">
         <label>Jogo<select value={matchId} onChange={event => chooseMatch(event.target.value)}>{matches.map(match => <option key={match.id} value={match.id}>{match.team.name} · {match.opponent} · {new Date(match.kickoff).toLocaleDateString('pt-PT')}</option>)}</select></label>
-        <label>Modelo de Jogo<select value={strategy.tacticalGameModelId || ''} onChange={event => chooseModel(event.target.value)}><option value="">Sem modelo associado</option>{models.map(model => <option key={model.id} value={model.id}>{model.name}{model.season ? ' · ' + model.season : ''}</option>)}</select></label>
+        <label>Modelo de Jogo<select value={strategy.tacticalGameModelId || ''} onChange={event => chooseModel(event.target.value)}><option value="">Sem modelo associado</option>{availableModels.map(model => <option key={model.id} value={model.id}>{model.name}{model.season ? ' · ' + model.season : ''}</option>)}</select></label>
         <label>Sistema tático<select value={strategy.formation} onChange={event => setStrategy(current => ({ ...current, formation: event.target.value }))}>{['4-3-3','4-4-2','4-2-3-1','3-5-2','3-4-3','4-1-4-1','5-3-2'].map(value => <option key={value}>{value}</option>)}</select></label>
       </section>
       {current?.status === 'COMPLETED' && <p className="strategy-warning" role="status">Este jogo já terminou. A estratégia está disponível apenas para consulta nesta fase.</p>}
