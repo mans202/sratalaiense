@@ -37,6 +37,8 @@ test('requires all six principle fields and valid unique player coordinates', ()
   assert.match(validateMatchStrategy(incomplete) || '', /princípio/);
   assert.match(validateMatchStrategy({ ...strategy, positions: [{ athleteId: 'a', x: 101, y: 50 }] }) || '', /Coordenadas/);
   assert.match(validateMatchStrategy({ ...strategy, positions: [{ athleteId: 'a', x: 50, y: 50 }, { athleteId: 'a', x: 20, y: 20 }] }) || '', /duplicado/);
+  assert.match(validateMatchStrategy({ ...strategy, startingAthleteIds: ['not-called-up'] }) || '', /titulares/);
+  assert.match(validateMatchStrategy({ ...strategy, positions: [{ athleteId: 'not-called-up', x: 50, y: 50 }] }) || '', /convocados/);
 });
 
 test('moves a player position, clamps pitch boundaries and replaces the old coordinate', () => {
