@@ -111,7 +111,7 @@ export default function MatchStrategyPage() {
   }
   function movePlayer(id: string, event: KeyboardEvent<HTMLButtonElement>) {
     const delta = event.shiftKey ? 5 : 2;
-    const movement = event.key === 'ArrowLeft' ? [-delta, 0] : event.key === 'ArrowRight' ? [delta, 0] : event.key === 'ArrowUp' ? [0, -delta] : event.key === 'ArrowDown' ? [0, delta] : null;
+    const movement: [number, number] | null = event.key === 'ArrowLeft' ? [-delta, 0] : event.key === 'ArrowRight' ? [delta, 0] : event.key === 'ArrowUp' ? [0, -delta] : event.key === 'ArrowDown' ? [0, delta] : null;
     if (!movement) return;
     event.preventDefault();
     const existing = strategy.positions.find(item => item.athleteId === id) || { athleteId: id, x: 50, y: 75 };
