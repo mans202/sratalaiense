@@ -39,7 +39,7 @@ test.describe('v0.54 — pós-jogo e estatísticas', () => {
     await page.goto('/jogos');
     await expect(page.getByText('Vitórias')).toBeVisible();
     await expect(page.getByText('Golos marcados')).toBeVisible();
-    await expect(page.getByText('Convocatórias')).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Convocatórias' })).toBeVisible();
     await expect(page.getByText('Atleta Teste')).toBeVisible();
     await page.getByRole('button', { name: /Adversário v0\.54/ }).click();
     await expect(page.getByRole('heading', { name: /Ficha e relatório coletivo/ })).toBeVisible();
