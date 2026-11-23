@@ -144,6 +144,21 @@ export default function MatchStrategyPage() {
     setStrategy(current => ({ ...current, positions: [...current.positions.filter(item => item.athleteId !== id), { athleteId: id, x, y }] }));
     setSelectedAthlete(id);
   }
+  function applyFormation(formation: string) {
+    const lines = [1, ...formation.split('-').map(Number)];
+    const startersInRoster = roster.filter(athlete => starters.includes(athlete.id)).slice(0, 11);
+    const yRows = lines.map((_, index) => 92 - (index * (74 / Math.max(1, lines.length - 1))));
+    let cursor = 0;
+    const positions: Position[] = [];
+    lines.forEach((count, rowIndex) => {
+      for (let slot = 0; slot < count && cursor < startersInRoster.length; slot += 1) {
+        positions.push({ athleteId: startersInRoster[cursor].id, x: Math.round(((slot + 1) / (count + 1)) * 100), y: Math.round(yRows[rowIndex]) });
+        cursor += 1;
+      }
+    });
+    setStrategy(current => ({ ...current, formation, positions: [...current.positions.filter(position => !starters.includes(position.athleteId)), ...positions] }));
+    setMessage(startersInRoster.length ? 'Sistema aplicado aos titulares. Ajusta as posições no campo e guarda.' : 'Sistema tático selecionado. Marca os titulares para aplicar automaticamente as posições.');
+  }
   function positionFor(id: string, index: number): Position {
     return strategy.positions.find(item => item.athleteId === id) || { athleteId: id, x: 50, y: Math.min(92, 12 + index * 7) };
   }
@@ -191,6 +206,7 @@ export default function MatchStrategyPage() {
         <label>Jogo<select value={matchId} onChange={event => chooseMatch(event.target.value)}>{matches.map(match => <option key={match.id} value={match.id}>{match.team.name} · {match.opponent} · {new Date(match.kickoff).toLocaleDateString('pt-PT')}</option>)}</select></label>
         <label>Modelo de Jogo<select value={strategy.tacticalGameModelId || ''} onChange={event => chooseModel(event.target.value)}><option value="">Sem modelo associado</option>{availableModels.map(model => <option key={model.id} value={model.id}>{model.name}{model.season ? ' · ' + model.season : ''}</option>)}</select></label>
         <label>Sistema tático<select value={strategy.formation} onChange={event => setStrategy(current => ({ ...current, formation: event.target.value }))}>{['4-3-3','4-4-2','4-2-3-1','3-5-2','3-4-3','4-1-4-1','5-3-2'].map(value => <option key={value}>{value}</option>)}</select></label>
+        <button type="button" className="strategy-apply-formation" onClick={() => applyFormation(strategy.formation)}>Aplicar aos titulares</button>
       </section>
       {current?.status === 'COMPLETED' && <p className="strategy-warning" role="status">Este jogo já terminou. A estratégia está disponível apenas para consulta nesta fase.</p>}
       <div className="strategy-layout">
