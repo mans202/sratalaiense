@@ -59,3 +59,19 @@ test('returns zeroed collective statistics when there are no completed matches',
     goalDifference: 0,
   });
 });
+
+test('does not count completed records without a valid score as draws', () => {
+  assert.deepEqual(summarizeTeamMatchResults([
+    { goalsFor: 1, goalsAgainst: 0 },
+    { goalsFor: null, goalsAgainst: null },
+    { goalsFor: 2, goalsAgainst: null },
+  ]), {
+    games: 1,
+    wins: 1,
+    draws: 0,
+    losses: 0,
+    goalsFor: 1,
+    goalsAgainst: 0,
+    goalDifference: 1,
+  });
+});
