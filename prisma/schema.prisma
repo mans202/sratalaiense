@@ -226,6 +226,7 @@ model Match {
   notes String? @db.Text
   materialChecklist Json?
   collectiveReport Json?
+  strategy Json?
   players MatchPlayerStat[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
