@@ -7,6 +7,8 @@ function validStrategy(): MatchStrategy {
     tacticalGameModelId: 'model-1',
     formation: '4-3-3',
     notes: 'Pressão alta após perda',
+    calledUpAthleteIds: ['athlete-1'],
+    startingAthleteIds: ['athlete-1'],
     principles: {
       offensiveOrganization: 'Criar largura',
       defensiveTransition: 'Reagir à perda',
