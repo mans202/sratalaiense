@@ -104,7 +104,12 @@ export default function MatchStrategyPage() {
     const next = calledUp.includes(id) ? calledUp.filter(item => item !== id) : [...calledUp, id];
     const nextStarters = starters.filter(item => next.includes(item));
     setCalledUp(next); setStarters(nextStarters);
-    setStrategy(current => ({ ...current, calledUpAthleteIds: next, startingAthleteIds: nextStarters }));
+    setStrategy(current => ({
+      ...current,
+      calledUpAthleteIds: next,
+      startingAthleteIds: nextStarters,
+      positions: next.includes(id) ? current.positions : current.positions.filter(position => position.athleteId !== id),
+    }));
   }
   function dropPlayer(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
