@@ -45,6 +45,7 @@ export function validateMatchStrategy(input: unknown): string | null {
     if (typeof item.athleteId !== 'string' || !item.athleteId || item.athleteId.length > 64 || ids.has(item.athleteId)) return 'Atleta duplicado ou inválido no quadro tático';
     if (typeof item.x !== 'number' || !Number.isFinite(item.x) || item.x < 0 || item.x > 100 ||
         typeof item.y !== 'number' || !Number.isFinite(item.y) || item.y < 0 || item.y > 100) return 'Coordenadas táticas inválidas';
+    if (!(value.calledUpAthleteIds as string[]).includes(item.athleteId)) return 'Só os atletas convocados podem ter posição no quadro tático';
     ids.add(item.athleteId);
   }
   try {
