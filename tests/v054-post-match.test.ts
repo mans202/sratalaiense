@@ -22,9 +22,12 @@ test('non-technical match readers do not receive the collective report', () => {
 
 test('team statistics include match outcomes and player call-ups separately from appearances', () => {
   assert.match(statsApi, /goalsFor:true,goalsAgainst:true/);
-  assert.match(statsApi, /wins:/);
-  assert.match(statsApi, /draws:/);
-  assert.match(statsApi, /losses:/);
+  assert.match(statsApi, /summarizeTeamMatchResults\(matches\)/);
+  const summary = readFileSync('lib/match-summary.ts', 'utf8');
+  assert.match(summary, /wins:/);
+  assert.match(summary, /draws:/);
+  assert.match(summary, /losses:/);
+  assert.match(summary, /goalDifference:/);
   assert.match(statsApi, /callups:own\.filter\(r=>r\.calledUp\)/);
   assert.match(statsApi, /games:played\.length/);
   assert.match(page, /Vitórias/);
