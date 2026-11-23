@@ -87,8 +87,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ inputs.release_sha }}"
-          cmp rehearsal-source/prisma/migrations/20261122120000_v053_tactical_game_models/migration.sql prisma/migrations/20261122120000_v053_tactical_game_models/migration.sql
-          sha256sum prisma/migrations/20261122120000_v053_tactical_game_models/migration.sql
+          cmp rehearsal-source/prisma/migrations/20261123130000_v053_match_strategy/migration.sql prisma/migrations/20261123130000_v053_match_strategy/migration.sql
+          sha256sum prisma/migrations/20261123130000_v053_match_strategy/migration.sql
       - name: Download encrypted recovery artifact from successful rehearsal
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
@@ -121,7 +121,7 @@ jobs:
           node --input-type=module <<'JS'
           import fs from 'node:fs';
           import { PrismaClient } from '@prisma/client';
-          const target = '20261122120000_v053_tactical_game_models';
+          const target = '20261123130000_v053_match_strategy';
           const dirs = fs.readdirSync('prisma/migrations', { withFileTypes: true }).filter(x => x.isDirectory()).map(x => x.name);
           const prisma = new PrismaClient();
           try {
