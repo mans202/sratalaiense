@@ -139,7 +139,6 @@ export default function MatchStrategyPage() {
       for (const athlete of roster) {
         const previous = current.players.find(player => player.athleteId === athlete.id);
         const isCalled = calledUp.includes(athlete.id);
-        const isStarter = starters.includes(athlete.id);
         if ((previous?.calledUp || false) === isCalled) continue;
         const playerResponse = await fetch('/api/matches', {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' },
