@@ -42,3 +42,10 @@
 .match-strategy-page :is(button,input,select,textarea,a):focus-visible{outline:3px solid #f4aa28;outline-offset:3px}
 @media(max-width:850px){.strategy-layout{grid-template-columns:1fr}.strategy-toolbar{grid-template-columns:1fr 1fr}.strategy-toolbar label:first-child{grid-column:1/-1}.strategy-pitch{height:520px}}
 @media(max-width:560px){.match-strategy-page{gap:12px}.match-strategy-hero{align-items:flex-start;flex-direction:column;padding:20px}.strategy-panel{padding:15px}.strategy-toolbar,.strategy-principles{grid-template-columns:1fr}.strategy-toolbar label:first-child{grid-column:auto}.strategy-heading{flex-direction:column}.strategy-heading small{text-align:left;max-width:none}.strategy-pitch{height:440px}.strategy-player{width:36px;height:36px}.strategy-player span{top:36px;font-size:10px}.strategy-roster-row{align-items:flex-start}.strategy-actions{align-items:stretch;flex-direction:column}.strategy-actions button{width:100%}}
+
+.strategy-drawing-tools{display:flex;gap:9px;flex-wrap:wrap;margin:0 0 12px}
+.strategy-drawing-tools button{min-height:38px;padding:8px 12px;border:1px solid #17633d;border-radius:8px;background:#17633d;color:#fff;font-weight:750;cursor:pointer}
+.strategy-drawing-tools button.is-active{background:#f5b301;color:#17392c;border-color:#f5b301}
+.strategy-drawing-tools button.strategy-clear-drawings{background:#fff;color:#526d5e;border-color:#b9cbbf}
+.strategy-drawing-tools button:disabled{opacity:.45;cursor:not-allowed}
+.strategy-drawing-layer{position:absolute;inset:0;width:100%;height:100%;z-index:1;overflow:visible;pointer-events:none}
