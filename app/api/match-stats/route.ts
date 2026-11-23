@@ -3,6 +3,7 @@ import {prisma} from '../../../lib/db';
 import {currentUser,sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
 import {canPerformClubAction} from '../../../lib/club-permissions';
+import {summarizeTeamMatchResults} from '../../../lib/match-summary';
 export async function GET(req:NextRequest){
  const user=await currentUser();
  if(!user)return NextResponse.json({error:'Acesso negado'},{status:403});
@@ -20,17 +21,10 @@ export async function GET(req:NextRequest){
  if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(role)&&!team.coaches.some(c=>c.userId===user.id))return NextResponse.json({error:'Acesso negado'},{status:403});
  const members=await prisma.teamMembership.findMany({where:{teamId,...(scope?{athlete:{clubId:scope.clubId}}:{})},select:{athlete:{select:{id:true,name:true,jerseyNumber:true}}},orderBy:{athlete:{name:'asc'}}});
  const [matches,rows]=await Promise.all([
-  prisma.match.findMany({where:{teamId,status:'COMPLETED',...(scope?{clubId:scope.clubId}:{})},select:{goalsFor:true,goalsAgainst:true}}),
+  prisma.match.findMany({where:{teamId,status:'COMPLETED',goalsFor:{not:null},goalsAgainst:{not:null},...(scope?{clubId:scope.clubId}:{})},select:{goalsFor:true,goalsAgainst:true}}),
   prisma.matchPlayerStat.findMany({where:{match:{teamId,status:'COMPLETED',...(scope?{clubId:scope.clubId}:{})}},select:{athleteId:true,calledUp:true,played:true,starter:true,minutes:true,goals:true,assists:true,rating:true}}),
  ]);
- const summary={
-  games:matches.length,
-  wins:matches.filter(m=>(m.goalsFor??0)>(m.goalsAgainst??0)).length,
-  draws:matches.filter(m=>m.goalsFor===m.goalsAgainst).length,
-  losses:matches.filter(m=>(m.goalsFor??0)<(m.goalsAgainst??0)).length,
-  goalsFor:matches.reduce((n,m)=>n+(m.goalsFor??0),0),
-  goalsAgainst:matches.reduce((n,m)=>n+(m.goalsAgainst??0),0),
- };
+ const summary=summarizeTeamMatchResults(matches);
  const stats=members.map(({athlete})=>{
   const own=rows.filter(r=>r.athleteId===athlete.id),played=own.filter(r=>r.played),rated=played.filter(r=>r.rating!==null);
   return {...athlete,callups:own.filter(r=>r.calledUp).length,games:played.length,starts:played.filter(r=>r.starter).length,minutes:played.reduce((n,r)=>n+r.minutes,0),goals:played.reduce((n,r)=>n+r.goals,0),assists:played.reduce((n,r)=>n+r.assists,0),averageRating:rated.length?Math.round(rated.reduce((n,r)=>n+(r.rating||0),0)/rated.length*10)/10:null};
