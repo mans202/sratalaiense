@@ -10,7 +10,7 @@ type Club={id:string;name:string;logoDataUrl:string|null;isActive:boolean};
 type Match={opponentClubId?:string|null;opponentClub?:Club|null;id:string;teamId:string;opponent:string;competition:string|null;round:string|null;venue:string|null;kickoff:string;isHome:boolean;status:string;goalsFor:number|null;goalsAgainst:number|null;materialChecklist?:string[]|null;collectiveReport?:Record<string,string>|null;players:Player[]};
 async function readJson(response:Response):Promise<any>{const raw=await response.text();if(!raw.trim())throw Error('O servidor devolveu uma resposta vazia (HTTP '+response.status+').');try{return JSON.parse(raw)}catch{throw Error('O servidor devolveu uma resposta inválida (HTTP '+response.status+').')}}
 function errorMessage(value:any,fallback:string):string{return typeof value?.error==='string'?value.error:fallback}
-function isMatchesPayload(value:any):value is {teams:Team[];athletes:Athlete[];matches:Match[]}{return !!value&&Array.isArray(value.teams)&&Array.isArray(value.athletes)&&Array.isArray(value.matches)}
+function isMatchesPayload(value:any):value is {teams:Team[];athletes:Athlete[];matches:Match[];canManageAnalysis?:boolean}{return !!value&&Array.isArray(value.teams)&&Array.isArray(value.athletes)&&Array.isArray(value.matches)}
 const blank={opponentClubId:'',opponent:'',competition:'',round:'',venue:'',kickoff:'',isHome:true,status:'SCHEDULED',goalsFor:'',goalsAgainst:''};
 export default function MatchesPage(){
  const [summary,setSummary]=useState<Summary[]>([]),[teamSummary,setTeamSummary]=useState<TeamSummary|null>(null);
