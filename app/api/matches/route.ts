@@ -71,6 +71,7 @@ export async function PATCH(req:NextRequest){
   if(!old||(scope&&old.clubId!==scope.clubId))return NextResponse.json({error:'Jogo não encontrado'},{status:404});
   if(!await access(old.teamId,true))return NextResponse.json({error:'Acesso negado'},{status:403});
   if(b.action==='strategy'){
+   if(old.status==='COMPLETED'||old.status==='CANCELLED')return NextResponse.json({error:'Não é possível alterar a estratégia de um jogo terminado ou cancelado'},{status:409});
    if(!financeOriginAllowed(req))return NextResponse.json({error:'Origem não autorizada'},{status:403});
    if(req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'JSON obrigatório'},{status:415});
    const role=scope?.role??user.role;
