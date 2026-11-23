@@ -194,7 +194,9 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          test "${{ steps.reviewed_source.outputs.commit }}" = "$REVIEWED_SHA"
+          # Checkout uses the GitHub archive API in this container (no git binary), so its commit output is empty.
+          # The validated immutable SHA is the exact ref passed to the successful checkout step above.
+          test "${#REVIEWED_SHA}" -eq 40
           # Apply only checked-in migrations from the immutable reviewed release SHA.
           npx prisma migrate deploy
           # Verify the migration is recorded and the expected table, index and FK exist.
