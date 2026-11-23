@@ -17,7 +17,7 @@ test('non-technical match readers do not receive the collective report', () => {
   assert.match(matchesApi, /canManageAnalysis=\['SUPER_ADMIN','COORDINATOR','COACH'\]/);
   assert.match(matchesApi, /matches:visibleMatches/);
   assert.match(matchesApi, /collectiveReport:null,materialChecklist:null/);
-  assert.match(page, /current&&canManageAnalysis&&<section className="matches-panel"/);
+  assert.match(page, /current&&canManageAnalysis&&current.status==='COMPLETED'&&<section className="matches-panel"/);
 });
 
 test('team statistics include match outcomes and player call-ups separately from appearances', () => {
