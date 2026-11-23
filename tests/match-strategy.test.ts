@@ -40,6 +40,7 @@ test('requires all six principle fields and valid unique player coordinates', ()
   assert.match(validateMatchStrategy({ ...strategy, positions: [{ athleteId: 'athlete-1', x: 50, y: 50 }, { athleteId: 'athlete-1', x: 20, y: 20 }] }) || '', /duplicado/);
   assert.match(validateMatchStrategy({ ...strategy, startingAthleteIds: ['not-called-up'] }) || '', /titulares/);
   assert.match(validateMatchStrategy({ ...strategy, positions: [{ athleteId: 'not-called-up', x: 50, y: 50 }] }) || '', /convocados/);
+  assert.match(validateMatchStrategy({ ...strategy, drawings: [{ kind: 'arrow', x1: 0, y1: 0, x2: 101, y2: 50, label: '' }] }) || '', /Coordenadas do desenho/);
 });
 
 test('moves a player position, clamps pitch boundaries and replaces the old coordinate', () => {
