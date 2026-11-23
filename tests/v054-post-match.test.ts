@@ -8,13 +8,13 @@ const page = readFileSync('app/jogos/page.tsx', 'utf8');
 
 test('post-match collective analysis is writable only by technical staff after completion', () => {
   const report = matchesApi.slice(matchesApi.indexOf("if(b.action==='report')"), matchesApi.indexOf("if(b.action==='player')"));
-  assert.match(report, /SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH/);
+  assert.match(report, /SUPER_ADMIN','COORDINATOR','COACH/);
   assert.doesNotMatch(report, /ADMINISTRATIVE/);
   assert.match(report, /old\.status!=='COMPLETED'/);
 });
 
 test('non-technical match readers do not receive the collective report', () => {
-  assert.match(matchesApi, /canManageAnalysis=\['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH'\]/);
+  assert.match(matchesApi, /canManageAnalysis=\['SUPER_ADMIN','COORDINATOR','COACH'\]/);
   assert.match(matchesApi, /matches:visibleMatches/);
   assert.match(matchesApi, /collectiveReport:null,materialChecklist:null/);
   assert.match(page, /current&&canManageAnalysis&&<section className="matches-panel"/);
