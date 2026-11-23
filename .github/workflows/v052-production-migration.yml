@@ -101,9 +101,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s backup-evidence/backup/sra.dump.gpg
-          (cd backup-evidence/backup && sha256sum --check SHA256SUMS)
-          grep -F "Exact v0.52 migration deployed successfully on isolated PostgreSQL 17 restore from backup." backup-evidence/backup/V052_MIGRATION_REHEARSAL_VERIFIED.txt
+          test -s backup-evidence/sra.dump.gpg
+          (cd backup-evidence && sha256sum --check SHA256SUMS)
+          grep -F "Exact v0.52 migration deployed successfully on isolated PostgreSQL 17 restore from backup." backup-evidence/V052_MIGRATION_REHEARSAL_VERIFIED.txt
       - name: Install reviewed dependencies
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
