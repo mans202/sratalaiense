@@ -9,6 +9,7 @@ export const matchStrategyPrinciples = [
 
 export type MatchStrategyPrinciple = typeof matchStrategyPrinciples[number];
 export type MatchStrategyPosition = { athleteId: string; x: number; y: number };
+export type MatchStrategyDrawing = { kind: 'arrow' | 'line'; x1: number; y1: number; x2: number; y2: number; label: string };
 export type MatchStrategy = {
   tacticalGameModelId: string | null;
   formation: string;
@@ -17,6 +18,7 @@ export type MatchStrategy = {
   calledUpAthleteIds: string[];
   startingAthleteIds: string[];
   positions: MatchStrategyPosition[];
+  drawings: MatchStrategyDrawing[];
 };
 
 const formations = new Set(['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '4-1-4-1', '5-3-2']);
@@ -47,6 +49,17 @@ export function validateMatchStrategy(input: unknown): string | null {
         typeof item.y !== 'number' || !Number.isFinite(item.y) || item.y < 0 || item.y > 100) return 'Coordenadas táticas inválidas';
     if (!(value.calledUpAthleteIds as string[]).includes(item.athleteId)) return 'Só os atletas convocados podem ter posição no quadro tático';
     ids.add(item.athleteId);
+  }
+  if (!Array.isArray(value.drawings) || value.drawings.length > 40) return 'Desenhos táticos inválidos';
+  for (const drawing of value.drawings) {
+    if (!drawing || typeof drawing !== 'object' || Array.isArray(drawing)) return 'Desenho tático inválido';
+    const item = drawing as Record<string, unknown>;
+    if (item.kind !== 'arrow' && item.kind !== 'line') return 'Tipo de desenho tático inválido';
+    for (const coordinate of ['x1', 'y1', 'x2', 'y2']) {
+      const number = item[coordinate];
+      if (typeof number !== 'number' || !Number.isFinite(number) || number < 0 || number > 100) return 'Coordenadas do desenho tático inválidas';
+    }
+    if (typeof item.label !== 'string' || item.label.length > 120) return 'Legenda do desenho tático inválida';
   }
   try {
     if (JSON.stringify(value).length > 40_000) return 'A estratégia excede o limite permitido';
