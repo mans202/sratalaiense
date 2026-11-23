@@ -24,7 +24,7 @@ export type CompletedMatchResult = {
 };
 
 export function summarizeTeamMatchResults(rows: readonly CompletedMatchResult[]) {
-  const scored = rows.filter((row) => row.goalsFor !== null && row.goalsAgainst !== null);
+  const scored = rows.filter((row): row is { goalsFor: number; goalsAgainst: number } => row.goalsFor !== null && row.goalsAgainst !== null);
   const goalsFor = scored.reduce((total, row) => total + row.goalsFor, 0);
   const goalsAgainst = scored.reduce((total, row) => total + row.goalsAgainst, 0);
   return {
