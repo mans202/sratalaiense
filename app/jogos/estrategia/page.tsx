@@ -10,7 +10,7 @@ type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensive
 type Principle = { description: string; coachingPoints: string; drawing?: Record<string, unknown> };
 type Model = { id: string; clubId: string; name: string; season: string | null; principles: Record<PrincipleKey, Principle> };
 type Position = { athleteId: string; x: number; y: number };
-type Strategy = { tacticalGameModelId: string | null; formation: string; notes: string; principles: Record<PrincipleKey, string>; positions: Position[] };
+type Strategy = { tacticalGameModelId: string | null; formation: string; notes: string; principles: Record<PrincipleKey, string>; calledUpAthleteIds: string[]; startingAthleteIds: string[]; positions: Position[] };
 type Match = { id: string; teamId: string; opponent: string; kickoff: string; status: string; strategy: Strategy | null; players: Player[]; team: Team };
 const definitions: { key: PrincipleKey; label: string }[] = [
   { key: 'offensiveOrganization', label: 'Organização ofensiva' },
@@ -21,7 +21,7 @@ const definitions: { key: PrincipleKey; label: string }[] = [
   { key: 'defensiveSetPieces', label: 'Bolas paradas defensivas' },
 ];
 const blankPrinciples = (): Record<PrincipleKey, string> => Object.fromEntries(definitions.map(item => [item.key, ''])) as Record<PrincipleKey, string>;
-const blankStrategy = (): Strategy => ({ tacticalGameModelId: null, formation: '4-3-3', notes: '', principles: blankPrinciples(), positions: [] });
+const blankStrategy = (): Strategy => ({ tacticalGameModelId: null, formation: '4-3-3', notes: '', principles: blankPrinciples(), calledUpAthleteIds: [], startingAthleteIds: [], positions: [] });
 async function readJson(response: Response): Promise<any> {
   const raw = await response.text();
   try { return JSON.parse(raw); } catch { throw new Error('Resposta inválida do servidor (HTTP ' + response.status + ').'); }
@@ -67,8 +67,8 @@ export default function MatchStrategyPage() {
         if (first) {
           setMatchId(first.id);
           setStrategy(first.strategy || blankStrategy());
-          setCalledUp(first.players.filter(player => player.calledUp).map(player => player.athleteId));
-          setStarters(first.players.filter(player => player.starter).map(player => player.athleteId));
+          setCalledUp(first.strategy?.calledUpAthleteIds || first.players.filter(player => player.calledUp).map(player => player.athleteId));
+          setStarters(first.strategy?.startingAthleteIds || []);
         }
       } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : 'Erro ao carregar a estratégia.'); }
       finally { if (active) setLoading(false); }
@@ -81,8 +81,8 @@ export default function MatchStrategyPage() {
     const next = matches.find(item => item.id === id);
     setMatchId(id); setError(''); setMessage('');
     setStrategy(next?.strategy || blankStrategy());
-    setCalledUp(next?.players.filter(player => player.calledUp).map(player => player.athleteId) || []);
-    setStarters(next?.players.filter(player => player.starter).map(player => player.athleteId) || []);
+    setCalledUp(next?.strategy?.calledUpAthleteIds || next?.players.filter(player => player.calledUp).map(player => player.athleteId) || []);
+    setStarters(next?.strategy?.startingAthleteIds || []);
     setSelectedAthlete('');
   }
   function chooseModel(id: string) {
@@ -94,8 +94,10 @@ export default function MatchStrategyPage() {
     }));
   }
   function toggleCallup(id: string) {
-    setCalledUp(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
-    setStarters(current => current.filter(item => item !== id));
+    const next = calledUp.includes(id) ? calledUp.filter(item => item !== id) : [...calledUp, id];
+    const nextStarters = starters.filter(item => next.includes(item));
+    setCalledUp(next); setStarters(nextStarters);
+    setStrategy(current => ({ ...current, calledUpAthleteIds: next, startingAthleteIds: nextStarters }));
   }
   function dropPlayer(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
@@ -125,11 +127,12 @@ export default function MatchStrategyPage() {
     if (!current) return;
     if (starters.some(id => !calledUp.includes(id))) { setError('Todos os titulares têm de estar convocados.'); return; }
     if (calledUp.length > 30) { setError('A convocatória não pode exceder 30 atletas.'); return; }
+    const strategyToSave = { ...strategy, calledUpAthleteIds: calledUp, startingAthleteIds: starters };
     setBusy(true); setError(''); setMessage('');
     try {
       const strategyResponse = await fetch('/api/matches', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: current.id, action: 'strategy', strategy }),
+        body: JSON.stringify({ id: current.id, action: 'strategy', strategy: strategyToSave }),
       });
       const strategyData = await readJson(strategyResponse);
       if (!strategyResponse.ok) throw new Error(errorText(strategyData, 'Não foi possível guardar a estratégia.'));
@@ -137,17 +140,17 @@ export default function MatchStrategyPage() {
         const previous = current.players.find(player => player.athleteId === athlete.id);
         const isCalled = calledUp.includes(athlete.id);
         const isStarter = starters.includes(athlete.id);
-        if ((previous?.calledUp || false) === isCalled && (previous?.starter || false) === isStarter) continue;
+        if ((previous?.calledUp || false) === isCalled) continue;
         const playerResponse = await fetch('/api/matches', {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: current.id, action: 'player', athleteId: athlete.id, calledUp: isCalled, played: false, starter: isStarter, minutes: 0, goals: 0, assists: 0, rating: null, notes: previous?.notes || '' }),
+          body: JSON.stringify({ id: current.id, action: 'player', athleteId: athlete.id, calledUp: isCalled, played: false, starter: false, minutes: 0, goals: 0, assists: 0, rating: null, notes: previous?.notes || '' }),
         });
         const playerData = await readJson(playerResponse);
         if (!playerResponse.ok) throw new Error(errorText(playerData, 'A estratégia foi guardada, mas houve um erro ao atualizar a convocatória.'));
       }
-      setMatches(currentRows => currentRows.map(item => item.id === current.id ? { ...item, strategy, players: roster.map(athlete => {
+      setMatches(currentRows => currentRows.map(item => item.id === current.id ? { ...item, strategy: strategyToSave, players: roster.map(athlete => {
         const previous = current.players.find(player => player.athleteId === athlete.id);
-        return { athleteId: athlete.id, calledUp: calledUp.includes(athlete.id), starter: starters.includes(athlete.id), played: previous?.played || false, minutes: previous?.minutes || 0, goals: previous?.goals || 0, assists: previous?.assists || 0, rating: previous?.rating ?? null, notes: previous?.notes || null };
+        return { athleteId: athlete.id, calledUp: calledUp.includes(athlete.id), starter: previous?.starter || false, played: previous?.played || false, minutes: previous?.minutes || 0, goals: previous?.goals || 0, assists: previous?.assists || 0, rating: previous?.rating ?? null, notes: previous?.notes || null };
       }) } : item));
       setMessage('Estratégia, posicionamentos e convocatória guardados.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Erro ao guardar.'); }
