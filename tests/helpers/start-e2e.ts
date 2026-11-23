@@ -96,14 +96,27 @@ async function main() {
     // currentClubScope intentionally fails closed for ambiguous active-club membership.
     // In this two-club fixture, coach and guardian are scoped to club A; the second guardian
     // belongs only to club B. Remove their rollout-OFF legacy seed before adding club A.
+    // Make every role used by the v0.52 suite deterministic in the opt-in tenant fixture.
+    // The rollout-OFF fixture relies on legacy behavior; with multi-club enabled every
+    // non-global user must have exactly one explicit membership.
     await db.prisma.clubMembership.deleteMany({
-      where: { clubId: clubA, userId: { in: ["test-coach", "test-guardian"] } },
+      where: { userId: { in: ["test-club-manager", "test-coach", "test-guardian"] } },
     });
     await db.prisma.clubMembership.createMany({ data: [
+      { userId: "test-club-manager", clubId: clubA, role: "CLUB_MANAGER" },
       { userId: "test-coach", clubId: clubA, role: "COACH" },
       { userId: "test-guardian", clubId: clubA, role: "GUARDIAN" },
       { userId: "test-b-guardian", clubId: clubB, role: "GUARDIAN" },
     ], skipDuplicates: true });
+    // A COACH must be able to read the game model; keep this explicit in the
+    // opt-in fixture even if another test or migration introduced a deny override.
+    await db.prisma.clubPermission.upsert({
+      where: { clubId_role_area_action: {
+        clubId: clubA, role: "COACH", area: "TECHNICAL_COORDINATION", action: "VIEW",
+      } },
+      create: { clubId: clubA, role: "COACH", area: "TECHNICAL_COORDINATION", action: "VIEW", allowed: true },
+      update: { allowed: true },
+    });
     await db.prisma.teamMembership.deleteMany({ where: { teamId: { in: ["team-a", "team-b"] } } });
     await db.prisma.team.update({ where: { id: "team-a" }, data: { clubId: clubA } });
     await db.prisma.team.update({ where: { id: "team-b" }, data: { clubId: clubB } });
@@ -113,6 +126,19 @@ async function main() {
       { teamId: "team-a", athleteId: "athlete-a" },
       { teamId: "team-b", athleteId: "athlete-b" },
     ] });
+    await db.prisma.tacticalGameModel.create({
+      data: {
+        id: "game-model-b", clubId: clubB, name: "Modelo privado Clube B",
+        principles: {
+          offensiveOrganization: { description: "B", coachingPoints: "B", drawing: {} },
+          defensiveTransition: { description: "B", coachingPoints: "B", drawing: {} },
+          defensiveOrganization: { description: "B", coachingPoints: "B", drawing: {} },
+          offensiveTransition: { description: "B", coachingPoints: "B", drawing: {} },
+          offensiveSetPieces: { description: "B", coachingPoints: "B", drawing: {} },
+          defensiveSetPieces: { description: "B", coachingPoints: "B", drawing: {} },
+        },
+      },
+    });
     await db.prisma.opponentClub.createMany({ data: [
       { id: "opponent-a", name: "Synthetic Opponent A", clubId: clubA },
       { id: "opponent-b", name: "Synthetic Opponent B", clubId: clubB },
