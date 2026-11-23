@@ -103,7 +103,7 @@ jobs:
           set -euo pipefail
           test -s backup-evidence/sra.dump.gpg
           (cd backup-evidence && sha256sum --check SHA256SUMS)
-          grep -F "Exact v0.53 migration deployed successfully on isolated PostgreSQL 17 restore from backup." backup-evidence/V053_MIGRATION_REHEARSAL_VERIFIED.txt
+          grep -F "Exact v0.53 migration deployed successfully on isolated PostgreSQL 17 restore. Match.strategy exists as JSONB and Prisma migration ledger is verified." backup-evidence/V053_MIGRATION_REHEARSAL_VERIFIED.txt
       - name: Install reviewed dependencies
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
