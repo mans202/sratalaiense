@@ -31,7 +31,7 @@ test.describe('v0.54 — pós-jogo e estatísticas', () => {
     await page.route('**/api/match-stats**', route => route.fulfill({
       status: 200, contentType: 'application/json',
       body: JSON.stringify({
-        summary: { games: 1, wins: 1, draws: 0, losses: 0, goalsFor: 3, goalsAgainst: 1 },
+        summary: { games: 1, wins: 1, draws: 0, losses: 0, goalsFor: 3, goalsAgainst: 1, goalDifference: 2 },
         stats: [{ id: 'athlete-v054', name: 'Atleta Teste', jerseyNumber: 7, callups: 1, games: 1, starts: 1, minutes: 70, goals: 1, assists: 1, averageRating: 8 }],
       }),
     }));
