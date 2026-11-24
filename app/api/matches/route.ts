@@ -77,7 +77,7 @@ export async function PATCH(req:NextRequest){
    if(!financeOriginAllowed(req))return NextResponse.json({error:'Origem não autorizada'},{status:403});
    if(req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'JSON obrigatório'},{status:415});
    const role=scope?.role??user.role;
-   if(!['SUPER_ADMIN','COORDINATOR','COACH'].includes(role))return NextResponse.json({error:'Sem permissão para editar a estratégia deste jogo'},{status:403});
+   if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH'].includes(role))return NextResponse.json({error:'Sem permissão para editar a estratégia deste jogo'},{status:403});
    const {validateMatchStrategy}=await import('../../../lib/match-strategy');
    const validation=validateMatchStrategy(b.strategy);
    if(validation)return NextResponse.json({error:validation},{status:400});
