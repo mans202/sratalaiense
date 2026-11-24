@@ -68,6 +68,30 @@ test.describe('v0.54 — autorização HTTP real e isolamento multi-clube', () =
     await page.goto('/__test__/session?role=COORDINATOR&club=A');
 
     // Exercise the actual Next.js API routes against the disposable PostgreSQL fixture.
+    const scheduled = await page.request.post('/api/matches', {
+      data: {
+        teamId: 'team-a',
+        opponent: 'Jogo ainda não terminado',
+        kickoff: new Date().toISOString(),
+        status: 'SCHEDULED',
+        isHome: true,
+      },
+    });
+    expect(scheduled.status()).toBe(201);
+    const scheduledId = (await scheduled.json()).match.id as string;
+    const prematureReport = await page.request.patch('/api/matches', {
+      data: {
+        id: scheduledId,
+        action: 'report',
+        materialChecklist: [],
+        collectiveReport: {
+          offensiveOrganization: '', defensiveTransition: '', defensiveOrganization: '',
+          offensiveTransition: '', defensiveSetPieces: '', offensiveSetPieces: '', statistics: '',
+        },
+      },
+    });
+    expect(prematureReport.status()).toBe(409);
+
     const created = await page.request.post('/api/matches', {
       data: {
         teamId: 'team-a',
