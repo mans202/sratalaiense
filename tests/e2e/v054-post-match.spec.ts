@@ -59,3 +59,117 @@ test.describe('v0.54 — pós-jogo e estatísticas', () => {
     await expect(page.getByRole('heading', { name: /Ficha e relatório coletivo/ })).toHaveCount(0);
   });
 });
+
+test.describe('v0.54 — autorização HTTP real e isolamento multi-clube', () => {
+  test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires isolated opt-in multi-club PostgreSQL fixture');
+
+  test('persiste estatísticas reais, protege relatório por role e bloqueia dados de outro clube', async ({ page }) => {
+    test.setTimeout(90000);
+    await page.goto('/__test__/session?role=COORDINATOR&club=A');
+
+    // Exercise the actual Next.js API routes against the disposable PostgreSQL fixture.
+    const created = await page.request.post('/api/matches', {
+      data: {
+        teamId: 'team-a',
+        opponent: 'Adversário HTTP v0.54',
+        kickoff: new Date().toISOString(),
+        status: 'COMPLETED',
+        goalsFor: 3,
+        goalsAgainst: 1,
+        isHome: true,
+      },
+    });
+    expect(created.status()).toBe(201);
+    const matchId = (await created.json()).match.id as string;
+
+    const playerUpdate = await page.request.patch('/api/matches', {
+      data: {
+        id: matchId,
+        action: 'player',
+        athleteId: 'athlete-a',
+        calledUp: true,
+        played: true,
+        starter: true,
+        minutes: 65,
+        goals: 2,
+        assists: 1,
+        rating: 8.5,
+        notes: 'Registo sintético de validação',
+      },
+    });
+    expect(playerUpdate.status()).toBe(200);
+
+    const statsResponse = await page.request.get('/api/match-stats?teamId=team-a');
+    expect(statsResponse.status()).toBe(200);
+    const stats = await statsResponse.json();
+    expect(stats.summary).toMatchObject({
+      games: 1, wins: 1, draws: 0, losses: 0,
+      goalsFor: 3, goalsAgainst: 1, goalDifference: 2,
+    });
+    expect(stats.stats.find((row: { id: string }) => row.id === 'athlete-a')).toMatchObject({
+      callups: 1, games: 1, starts: 1, minutes: 65, goals: 2, assists: 1, averageRating: 8.5,
+    });
+
+    const report = {
+      offensiveOrganization: 'Organização ofensiva sintética',
+      defensiveTransition: 'Transição defensiva sintética',
+      defensiveOrganization: 'Organização defensiva sintética',
+      offensiveTransition: 'Transição ofensiva sintética',
+      defensiveSetPieces: 'Bolas paradas defensivas sintéticas',
+      offensiveSetPieces: 'Bolas paradas ofensivas sintéticas',
+      statistics: 'Relatório HTTP privado do clube A',
+    };
+    const reportBody = {
+      id: matchId,
+      action: 'report',
+      materialChecklist: ['Coletes'],
+      collectiveReport: report,
+    };
+
+    const initialSave = await page.request.patch('/api/matches', { data: reportBody });
+    expect(initialSave.status()).toBe(200);
+
+    // The report is visible and writable only to the technical roles.
+    const roleExpectations: Array<[string, boolean]> = [
+      ['SUPER_ADMIN', true],
+      ['COORDINATOR', true],
+      ['COACH', true],
+      ['CLUB_MANAGER', false],
+      ['ADMIN', false],
+      ['ADMINISTRATIVE', false],
+      ['GUARDIAN', false],
+    ];
+    for (const [role, allowed] of roleExpectations) {
+      await page.goto('/__test__/session?role=' + role + '&club=A');
+      if (role !== 'GUARDIAN') {
+        const listResponse = await page.request.get('/api/matches');
+        expect(listResponse.status(), role + ' GET /api/matches').toBe(200);
+        const payload = await listResponse.json();
+        const match = payload.matches.find((item: { id: string }) => item.id === matchId);
+        expect(match, role + ' match visibility').toBeTruthy();
+        expect(payload.canManageAnalysis, role + ' analysis capability').toBe(allowed);
+        if (!allowed) {
+          expect(match.collectiveReport, role + ' report redaction').toBeNull();
+          expect(match.materialChecklist, role + ' checklist redaction').toBeNull();
+        } else {
+          expect(match.collectiveReport?.statistics).toBe(report.statistics);
+        }
+      } else {
+        expect((await page.request.get('/api/matches')).status()).toBe(403);
+      }
+      const write = await page.request.patch('/api/matches', { data: reportBody });
+      expect(write.status(), role + ' report write').toBe(allowed ? 200 : 403);
+    }
+
+    // Club A cannot enumerate, calculate statistics for, or write reports to club B.
+    await page.goto('/__test__/session?role=COORDINATOR&club=A');
+    expect((await page.request.get('/api/matches?teamId=team-b')).status()).toBe(403);
+    expect((await page.request.get('/api/match-stats?teamId=team-b')).status()).toBe(404);
+    const foreignReport = await page.request.patch('/api/matches', {
+      data: { ...reportBody, id: 'match-b' },
+    });
+    expect(foreignReport.status()).toBe(404);
+    const localMatches = await page.request.get('/api/matches');
+    expect((await localMatches.json()).matches.some((item: { id: string }) => item.id === 'match-b')).toBe(false);
+  });
+});
