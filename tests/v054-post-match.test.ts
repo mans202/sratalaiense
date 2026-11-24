@@ -13,6 +13,11 @@ test('post-match collective analysis is writable only by technical staff after c
   assert.match(report, /old\.status!=='COMPLETED'/);
 });
 
+test('strategy editing retains the pre-existing club manager and admin permissions', () => {
+  const strategy = matchesApi.slice(matchesApi.indexOf("if(b.action==='strategy')"), matchesApi.indexOf("if(b.action==='report')"));
+  assert.match(strategy, /SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH/);
+});
+
 test('non-technical match readers do not receive the collective report', () => {
   assert.match(matchesApi, /canManageAnalysis=\['SUPER_ADMIN','COORDINATOR','COACH'\]/);
   assert.match(matchesApi, /matches:visibleMatches/);
