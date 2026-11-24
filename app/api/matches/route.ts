@@ -5,6 +5,7 @@ import {currentClubScope} from '../../../lib/tenant-context';
 import {canPerformClubAction} from '../../../lib/club-permissions';
 import {parseMatch,parseMatchPlayer} from '../../../lib/match-validation';
 import {financeOriginAllowed} from '../../../lib/finance-origin';
+import {canManagePostMatchAnalysis,matchBelongsToClub} from '../../../lib/match-access-policy';
 
 /** Authorization never depends on the multi-club rollout flag. */
 async function secureClubScope(userId:string){
@@ -44,7 +45,7 @@ export async function GET(req:NextRequest){
  const allowedTeamIds=teams.map(t=>t.id);
  if(teamId&&!allowedTeamIds.includes(teamId))return NextResponse.json({error:'Equipa não autorizada'},{status:403});
  const matches=await prisma.match.findMany({where:{...(scope?{clubId:scope.clubId}:{}),teamId:teamId||{in:allowedTeamIds}},include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,jerseyNumber:true}}}}},orderBy:{kickoff:'desc'},take:200});
- const canManageAnalysis=['SUPER_ADMIN','COORDINATOR','COACH'].includes(role);
+ const canManageAnalysis=canManagePostMatchAnalysis(role);
  const visibleMatches=canManageAnalysis?matches:matches.map(({collectiveReport,materialChecklist,...match})=>({...match,collectiveReport:null,materialChecklist:null}));
  const athletes=await prisma.athlete.findMany({where:{...(scope?{clubId:scope.clubId}:{}),memberships:{some:{teamId:{in:allowedTeamIds}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
  return NextResponse.json({matches:visibleMatches,teams:teamsWithClub,athletes,canManageAnalysis});
@@ -70,7 +71,7 @@ export async function PATCH(req:NextRequest){
   if(!allowed)return NextResponse.json({error:'Clube não autorizado'},{status:403});
   const b=await req.json();const id=typeof b.id==='string'?b.id:'';
   const old=id?await prisma.match.findUnique({where:{id}}):null;
-  if(!old||(scope&&old.clubId!==scope.clubId))return NextResponse.json({error:'Jogo não encontrado'},{status:404});
+  if(!old||!matchBelongsToClub(old.clubId,scope?.clubId??null))return NextResponse.json({error:'Jogo não encontrado'},{status:404});
   if(!await access(old.teamId,true))return NextResponse.json({error:'Acesso negado'},{status:403});
   if(b.action==='strategy'){
    if(old.status==='COMPLETED'||old.status==='CANCELLED')return NextResponse.json({error:'Não é possível alterar a estratégia de um jogo terminado ou cancelado'},{status:409});
@@ -106,7 +107,7 @@ export async function PATCH(req:NextRequest){
   }
   if(b.action==='report'){
    const role=scope?.role??user.role;
-   if(!['SUPER_ADMIN','COORDINATOR','COACH'].includes(role))return NextResponse.json({error:'A análise pós-jogo está reservada à equipa técnica'},{status:403});
+   if(!canManagePostMatchAnalysis(role))return NextResponse.json({error:'A análise pós-jogo está reservada à equipa técnica'},{status:403});
    if(old.status!=='COMPLETED')return NextResponse.json({error:'Só é possível registar a análise depois de terminar o jogo'},{status:409});
    if(!financeOriginAllowed(req))return NextResponse.json({error:'Origem não autorizada'},{status:403});
    if(req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return NextResponse.json({error:'JSON obrigatório'},{status:415});
