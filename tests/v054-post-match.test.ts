@@ -20,7 +20,7 @@ test('strategy editing retains the pre-existing club manager and admin permissio
 });
 
 test('non-technical match readers do not receive the collective report', () => {
-  assert.match(matchesApi, /canManageAnalysis=\['SUPER_ADMIN','COORDINATOR','COACH'\]/);
+  assert.match(matchesApi, /canManageAnalysis=canManagePostMatchAnalysis\(role\)/);
   assert.match(matchesApi, /matches:visibleMatches/);
   assert.match(matchesApi, /collectiveReport:null,materialChecklist:null/);
   assert.match(page, /current&&canManageAnalysis&&current.status==='COMPLETED'&&<section className="matches-panel"/);
