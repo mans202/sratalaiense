@@ -107,22 +107,28 @@ export async function DELETE(req:NextRequest){
  if(!id||id.length>100)return NextResponse.json({error:'Atleta inválido'},{status:400});
  const athlete=await prisma.athlete.findFirst({where:{id,...(scope.global?{}:{clubId:scope.clubId!})},select:{id:true,name:true}});
  if(!athlete)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
- const [evaluations,matches,attendance,charges,recurrences,deliveries,documents]=await Promise.all([
-  prisma.evaluation.count({where:{athleteId:id}}),
-  prisma.matchPlayerStat.count({where:{athleteId:id}}),
-  prisma.trainingAttendance.count({where:{athleteId:id}}),
-  prisma.financeCharge.count({where:{athleteId:id}}),
-  prisma.financeRecurrence.count({where:{athleteId:id}}),
-  prisma.equipmentDelivery.count({where:{athleteId:id}}),
-  prisma.athleteDocument.count({where:{athleteId:id}})
- ]);
- const dependencies={evaluations,matches,attendance,charges,recurrences,deliveries,documents};
- if(Object.values(dependencies).some(value=>value>0))
-  return NextResponse.json({error:'Não é possível eliminar este atleta porque existem registos históricos associados. Desativa o atleta para preservar o histórico.',dependencies},{status:409});
- await prisma.$transaction(async tx=>{
-  await tx.teamMembership.deleteMany({where:{athleteId:id}});
-  await tx.guardianLink.deleteMany({where:{athleteId:id}});
-  await tx.athlete.delete({where:{id}});
- });
+ let outcome:{deleted:boolean;dependencies:Record<string,number>};
+ try{
+  outcome=await prisma.$transaction(async tx=>{
+   const [evaluations,matches,attendance,charges,recurrences,deliveries,documents]=await Promise.all([
+    tx.evaluation.count({where:{athleteId:id}}),
+    tx.matchPlayerStat.count({where:{athleteId:id}}),
+    tx.trainingAttendance.count({where:{athleteId:id}}),
+    tx.financeCharge.count({where:{athleteId:id}}),
+    tx.financeRecurrence.count({where:{athleteId:id}}),
+    tx.equipmentDelivery.count({where:{athleteId:id}}),
+    tx.athleteDocument.count({where:{athleteId:id}})
+   ]);
+   const dependencies={evaluations,matches,attendance,charges,recurrences,deliveries,documents};
+   if(Object.values(dependencies).some(value=>value>0))return {deleted:false,dependencies};
+   await tx.teamMembership.deleteMany({where:{athleteId:id}});
+   await tx.guardianLink.deleteMany({where:{athleteId:id}});
+   await tx.athlete.delete({where:{id}});
+   return {deleted:true,dependencies};
+  });
+ }catch{
+  return NextResponse.json({error:'O atleta tem associações ou registos que impedem a eliminação. Atualiza a página e consulta as dependências antes de tentar novamente.'},{status:409});
+ }
+ if(!outcome.deleted)return NextResponse.json({error:'Não é possível eliminar este atleta porque existem registos históricos associados. Desativa o atleta para preservar o histórico.',dependencies:outcome.dependencies},{status:409});
  return NextResponse.json({success:true,deletedId:id});
 }
