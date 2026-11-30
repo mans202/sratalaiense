@@ -64,6 +64,7 @@ export default async function GlobalNavigation() {
       sports.push(
         { href: "/dashboard", icon: "dashboard", label: "Dashboard" },
         { href: "/jogos", icon: "matches", label: "Jogos e resultados" },
+        { href: "/competicoes", icon: "matches", label: "Competições e locais" },
         { href: "/treinos", icon: "trainings", label: "Calendário desportivo" },
         { href: "/admin/desporto/planeamento", icon: "trainings", label: "Planos de treino" },
         { href: "/avaliacoes", icon: "evaluations", label: "Avaliações" },
