@@ -68,6 +68,7 @@ export async function POST(req:NextRequest){
   if(scope.global)return NextResponse.json({error:'Seleciona um clube para criar o atleta.'},{status:400});
   if(!await guardianValid(ids,scope.clubId!))return NextResponse.json({error:'Encarregado de educação não encontrado ou sem perfil GUARDIAN.'},{status:400});
   const teamId=typeof b?.teamId==='string'?b.teamId.trim():'';
+  if(scope.role==='COACH'&&!teamId)return NextResponse.json({error:'Seleciona o teu escalão antes de criar o atleta.'},{status:400});
   if(teamId){
    const team=await prisma.team.findFirst({where:{id:teamId,clubId:scope.clubId},select:{id:true}});
    if(!team)return NextResponse.json({error:'Escalão/equipa não encontrado neste clube.'},{status:404});
