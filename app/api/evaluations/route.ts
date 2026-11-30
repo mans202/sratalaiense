@@ -43,11 +43,11 @@ export async function GET(req:NextRequest) {
   const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
   if(!athleteId||!await canAccess(athleteId,principal!))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
   const includeDeleted=req.nextUrl.searchParams.get('deleted')==='true'&&['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role);
-  const evaluations=await prisma.evaluation.findMany({where:{athleteId,deletedAt:includeDeleted?{not:null}:null,...(['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role)?{}:{OR:[{authorId:user.id},{status:'PUBLISHED',team:{coaches:{some:{userId:user.id}}}}]})},include:{scores:true,author:{select:{name:true}},athlete:{select:{clubId:true,photoDataUrl:true}},team:{select:{id:true,name:true,season:true,clubId:true}}},orderBy:{createdAt:'desc'}});
+  const evaluations=await prisma.evaluation.findMany({where:{athleteId,deletedAt:includeDeleted?{not:null}:null,...(['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role)?{}:{OR:[{authorId:user.id},{status:'PUBLISHED',team:{coaches:{some:{userId:user.id}}}}]})},include:{scores:true,author:{select:{name:true}},athlete:{select:{id:true,name:true,clubId:true,photoDataUrl:true}},team:{select:{id:true,name:true,season:true,clubId:true}}},orderBy:{createdAt:'desc'}});
   const clubIds=[...new Set(evaluations.map(e=>e.team?.clubId||e.athlete.clubId).filter((id):id is string=>Boolean(id)))];
   const clubs=clubIds.length?await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true,logoUrl:true}}):[];
   const clubById=new Map(clubs.map(club=>[club.id,{name:club.name,logoUrl:club.logoUrl}]));
-  const evaluationsWithClub=evaluations.map(({athlete,...evaluation})=>({...evaluation,athletePhotoDataUrl:athlete.photoDataUrl,club:clubById.get(evaluation.team?.clubId||athlete.clubId||'')||null}));
+  const evaluationsWithClub=evaluations.map(({athlete,...evaluation})=>({...evaluation,athlete:{id:athlete.id,name:athlete.name},athletePhotoDataUrl:athlete.photoDataUrl,club:clubById.get(evaluation.team?.clubId||athlete.clubId||'')||null}));
   return NextResponse.json({evaluations:evaluationsWithClub,canManage:['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role)});
 }
 export async function POST(req:NextRequest) {
@@ -123,8 +123,17 @@ export async function DELETE(req:NextRequest) {
   if(!evaluation)return NextResponse.json({error:'Avaliação inexistente'},{status:404});
   if(!await canAccess(evaluation.athleteId,principal!))return NextResponse.json({error:'Acesso negado'},{status:403});
   if(evaluation.deletedAt)return NextResponse.json({error:'Avaliação já eliminada'},{status:409});
+  if(body?.permanent===true){
+    const elevated=['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR'].includes(principal.role);
+    if(!elevated)return NextResponse.json({error:'Só a coordenação ou administração pode eliminar definitivamente avaliações.'},{status:403});
+    await prisma.$transaction(async tx=>{
+      await tx.evaluationScore.deleteMany({where:{evaluationId:id}});
+      await tx.evaluation.delete({where:{id}});
+    });
+    return NextResponse.json({success:true,permanent:true});
+  }
   await prisma.evaluation.update({where:{id},data:{deletedAt:new Date(),deletedById:user.id}});
-  return NextResponse.json({success:true});
+  return NextResponse.json({success:true,permanent:false});
 }
 
 export async function PUT(req:NextRequest) {
