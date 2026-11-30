@@ -58,7 +58,8 @@ export async function GET(){
   }))
  }));
  const canCreate = scope.global || await canPerformClubAction({userId:scope.userId!,clubId:scope.clubId,role:scope.role!,area:'ATHLETES',action:'CREATE'});
- return NextResponse.json({athletes:athletesWithTeamClubs,guardians,canEdit:scope.canEdit,canCreate,role:scope.role});
+ const canDelete=scope.global||await canPerformClubAction({userId:scope.userId!,clubId:scope.clubId,role:scope.role!,area:'ATHLETES',action:'DELETE'});
+ return NextResponse.json({athletes:athletesWithTeamClubs,guardians,canEdit:scope.canEdit,canCreate,canDelete,role:scope.role});
 }
 export async function POST(req:NextRequest){
  const scope=await access('CREATE');if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
