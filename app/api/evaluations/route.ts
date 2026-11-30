@@ -48,7 +48,7 @@ export async function GET(req:NextRequest) {
   const clubs=clubIds.length?await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true,logoUrl:true}}):[];
   const clubById=new Map(clubs.map(club=>[club.id,{name:club.name,logoUrl:club.logoUrl}]));
   const evaluationsWithClub=evaluations.map(({athlete,...evaluation})=>({...evaluation,athlete:{id:athlete.id,name:athlete.name},athletePhotoDataUrl:athlete.photoDataUrl,club:clubById.get(evaluation.team?.clubId||athlete.clubId||'')||null}));
-  return NextResponse.json({evaluations:evaluationsWithClub,canManage:['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role)});
+  return NextResponse.json({evaluations:evaluationsWithClub,canManage:['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role),canDeletePermanently:['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR'].includes(principal!.role)});
 }
 export async function POST(req:NextRequest) {
   const principal=await evaluationPrincipal();
