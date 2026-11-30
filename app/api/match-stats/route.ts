@@ -3,6 +3,7 @@ import {prisma} from '../../../lib/db';
 import {currentUser,sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
 import {canPerformClubAction} from '../../../lib/club-permissions';
+import {summarizeTeamMatchStats} from '../../../lib/match-summary';
 export async function GET(req:NextRequest){
  const user=await currentUser();
  if(!user)return NextResponse.json({error:'Acesso negado'},{status:403});
@@ -21,5 +22,7 @@ export async function GET(req:NextRequest){
  const members=await prisma.teamMembership.findMany({where:{teamId,...(scope?{athlete:{clubId:scope.clubId}}:{})},select:{athlete:{select:{id:true,name:true,jerseyNumber:true}}},orderBy:{athlete:{name:'asc'}}});
  const rows=await prisma.matchPlayerStat.findMany({where:{match:{teamId,status:'COMPLETED',...(scope?{clubId:scope.clubId}:{})},played:true},select:{athleteId:true,starter:true,minutes:true,goals:true,assists:true,rating:true}});
  const stats=members.map(({athlete})=>{const own=rows.filter(r=>r.athleteId===athlete.id),rated=own.filter(r=>r.rating!==null);return {...athlete,games:own.length,starts:own.filter(r=>r.starter).length,minutes:own.reduce((n,r)=>n+r.minutes,0),goals:own.reduce((n,r)=>n+r.goals,0),assists:own.reduce((n,r)=>n+r.assists,0),averageRating:rated.length?Math.round(rated.reduce((n,r)=>n+(r.rating||0),0)/rated.length*10)/10:null};});
- return NextResponse.json({stats});
+ const completedMatches=await prisma.match.findMany({where:{teamId,status:'COMPLETED',...(scope?{clubId:scope.clubId}:{})},select:{goalsFor:true,goalsAgainst:true}});
+ const summary=summarizeTeamMatchStats(completedMatches);
+ return NextResponse.json({stats,summary});
 }
