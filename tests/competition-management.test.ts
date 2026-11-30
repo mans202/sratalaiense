@@ -6,6 +6,8 @@ const schema = readFileSync('prisma/schema.prisma', 'utf8');
 const competitionsApi = readFileSync('app/api/competitions/route.ts', 'utf8');
 const venuesApi = readFileSync('app/api/venues/route.ts', 'utf8');
 const matchesApi = readFileSync('app/api/matches/route.ts', 'utf8');
+const matchStatsApi = readFileSync('app/api/match-stats/route.ts', 'utf8');
+const statisticsPage = readFileSync('app/estatisticas/page.tsx', 'utf8');
 const page = readFileSync('app/competicoes/page.tsx', 'utf8');
 const matchesPage = readFileSync('app/jogos/page.tsx', 'utf8');
 
@@ -60,4 +62,13 @@ test('match participation reads and writes remain constrained to the active club
   assert.match(matchesApi, /athlete\.clubId!==team\.clubId/);
   assert.match(matchesApi, /\['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'\]/);
   assert.doesNotMatch(matchesApi, /'GUARDIAN'/);
+});
+
+test('statistics dashboard filters the team metrics and athlete rows by valid competition', () => {
+  assert.match(matchStatsApi, /competitionId=req\.nextUrl\.searchParams/);
+  assert.match(matchStatsApi, /season:team\.season/);
+  assert.match(matchStatsApi, /match:\{teamId,status:'COMPLETED'.*competitionId/);
+  assert.match(statisticsPage, /Todas as competições/);
+  assert.match(statisticsPage, /Equipa \/ época/);
+  assert.match(statisticsPage, /Média min\.\/jogo/);
 });
