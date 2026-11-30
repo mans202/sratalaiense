@@ -28,7 +28,8 @@ export function defaultPermission(role: MemberRole, area: Area, action: Action):
   if (area === 'EVALUATIONS') {
     if (action === 'VIEW') return [...coaches,'ADMINISTRATIVE'].includes(role);
     if (['CREATE','UPDATE'].includes(action)) return coaches.includes(role);
-    if (action === 'PUBLISH') return coaches.includes(role);\n    return coordinators.includes(role) && ['DELETE','MANAGE'].includes(action);
+    if (action === 'PUBLISH') return coaches.includes(role);
+    return coordinators.includes(role) && ['DELETE','MANAGE'].includes(action);
   }
   if (area === 'COMMUNICATIONS') {
     if (action === 'VIEW') return staff.includes(role) || role === 'GUARDIAN';
