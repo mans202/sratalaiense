@@ -9,3 +9,19 @@
 .sports-athlete-profile-link{color:#135d3b;font-weight:750;text-decoration:underline;text-decoration-color:#92bfa5;text-underline-offset:3px}
 .sports-athlete-profile-link:hover{color:#073f27;text-decoration-color:currentColor}
 .sports-athlete-profile-link:focus-visible{outline:3px solid #f4aa28;outline-offset:3px;border-radius:2px}
+
+/* Hotfix: sorting, pagination and visible in-context loading. */
+.sports-sort{border:0;background:transparent;color:inherit;font:inherit;font-weight:800;text-transform:inherit;letter-spacing:inherit;padding:4px 2px;cursor:pointer}
+.sports-sort:focus-visible,.sports-pagination button:focus-visible{outline:3px solid var(--sra-focus,#f4aa28);outline-offset:2px;border-radius:4px}
+.sports-pagination{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;padding:14px 2px 2px;color:var(--sra-muted);font-size:.82rem}
+.sports-pagination label{display:flex;align-items:center;gap:8px;grid-template-columns:none;white-space:nowrap}
+.sports-pagination select{width:auto;min-width:84px;padding:7px 9px}
+.sports-pagination button{border:1px solid var(--sra-line);border-radius:8px;background:#fff;color:var(--sra-ink);padding:8px 12px;font:inherit;font-weight:700;cursor:pointer}
+.sports-pagination button:disabled{opacity:.45;cursor:not-allowed}
+.sports-loading{display:flex;align-items:center;gap:10px;margin:18px 0;padding:13px 16px;border:1px solid var(--sra-line);border-radius:10px;background:#f8fbf9;color:#315b45;font-size:.88rem;font-weight:700}
+.sports-loading-spinner{width:18px;height:18px;border:2px solid #cfe2d5;border-top-color:var(--sra-green,#087c47);border-radius:50%;animation:sports-spin .75s linear infinite}
+@keyframes sports-spin{to{transform:rotate(360deg)}}
+@media(max-width:560px){.sports-pagination{justify-content:space-between;gap:8px}.sports-pagination span{order:3;width:100%}}
+
+/* Loading now reuses app/loading.css (.sra-loading) for consistency. */
+.sports-loading,.sports-loading-spinner{display:none!important}

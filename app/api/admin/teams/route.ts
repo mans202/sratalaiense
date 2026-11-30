@@ -32,7 +32,8 @@ export async function GET() {
     clubName: team.clubId ? clubNameById.get(team.clubId) || 'Clube não encontrado' : 'Clube por associar',
   }));
   const canCreate = scope.global || await canPerformClubAction({userId:scope.userId,clubId:scope.clubId,role:scope.role,area:'TEAMS',action:'CREATE'});
-  return NextResponse.json({teams:teamsWithClub,canEdit:scope.canEdit,canCreate});
+  const canDelete=scope.global||await canPerformClubAction({userId:scope.userId!,clubId:scope.clubId,role:scope.role!,area:'TEAMS',action:'DELETE'});
+  return NextResponse.json({teams:teamsWithClub,canEdit:scope.canEdit,canCreate,canDelete});
 }
 export async function POST(req:NextRequest) {
   const scope=await access('CREATE');
@@ -62,4 +63,39 @@ export async function PATCH(req:NextRequest) {
   if(!found || (!scope.global && found.clubId !== scope.clubId))return NextResponse.json({error:'Equipa não encontrada'},{status:404});
   const sportsSeason = found.clubId ? await prisma.sportsSeason.findUnique({ where: { clubId_label: { clubId: found.clubId, label: season } } }) : null;
   return NextResponse.json({team:await prisma.team.update({where:{id},data:{name,season,sportsSeasonId:sportsSeason?.id ?? null}})});
+}
+
+export async function DELETE(req:NextRequest) {
+ const scope=await access('DELETE');
+ if(!scope)return NextResponse.json({error:'Acesso não autorizado'},{status:403});
+ const body=await req.json().catch(()=>null);
+ const id=typeof body?.id==='string'?body.id.trim():'';
+ if(!id||id.length>100)return NextResponse.json({error:'Equipa inválida'},{status:400});
+ const team=await prisma.team.findFirst({where:{id,...(scope.global?{}:{clubId:scope.clubId!})},select:{id:true,name:true,clubId:true}});
+ if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
+ if(!scope.global&&!await canPerformClubAction({userId:scope.userId!,clubId:team.clubId,role:scope.role!,area:'TEAMS',action:'DELETE',teamId:id}))
+  return NextResponse.json({error:'Sem permissão para eliminar esta equipa'},{status:403});
+ let outcome:{deleted:boolean;dependencies:Record<string,number>};
+ try{
+  outcome=await prisma.$transaction(async tx=>{
+   const [evaluations,matches,trainings,cycles,monthlyPlans,announcements]=await Promise.all([
+    tx.evaluation.count({where:{teamId:id}}),
+    tx.match.count({where:{teamId:id}}),
+    tx.trainingSession.count({where:{teamId:id}}),
+    tx.planningCycle.count({where:{teamId:id}}),
+    tx.coachMonthlyPlan.count({where:{teamId:id}}),
+    tx.announcement.count({where:{teamId:id}})
+   ]);
+   const dependencies={evaluations,matches,trainings,cycles,monthlyPlans,announcements};
+   if(Object.values(dependencies).some(value=>value>0))return {deleted:false,dependencies};
+   await tx.teamMembership.deleteMany({where:{teamId:id}});
+   await tx.coachAssignment.deleteMany({where:{teamId:id}});
+   await tx.team.delete({where:{id}});
+   return {deleted:true,dependencies};
+  });
+ }catch{
+  return NextResponse.json({error:'A equipa tem associações ou registos que impedem a eliminação. Atualiza a página e consulta as dependências antes de tentar novamente.'},{status:409});
+ }
+ if(!outcome.deleted)return NextResponse.json({error:'Não é possível eliminar esta equipa porque existem registos desportivos associados. Remove ou arquiva primeiro esses registos através dos fluxos próprios.',dependencies:outcome.dependencies},{status:409});
+ return NextResponse.json({success:true,deletedId:id});
 }

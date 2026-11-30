@@ -1,9 +1,11 @@
 'use client';
 import {useMemo,useState,type FormEvent} from 'react';
 type Guardian={id:string;name:string|null;email:string};
+type Team={id:string;name:string;season:string};
 type Athlete={id:string;name:string;birthDate?:string|null;licenseNumber?:string|null;biography?:string|null;jerseyNumber?:number|null;photoDataUrl?:string|null;guardians?:{userId:string}[]};
-export default function AthleteProfileEditor({athlete,guardians,busy,canCreate,onSave,onNew}:{athlete:Athlete|null;guardians:Guardian[];busy:boolean;canCreate:boolean;onSave:(data:unknown)=>Promise<boolean>;onNew:()=>void}){
+export default function AthleteProfileEditor({athlete,guardians,teams,requireTeam,busy,canCreate,onSave,onNew}:{athlete:Athlete|null;guardians:Guardian[];teams:Team[];requireTeam:boolean;busy:boolean;canCreate:boolean;onSave:(data:unknown)=>Promise<boolean>;onNew:()=>void}){
  const [name,setName]=useState(athlete?.name||'');
+ const [teamId,setTeamId]=useState('');
  const [birthDate,setBirthDate]=useState(athlete?.birthDate?.slice(0,10)||'');
  const [licenseNumber,setLicenseNumber]=useState(athlete?.licenseNumber||'');
  const [biography,setBiography]=useState(athlete?.biography||'');
@@ -17,10 +19,11 @@ export default function AthleteProfileEditor({athlete,guardians,busy,canCreate,o
  const guardianMatches=useMemo(()=>{const q=guardianQuery.trim().toLocaleLowerCase('pt-PT');return q.length<2?[]:guardians.filter(g=>!guardianIds.includes(g.id)&&[g.name||'',g.email].join(' ').toLocaleLowerCase('pt-PT').includes(q)).slice(0,8)},[guardianQuery,guardians,guardianIds]);
  function addGuardian(id:string){setGuardianIds(old=>old.includes(id)?old:[...old,id]);setGuardianQuery('');setGuardianFocused(false)}
  function upload(file?:File){if(!file)return;setPhotoError('');if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>250000){setPhotoError('Fotografia inválida: utiliza JPG, PNG ou WebP até 250 KB.');return;}const reader=new FileReader();reader.onload=()=>{if(typeof reader.result==='string')setPhotoDataUrl(reader.result)};reader.onerror=()=>setPhotoError('Não foi possível ler a imagem.');reader.readAsDataURL(file);}
- async function submit(e:FormEvent){e.preventDefault();if(photoError)return;await onSave({name,birthDate,licenseNumber,biography,jerseyNumber:jerseyNumber===''?null:Number(jerseyNumber),photoDataUrl,guardianIds});}
+ async function submit(e:FormEvent){e.preventDefault();if(photoError||(!athlete&&requireTeam&&!teamId))return;await onSave({name,birthDate,licenseNumber,biography,jerseyNumber:jerseyNumber===''?null:Number(jerseyNumber),photoDataUrl,guardianIds,...(!athlete?{teamId:teamId||undefined}:{})});}
  return <section className="sports-panel sports-form-panel sports-athlete-editor"><div className="sports-panel-head"><h2>{athlete?'Ficha do atleta':'Registar atleta'}</h2>{athlete&&canCreate&&<button type="button" className="sports-action" onClick={onNew}>Novo atleta</button>}</div><p className="muted">Dados pessoais e desportivos para gestão interna do clube.</p>
  <form onSubmit={submit}><div className="sports-photo-field"><div className="sports-photo-preview">{photoDataUrl?<img src={photoDataUrl} alt="Fotografia do atleta"/>:<span aria-hidden="true">♙</span>}</div><label>Fotografia<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>upload(e.target.files?.[0])}/><small>JPG, PNG ou WebP · até 250 KB</small></label>{photoDataUrl&&<button type="button" className="sports-action" onClick={()=>setPhotoDataUrl(null)}>Remover</button>}</div>{photoError&&<p role="alert" className="sports-error">{photoError}</p>}
  <label>Nome completo<input required minLength={2} maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
+ {!athlete&&<label>Associar ao escalão / equipa{requireTeam?' *':' (opcional)'}<select value={teamId} onChange={e=>setTeamId(e.target.value)} required={requireTeam}><option value="">{requireTeam?'Selecionar o teu escalão':'Sem escalão (associar mais tarde)'}</option>{teams.map(team=><option key={team.id} value={team.id}>{team.name} · {team.season}</option>)}</select></label>}
  <div className="sports-form-pair"><label>Data de nascimento<input type="date" max={new Date().toISOString().slice(0,10)} value={birthDate} onChange={e=>setBirthDate(e.target.value)}/></label><label>N.º de camisola<input type="number" min={0} max={99} value={jerseyNumber} onChange={e=>setJerseyNumber(e.target.value)}/></label></div>
  <label>Número de licença<input maxLength={60} value={licenseNumber} onChange={e=>setLicenseNumber(e.target.value)} placeholder="Licença federativa"/></label>
  <label>Biografia<textarea rows={4} maxLength={2000} value={biography} onChange={e=>setBiography(e.target.value)} placeholder="Percurso e características do atleta"/></label>

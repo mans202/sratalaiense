@@ -1,4 +1,5 @@
-import {evaluationCriteria,fieldPositions,legacyCombinedMotorCriterion} from './evaluation-criteria';
+import {evaluationCriteria,legacyCombinedMotorCriterion} from './evaluation-criteria';
+import {isValidEvaluationPosition} from './evaluation-position';
 export type EvaluationScoreInput={criterion:string;score:number};
 const currentCriteria=new Set<string>(evaluationCriteria);
 const acceptedCriteria=new Set<string>([...evaluationCriteria,legacyCombinedMotorCriterion]);
@@ -39,7 +40,7 @@ export function validateEvaluationNotes(value:unknown){
  const input=value as Record<string,unknown>;
  const keys=['observation','strengths','improvements','technicalDirector'];
  return keys.every(key=>typeof input[key]==='string'&&(input[key] as string).length<=3000)
-  &&typeof input.position==='string'&&(input.position===''||fieldPositions.some(p=>p===input.position));
+  &&isValidEvaluationPosition(input.position);
 }
 export function validateDraftScores(value:unknown):value is EvaluationScoreInput[]{
  return validScoreItems(value,acceptedCriteria,evaluationCriteria.length+1);
