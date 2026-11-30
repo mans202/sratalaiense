@@ -22,6 +22,7 @@ export async function GET() {
   const privileged = ['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(role);
   const athletes = await prisma.athlete.findMany({
     where: {
+      isActive: true,
       ...(scope ? { clubId: scope.clubId } : {}),
       ...(!privileged ? { memberships: { some: { team: {
         coaches: { some: { userId: user.id } },
