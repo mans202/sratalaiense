@@ -85,7 +85,9 @@ export async function POST(req: NextRequest) {
       const number = Number(body.number);
       const name = typeof body.name === 'string' ? body.name.trim() : '';
       if (!Number.isInteger(number) || number < 1 || number > 100 || !name || name.length > 100) return NextResponse.json({ error: 'Jornada inválida' }, { status: 400 });
-      const round = await prisma.competitionRound.create({ data: { competitionId, clubId: competition.clubId, number, name, startsAt: parseDate(body.startsAt), endsAt: parseDate(body.endsAt) } });
+      const startsAt = parseDate(body.startsAt), endsAt = parseDate(body.endsAt);
+      if (startsAt && endsAt && startsAt > endsAt) return NextResponse.json({ error: 'A data de início da jornada não pode ser posterior à data de fim.' }, { status: 400 });
+      const round = await prisma.competitionRound.create({ data: { competitionId, clubId: competition.clubId, number, name, startsAt, endsAt } });
       return NextResponse.json({ round }, { status: 201 });
     }
     const data = parseCompetition(body);
@@ -113,13 +115,16 @@ export async function PATCH(req: NextRequest) {
       const number = Number(body.number);
       const name = typeof body.name === 'string' ? body.name.trim() : '';
       if (!Number.isInteger(number) || number < 1 || number > 100 || !name || name.length > 100) return NextResponse.json({ error: 'Jornada inválida' }, { status: 400 });
-      const round = await prisma.competitionRound.update({ where: { id }, data: { number, name, startsAt: parseDate(body.startsAt), endsAt: parseDate(body.endsAt) } });
+      const startsAt = parseDate(body.startsAt), endsAt = parseDate(body.endsAt);
+      if (startsAt && endsAt && startsAt > endsAt) return NextResponse.json({ error: 'A data de início da jornada não pode ser posterior à data de fim.' }, { status: 400 });
+      const round = await prisma.competitionRound.update({ where: { id }, data: { number, name, startsAt, endsAt } });
       return NextResponse.json({ round });
     }
     const id = typeof body.id === 'string' ? body.id : '';
-    const old = await prisma.competition.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, clubId: true } });
+    const old = await prisma.competition.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, clubId: true, season: true } });
     if (!old) return NextResponse.json({ error: 'Competição não encontrada' }, { status: 404 });
     const data = parseCompetition(body);
+    if (data.season !== old.season && await prisma.match.count({ where: { competitionId: id } })) return NextResponse.json({ error: 'Não é possível alterar a época de uma competição que já tem jogos associados.' }, { status: 409 });
     const competition = await prisma.competition.update({ where: { id }, data });
     return NextResponse.json({ competition });
   } catch (error) {
