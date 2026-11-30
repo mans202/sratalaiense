@@ -17,3 +17,23 @@ export function summarizeAthleteMatchStats(rows: readonly AthleteMatchLine[]) {
       : null,
   };
 }
+
+export type CompletedMatchResult = {
+  goalsFor: number | null;
+  goalsAgainst: number | null;
+};
+
+export function summarizeTeamMatchResults(rows: readonly CompletedMatchResult[]) {
+  const scored = rows.filter((row): row is { goalsFor: number; goalsAgainst: number } => row.goalsFor !== null && row.goalsAgainst !== null);
+  const goalsFor = scored.reduce((total, row) => total + row.goalsFor, 0);
+  const goalsAgainst = scored.reduce((total, row) => total + row.goalsAgainst, 0);
+  return {
+    games: scored.length,
+    wins: scored.filter((row) => row.goalsFor > row.goalsAgainst).length,
+    draws: scored.filter((row) => row.goalsFor === row.goalsAgainst).length,
+    losses: scored.filter((row) => row.goalsFor < row.goalsAgainst).length,
+    goalsFor,
+    goalsAgainst,
+    goalDifference: goalsFor - goalsAgainst,
+  };
+}
