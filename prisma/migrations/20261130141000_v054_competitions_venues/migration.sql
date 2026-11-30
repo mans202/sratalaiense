@@ -67,3 +67,18 @@ ALTER TABLE "Match" ADD CONSTRAINT "Match_roundId_competitionId_clubId_fkey"
   FOREIGN KEY ("roundId", "competitionId", "clubId") REFERENCES "CompetitionRound"("id", "competitionId", "clubId") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "Match" ADD CONSTRAINT "Match_venueId_clubId_fkey"
   FOREIGN KEY ("venueId", "clubId") REFERENCES "Venue"("id", "clubId") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "Competition" ADD CONSTRAINT "Competition_date_range_check"
+  CHECK ("startsAt" IS NULL OR "endsAt" IS NULL OR "startsAt" <= "endsAt");
+ALTER TABLE "CompetitionRound" ADD CONSTRAINT "CompetitionRound_number_check"
+  CHECK ("number" > 0);
+ALTER TABLE "CompetitionRound" ADD CONSTRAINT "CompetitionRound_date_range_check"
+  CHECK ("startsAt" IS NULL OR "endsAt" IS NULL OR "startsAt" <= "endsAt");
+ALTER TABLE "Venue" ADD CONSTRAINT "Venue_coordinate_pair_check"
+  CHECK (("latitude" IS NULL) = ("longitude" IS NULL));
+ALTER TABLE "Venue" ADD CONSTRAINT "Venue_latitude_range_check"
+  CHECK ("latitude" IS NULL OR ("latitude" >= -90 AND "latitude" <= 90));
+ALTER TABLE "Venue" ADD CONSTRAINT "Venue_longitude_range_check"
+  CHECK ("longitude" IS NULL OR ("longitude" >= -180 AND "longitude" <= 180));
+ALTER TABLE "Match" ADD CONSTRAINT "Match_round_requires_competition_check"
+  CHECK ("roundId" IS NULL OR "competitionId" IS NOT NULL);
