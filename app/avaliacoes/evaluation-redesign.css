@@ -40,3 +40,19 @@
 
 /* Gestão: estado inativo legível e filtro com largura prática. */
 .evaluation-page nav.evaluation-actions button[aria-pressed="false"]{background:#eef2ef;color:#3e5848;border:1px solid #d8e2dc}.evaluation-page nav.evaluation-actions button[aria-pressed="false"]:hover{background:#e5eee8;color:#294c39}.evaluation-page nav.evaluation-actions button[aria-pressed="false"]:focus-visible{outline:3px solid #f4aa28;outline-offset:2px}.evaluation-panel .evaluation-athlete-filter{display:grid;gap:8px;max-width:440px;font-weight:700;color:#415c4e}.evaluation-panel .evaluation-athlete-filter select{width:100%;min-height:44px;border:1px solid #d0dfd5;border-radius:9px;padding:10px 12px;background:#fff;color:#182c28;font:inherit}
+
+
+/* Hotfix #186 — gestão de avaliações com hierarquia visual e estado ativo explícito. */
+.evaluation-manage-card{margin:28px 0 0;padding:clamp(22px,3vw,38px);background:#fff;border:1px solid var(--sra-line,#d5e3d9);border-radius:16px;box-shadow:var(--sra-shadow,0 8px 28px rgba(18,59,42,.06));}
+.evaluation-manage-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:22px;margin-bottom:26px;}
+.evaluation-manage-kicker{display:block;margin-bottom:8px;color:#08743b;font-size:.7rem;font-weight:800;letter-spacing:.1em;}
+.evaluation-manage-heading h2{margin:0 0 9px;color:#19332a;font-size:clamp(1.25rem,2vw,1.55rem);letter-spacing:-.025em;}
+.evaluation-manage-heading p{margin:0;color:#52695c;line-height:1.6;max-width:620px;}
+.evaluation-active-count{flex:0 0 auto;padding:8px 12px;border:1px solid #cfe5d6;border-radius:999px;background:#eff8f1;color:#075c35;font-size:.78rem;font-weight:750;white-space:nowrap;}
+.evaluation-manage-card .evaluation-athlete-filter{display:grid;gap:9px;max-width:560px;color:#315b45;font-size:.9rem;font-weight:750;}
+.evaluation-manage-card .evaluation-athlete-filter select{width:100%;min-height:50px;padding:12px 15px;border:1px solid #cbded1;border-radius:10px;background:#fbfdfb;color:#1b332a;font:inherit;font-weight:600;transition:border-color .15s,box-shadow .15s;}
+.evaluation-manage-card .evaluation-athlete-filter select:focus-visible{outline:3px solid #f4aa28;outline-offset:2px;border-color:#08743b;}
+.evaluation-manage-card .evaluation-athlete-filter small{color:#718278;font-size:.78rem;font-weight:450;line-height:1.5;}
+.evaluation-empty-athletes{display:grid;gap:5px;margin-top:22px;padding:17px 18px;border:1px dashed #cbded1;border-radius:11px;background:#f7faf8;color:#315b45;}
+.evaluation-empty-athletes span{color:#66796e;font-size:.85rem;line-height:1.5;}
+@media(max-width:600px){.evaluation-manage-card{margin-top:20px;padding:20px 16px;border-radius:13px}.evaluation-manage-heading{display:grid;gap:14px;margin-bottom:22px}.evaluation-active-count{justify-self:start}}
