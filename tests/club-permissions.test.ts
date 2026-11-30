@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { defaultPermission } from '../lib/club-permissions';
 
 test('coordinator has the expected club-management and technical permissions', () => {
