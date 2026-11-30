@@ -45,3 +45,12 @@ test('administrative can view evaluations without coordinator write or publish p
   assert.equal(defaultPermission('ADMINISTRATIVE', 'EVALUATIONS', 'UPDATE'), false);
   assert.equal(defaultPermission('ADMINISTRATIVE', 'EVALUATIONS', 'PUBLISH'), false);
 });
+
+test('competition management reuses match permissions and excludes guardians', () => {
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'VIEW'), true);
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'CREATE'), true);
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'UPDATE'), true);
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), false);
+  assert.equal(defaultPermission('GUARDIAN', 'MATCHES', 'VIEW'), false);
+  assert.equal(defaultPermission('GUARDIAN', 'MATCHES', 'CREATE'), false);
+});
