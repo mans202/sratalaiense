@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
  const user=await currentUser();
  if(!user || !['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role)) return NextResponse.json({error:'Acesso negado'},{status:403});
  const session=await sessionContext();
- const globalAdmin=user.role==='SUPER_ADMIN'&&!session?.impersonator;
+ const globalAdmin=session?.user.id===user.id&&user.role==='SUPER_ADMIN'&&!session.impersonator;
  const scope=globalAdmin?null:await currentClubScope(user.id);
  if(!globalAdmin&&!scope)return NextResponse.json({error:'Clube não autorizado'},{status:403});
  const role=scope?.role??user.role;
@@ -21,10 +21,11 @@ export async function GET(req: NextRequest) {
   select:{id:true,name:true,photoDataUrl:true,memberships:{where:scope?{team:{clubId:scope.clubId}}:{},select:{team:{select:{id:true,name:true,season:true,coaches:{select:{userId:true}}}}}}}
  });
  if(!athlete)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
- if(role==='COACH'&&!athlete.memberships.some(m=>m.team.coaches.some(c=>c.userId===user.id)))
+ const coachTeamIds=role==='COACH'?athlete.memberships.filter(m=>m.team.coaches.some(c=>c.userId===user.id)).map(m=>m.team.id):null;
+ if(role==='COACH'&&(!coachTeamIds||coachTeamIds.length===0))
   return NextResponse.json({error:'Acesso negado'},{status:403});
  const evaluations=await prisma.evaluation.findMany({
-  where:{athleteId,...(scope?{team:{clubId:scope.clubId}}:{}),...(['SUPER_ADMIN','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(role)?{}:{OR:[{status:'PUBLISHED'},{authorId:user.id}]})},
+  where:{athleteId,...(scope?{team:{clubId:scope.clubId}}:{}),...(coachTeamIds?{teamId:{in:coachTeamIds}}:{}),...(['SUPER_ADMIN','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(role)?{}:{OR:[{status:'PUBLISHED'},{authorId:user.id}]})},
   select:{id:true,status:true,createdAt:true,author:{select:{name:true}},team:{select:{name:true,season:true}},scores:{select:{criterion:true,score:true}}},
   orderBy:{createdAt:'asc'}
  });
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
   history:published.flatMap(e=>e.scores.filter(s=>s.criterion===criterion).map(s=>({date:e.createdAt,score:s.score}))),
  }));
  const matchStats=await prisma.matchPlayerStat.findMany({
-  where:{athleteId,played:true,match:{status:'COMPLETED',...(scope?{clubId:scope.clubId}:{})}},
+  where:{athleteId,played:true,match:{status:'COMPLETED',...(scope?{clubId:scope.clubId}:{}),...(coachTeamIds?{teamId:{in:coachTeamIds}}:{})}},
   select:{minutes:true,goals:true,assists:true,rating:true,starter:true,match:{select:{id:true,kickoff:true,opponent:true,team:{select:{name:true,season:true}}}}},
   orderBy:{match:{kickoff:'desc'}}
  });
