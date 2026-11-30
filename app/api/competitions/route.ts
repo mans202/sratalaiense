@@ -64,12 +64,13 @@ export async function GET() {
     }),
     canUse(scope, 'CREATE'), canUse(scope, 'UPDATE'), canUse(scope, 'DELETE'),
   ]);
+  const clubs = scope.global ? await prisma.club.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) : [];
   const venues = await prisma.venue.findMany({
     where: scope.global ? {} : { clubId: scope.clubId! },
     include: { _count: { select: { matches: true } } },
     orderBy: { name: 'asc' },
   });
-  return NextResponse.json({ competitions, venues, permissions: { create: canCreate, update: canUpdate, delete: canDelete } });
+  return NextResponse.json({ competitions, venues, clubs, permissions: { create: canCreate, update: canUpdate, delete: canDelete } });
 }
 export async function POST(req: NextRequest) {
   const invalid = await authorizedWrite(req); if (invalid) return invalid;
