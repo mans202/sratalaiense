@@ -35,7 +35,7 @@ export async function GET(){
  const scope=await access('VIEW');if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
  const athleteWhere:Prisma.AthleteWhereInput=scope.global?{}:{
   clubId:scope.clubId!,
-  ...(scope.role==='COACH'?{memberships:{some:{team:{coaches:{some:{userId:scope.userId!}}}}}}:{}),
+  ...(scope.role==='COACH'?{OR:[{memberships:{some:{team:{coaches:{some:{userId:scope.userId!}}}}}},{memberships:{none:{}}}]}:{}),
   ...(scope.role==='GUARDIAN'?{guardians:{some:{userId:scope.userId!}}}:{})
  };
  const guardianWhere:Prisma.UserWhereInput={
@@ -66,7 +66,17 @@ export async function POST(req:NextRequest){
   const b=await req.json();const p=parseProfile(b,true);const ids=p.guardianIds||[];
   if(scope.global)return NextResponse.json({error:'Seleciona um clube para criar o atleta.'},{status:400});
   if(!await guardianValid(ids,scope.clubId!))return NextResponse.json({error:'Encarregado de educação não encontrado ou sem perfil GUARDIAN.'},{status:400});
-  const athlete=await prisma.athlete.create({data:{clubId:scope.clubId,name:p.name,birthDate:p.birthDate,licenseNumber:p.licenseNumber,biography:p.biography,jerseyNumber:p.jerseyNumber,photoDataUrl:p.photoDataUrl,guardians:{create:ids.map(userId=>({user:{connect:{id:userId}}}))}},include});
+  const teamId=typeof b?.teamId==='string'?b.teamId.trim():'';
+  if(teamId){
+   const team=await prisma.team.findFirst({where:{id:teamId,clubId:scope.clubId},select:{id:true}});
+   if(!team)return NextResponse.json({error:'Escalão/equipa não encontrado neste clube.'},{status:404});
+   if(!await canPerformClubAction({userId:scope.userId!,clubId:scope.clubId,role:scope.role!,area:'TEAMS',action:'CREATE',teamId}))return NextResponse.json({error:'Só podes associar atletas às equipas que te estão atribuídas.'},{status:403});
+  }
+  const athlete=await prisma.$transaction(async tx=>{
+   const created=await tx.athlete.create({data:{clubId:scope.clubId,name:p.name,birthDate:p.birthDate,licenseNumber:p.licenseNumber,biography:p.biography,jerseyNumber:p.jerseyNumber,photoDataUrl:p.photoDataUrl,guardians:{create:ids.map(userId=>({user:{connect:{id:userId}}}))}},include});
+   if(teamId)await tx.teamMembership.create({data:{teamId,athleteId:created.id}});
+   return created;
+  });
   return NextResponse.json({athlete},{status:201});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400});}
 }
@@ -86,4 +96,31 @@ export async function PATCH(req:NextRequest){
   const athlete=await prisma.athlete.update({where:{id},data:{name:p.name,birthDate:p.birthDate,licenseNumber:p.licenseNumber,biography:p.biography,jerseyNumber:p.jerseyNumber,photoDataUrl:p.photoDataUrl,...(ids?{guardians:{deleteMany:{},create:ids.map(userId=>({user:{connect:{id:userId}}}))}}:{})},include});
   return NextResponse.json({athlete});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400});}
+}
+
+export async function DELETE(req:NextRequest){
+ const scope=await access('DELETE');if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
+ const b=await req.json().catch(()=>null);
+ const id=typeof b?.id==='string'?b.id.trim():'';
+ if(!id||id.length>100)return NextResponse.json({error:'Atleta inválido'},{status:400});
+ const athlete=await prisma.athlete.findFirst({where:{id,...(scope.global?{}:{clubId:scope.clubId!})},select:{id:true,name:true}});
+ if(!athlete)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
+ const [evaluations,matches,attendance,charges,recurrences,deliveries,documents]=await Promise.all([
+  prisma.evaluation.count({where:{athleteId:id}}),
+  prisma.matchPlayerStat.count({where:{athleteId:id}}),
+  prisma.trainingAttendance.count({where:{athleteId:id}}),
+  prisma.financeCharge.count({where:{athleteId:id}}),
+  prisma.financeRecurrence.count({where:{athleteId:id}}),
+  prisma.equipmentDelivery.count({where:{athleteId:id}}),
+  prisma.athleteDocument.count({where:{athleteId:id}})
+ ]);
+ const dependencies={evaluations,matches,attendance,charges,recurrences,deliveries,documents};
+ if(Object.values(dependencies).some(value=>value>0))
+  return NextResponse.json({error:'Não é possível eliminar este atleta porque existem registos históricos associados. Desativa o atleta para preservar o histórico.',dependencies},{status:409});
+ await prisma.$transaction(async tx=>{
+  await tx.teamMembership.deleteMany({where:{athleteId:id}});
+  await tx.guardianLink.deleteMany({where:{athleteId:id}});
+  await tx.athlete.delete({where:{id}});
+ });
+ return NextResponse.json({success:true,deletedId:id});
 }
