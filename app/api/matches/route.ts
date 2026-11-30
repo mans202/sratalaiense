@@ -56,7 +56,7 @@ export async function GET(req:NextRequest){
  const teamsWithClub=teams.map(team=>{const club=team.clubId?clubsById.get(team.clubId):undefined;return {...team,clubName:club?.name||'Clube por associar',clubLogoUrl:club?.logoUrl||null};});
  const allowedTeamIds=teams.map(t=>t.id);
  if(teamId&&!allowedTeamIds.includes(teamId))return NextResponse.json({error:'Equipa não autorizada'},{status:403});
- const matches=await prisma.match.findMany({where:{...(scope?{clubId:scope.clubId}:{}),teamId:teamId||{in:allowedTeamIds}},include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{where:scope?{athlete:{clubId:scope.clubId}}:{},include:{athlete:{select:{id:true,name:true,jerseyNumber:true}}}}},orderBy:{kickoff:'desc'},take:200});
+ const matches=await prisma.match.findMany({where:{...(scope?{clubId:scope.clubId}:{}),teamId:teamId||{in:allowedTeamIds}},include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,jerseyNumber:true}}}}},orderBy:{kickoff:'desc'},take:200});
  const athletes=await prisma.athlete.findMany({where:{...(scope?{clubId:scope.clubId}:{}),memberships:{some:{teamId:{in:allowedTeamIds}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
  return NextResponse.json({matches,teams:teamsWithClub,athletes});
 }
