@@ -108,6 +108,14 @@ export async function PATCH(req: NextRequest) {
   if (!scope || !await canUse(scope, 'UPDATE')) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   try {
     const body = await req.json();
+    if (body.action === 'setActive') {
+      const id = typeof body.id === 'string' ? body.id : '';
+      if (typeof body.isActive !== 'boolean') return NextResponse.json({ error: 'Estado da competição inválido' }, { status: 400 });
+      const old = await prisma.competition.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true } });
+      if (!old) return NextResponse.json({ error: 'Competição não encontrada' }, { status: 404 });
+      const competition = await prisma.competition.update({ where: { id }, data: { isActive: body.isActive } });
+      return NextResponse.json({ competition });
+    }
     if (body.action === 'updateRound') {
       const id = typeof body.id === 'string' ? body.id : '';
       const old = await prisma.competitionRound.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, competitionId: true, clubId: true } });
