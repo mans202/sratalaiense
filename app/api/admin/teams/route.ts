@@ -32,7 +32,8 @@ export async function GET() {
     clubName: team.clubId ? clubNameById.get(team.clubId) || 'Clube não encontrado' : 'Clube por associar',
   }));
   const canCreate = scope.global || await canPerformClubAction({userId:scope.userId,clubId:scope.clubId,role:scope.role,area:'TEAMS',action:'CREATE'});
-  return NextResponse.json({teams:teamsWithClub,canEdit:scope.canEdit,canCreate});
+  const canDelete=scope.global||await canPerformClubAction({userId:scope.userId!,clubId:scope.clubId,role:scope.role!,area:'TEAMS',action:'DELETE'});
+  return NextResponse.json({teams:teamsWithClub,canEdit:scope.canEdit,canCreate,canDelete});
 }
 export async function POST(req:NextRequest) {
   const scope=await access('CREATE');
