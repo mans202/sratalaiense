@@ -100,3 +100,10 @@ test('competitions with match history can be archived and archived competitions 
   assert.match(page, /item\.isActive \? 'Arquivar' : 'Reativar'/);
   assert.match(matchesPage, /c\.isActive&&c\.clubId===t\.clubId/);
 });
+
+
+test('archived competitions preserve existing match edits but block new rounds and matches', () => {
+  assert.match(competitionsApi, /if \(!competition\.isActive\) return NextResponse\.json\(\{ error: 'Não é possível adicionar jornadas/);
+  assert.match(matchesApi, /!item\.isActive&&competitionId!==existing\?\.competitionId/);
+  assert.match(page, /permissions\.create && item\.isActive && <button/);
+});
