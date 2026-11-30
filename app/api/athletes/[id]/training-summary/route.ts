@@ -16,7 +16,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const athlete = await prisma.athlete.findUnique({
     where: { id, ...(scope ? { clubId: scope.clubId } : {}) },
-    select: { id: true, name: true, photoDataUrl: true, memberships: { select: { teamId: true } }, guardians: { select: { userId: true } } },
+    select: { id: true, name: true, photoDataUrl: true, memberships: { select: { teamId: true, team: { select: { id: true, name: true, season: true, clubId: true } } } }, guardians: { select: { userId: true } } },
   });
   if (!athlete) return NextResponse.json({ error: 'Atleta não encontrado' }, { status: 404 });
   const teams = athlete.memberships.map(membership => membership.teamId);
@@ -57,7 +57,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     }
   }
   const evaluations = canViewEvaluations ? await prisma.evaluation.findMany({
-    where: { athleteId: id, ...(scope ? { team: { clubId: scope.clubId } } : {}), status: 'PUBLISHED' },
+    where: { athleteId: id, deletedAt: null, ...(scope ? { team: { clubId: scope.clubId } } : {}), status: 'PUBLISHED' },
     select: { id: true, createdAt: true, team: { select: { name: true, season: true } }, scores: { select: { criterion: true, score: true } } },
     orderBy: { createdAt: 'desc' }, take: 40,
   }) : [];
@@ -92,7 +92,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const recorded = sessions.length - counts.UNRECORDED;
   const attended = counts.PRESENT + counts.CONDITIONED;
   return NextResponse.json({
-    athlete: { id: athlete.id, name: athlete.name, photoDataUrl: athlete.photoDataUrl },
+    athlete: { id: athlete.id, name: athlete.name, photoDataUrl: athlete.photoDataUrl, teams: athlete.memberships.map(m => ({ id: m.team.id, name: m.team.name, season: m.team.season, clubId: m.team.clubId })) },
     totalSessions: sessions.length, recorded, attended,
     attendanceRate: recorded ? Math.round(attended / recorded * 1000) / 10 : 0,
     counts, volume, minutes, injuryMinutes, matches: matchSummary, evaluations,
