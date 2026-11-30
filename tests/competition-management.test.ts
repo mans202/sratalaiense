@@ -91,3 +91,12 @@ test('collective match report and tactical details are hidden from administrativ
   assert.match(matchesApi, /reportRole=scope\?\.role\?\?user\.role/);
   assert.match(matchesApi, /O relatório coletivo está reservado à equipa técnica/);
 });
+
+
+test('competitions with match history can be archived and archived competitions cannot receive new matches', () => {
+  assert.match(competitionsApi, /body\.action === 'setActive'/);
+  assert.match(competitionsApi, /data: \{ isActive: body\.isActive \}/);
+  assert.match(matchesApi, /if\(!item\.isActive\)throw Error\('A competição está arquivada/);
+  assert.match(page, /item\.isActive \? 'Arquivar' : 'Reativar'/);
+  assert.match(matchesPage, /c\.isActive&&c\.clubId===t\.clubId/);
+});
