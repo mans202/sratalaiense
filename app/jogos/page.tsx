@@ -14,7 +14,8 @@ function errorMessage(value:any,fallback:string):string{return typeof value?.err
 function isMatchesPayload(value:any):value is {teams:Team[];athletes:Athlete[];matches:Match[]}{return !!value&&Array.isArray(value.teams)&&Array.isArray(value.athletes)&&Array.isArray(value.matches)}
 const blank={opponentClubId:'',opponent:'',competition:'',competitionId:'',round:'',roundId:'',venue:'',venueId:'',kickoff:'',isHome:true,status:'SCHEDULED',goalsFor:'',goalsAgainst:''};
 export default function MatchesPage(){
- const [summary,setSummary]=useState<Summary[]>([]);\n const [teamSummary,setTeamSummary]=useState<{games:number;wins:number;draws:number;losses:number;goalsFor:number;goalsAgainst:number;goalDifference:number;averageGoalsFor:number|null;winRate:number|null}|null>(null);
+ const [summary,setSummary]=useState<Summary[]>([]);
+ const [teamSummary,setTeamSummary]=useState<{games:number;wins:number;draws:number;losses:number;goalsFor:number;goalsAgainst:number;goalDifference:number;averageGoalsFor:number|null;winRate:number|null}|null>(null);
  const [canManageClubs,setCanManageClubs]=useState(false);
  const [clubs,setClubs]=useState<Club[]>([]),[clubName,setClubName]=useState(''),[clubLogo,setClubLogo]=useState<string|null>(null),[editingClub,setEditingClub]=useState<string|null>(null),[clubBusy,setClubBusy]=useState(false);
  const [teams,setTeams]=useState<Team[]>([]),[athletes,setAthletes]=useState<Athlete[]>([]),[matches,setMatches]=useState<Match[]>([]);
