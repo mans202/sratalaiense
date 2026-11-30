@@ -43,6 +43,8 @@ export default function SportsAdmin(){
  useEffect(()=>{void load()},[]);
  useEffect(()=>{setAthletePage(0)},[search,filterTeam,filterStatus,athletePageSize]);
  useEffect(()=>{setAssociationPage(0)},[rosterTeamId,associationPageSize]);
+ useEffect(()=>{setAthletePage(page=>Math.min(page,athletePageCount-1))},[athletePageCount]);
+ useEffect(()=>{setAssociationPage(page=>Math.min(page,associationPageCount-1))},[associationPageCount]);
  async function send(path:string,method:string,data:unknown){if(busy)return false;setBusy(true);setMessage('');try{const res=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const body=await res.json();if(!res.ok){setMessage(body.error||'Operação falhou');return false;}setMessage('Operação concluída.');await load();return true}catch{setMessage('Serviço indisponível.');return false}finally{setBusy(false)}}
  async function addTeam(e:FormEvent){e.preventDefault();if(!seasonValid){setMessage('Época inválida: utiliza anos consecutivos, por exemplo 2026/2027.');return;}if(await send('/api/admin/teams','POST',{name,season}))setName('')}
  async function addAthlete(e:FormEvent){e.preventDefault();if(await send('/api/admin/athletes','POST',{name:athleteName}))setAthleteName('')}
