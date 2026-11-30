@@ -75,21 +75,27 @@ export async function DELETE(req:NextRequest) {
  if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
  if(!scope.global&&!await canPerformClubAction({userId:scope.userId!,clubId:team.clubId,role:scope.role!,area:'TEAMS',action:'DELETE',teamId:id}))
   return NextResponse.json({error:'Sem permissão para eliminar esta equipa'},{status:403});
- const [evaluations,matches,trainings,cycles,monthlyPlans,announcements]=await Promise.all([
-  prisma.evaluation.count({where:{teamId:id}}),
-  prisma.match.count({where:{teamId:id}}),
-  prisma.trainingSession.count({where:{teamId:id}}),
-  prisma.planningCycle.count({where:{teamId:id}}),
-  prisma.coachMonthlyPlan.count({where:{teamId:id}}),
-  prisma.announcement.count({where:{teamId:id}})
- ]);
- const dependencies={evaluations,matches,trainings,cycles,monthlyPlans,announcements};
- if(Object.values(dependencies).some(value=>value>0))
-  return NextResponse.json({error:'Não é possível eliminar esta equipa porque existem registos desportivos associados. Remove ou arquiva primeiro esses registos através dos fluxos próprios.',dependencies},{status:409});
- await prisma.$transaction(async tx=>{
-  await tx.teamMembership.deleteMany({where:{teamId:id}});
-  await tx.coachAssignment.deleteMany({where:{teamId:id}});
-  await tx.team.delete({where:{id}});
- });
+ let outcome:{deleted:boolean;dependencies:Record<string,number>};
+ try{
+  outcome=await prisma.$transaction(async tx=>{
+   const [evaluations,matches,trainings,cycles,monthlyPlans,announcements]=await Promise.all([
+    tx.evaluation.count({where:{teamId:id}}),
+    tx.match.count({where:{teamId:id}}),
+    tx.trainingSession.count({where:{teamId:id}}),
+    tx.planningCycle.count({where:{teamId:id}}),
+    tx.coachMonthlyPlan.count({where:{teamId:id}}),
+    tx.announcement.count({where:{teamId:id}})
+   ]);
+   const dependencies={evaluations,matches,trainings,cycles,monthlyPlans,announcements};
+   if(Object.values(dependencies).some(value=>value>0))return {deleted:false,dependencies};
+   await tx.teamMembership.deleteMany({where:{teamId:id}});
+   await tx.coachAssignment.deleteMany({where:{teamId:id}});
+   await tx.team.delete({where:{id}});
+   return {deleted:true,dependencies};
+  });
+ }catch{
+  return NextResponse.json({error:'A equipa tem associações ou registos que impedem a eliminação. Atualiza a página e consulta as dependências antes de tentar novamente.'},{status:409});
+ }
+ if(!outcome.deleted)return NextResponse.json({error:'Não é possível eliminar esta equipa porque existem registos desportivos associados. Remove ou arquiva primeiro esses registos através dos fluxos próprios.',dependencies:outcome.dependencies},{status:409});
  return NextResponse.json({success:true,deletedId:id});
 }
