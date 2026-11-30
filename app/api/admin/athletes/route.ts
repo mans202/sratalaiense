@@ -35,7 +35,7 @@ export async function GET(){
  const scope=await access('VIEW');if(!scope)return NextResponse.json({error:'Acesso negado'},{status:403});
  const athleteWhere:Prisma.AthleteWhereInput=scope.global?{}:{
   clubId:scope.clubId!,
-  ...(scope.role==='COACH'?{OR:[{memberships:{some:{team:{coaches:{some:{userId:scope.userId!}}}}}},{memberships:{none:{}}}]}:{}),
+
   ...(scope.role==='GUARDIAN'?{guardians:{some:{userId:scope.userId!}}}:{})
  };
  const guardianWhere:Prisma.UserWhereInput={
