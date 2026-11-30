@@ -80,8 +80,9 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     if (body.action === 'createRound') {
       const competitionId = typeof body.competitionId === 'string' ? body.competitionId : '';
-      const competition = await prisma.competition.findFirst({ where: { id: competitionId, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, clubId: true } });
+      const competition = await prisma.competition.findFirst({ where: { id: competitionId, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, clubId: true, isActive: true } });
       if (!competition) return NextResponse.json({ error: 'Competição não encontrada' }, { status: 404 });
+      if (!competition.isActive) return NextResponse.json({ error: 'Não é possível adicionar jornadas a uma competição arquivada.' }, { status: 409 });
       const number = Number(body.number);
       const name = typeof body.name === 'string' ? body.name.trim() : '';
       if (!Number.isInteger(number) || number < 1 || number > 100 || !name || name.length > 100) return NextResponse.json({ error: 'Jornada inválida' }, { status: 400 });
