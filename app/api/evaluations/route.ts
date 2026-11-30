@@ -57,7 +57,7 @@ export async function POST(req:NextRequest) {
   const b=await req.json().catch(()=>null);
   const athleteId=typeof b?.athleteId==='string'?b.athleteId:'';
   if(!athleteId||!await canAccess(athleteId,principal!))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
-  const athlete=await prisma.athlete.findUnique({where:{id:athleteId},select:{id:true,clubId:true}});
+  const athlete=await prisma.athlete.findUnique({where:{id:athleteId},select:{id:true,clubId:true,birthDate:true}});
   if(!athlete)return NextResponse.json({error:'Atleta inexistente'},{status:404});
   const periodYear=Number(b?.periodYear),periodQuarter=Number(b?.periodQuarter);
   if(!Number.isInteger(periodYear)||periodYear<2000||periodYear>2100||!Number.isInteger(periodQuarter)||periodQuarter<1||periodQuarter>4)return NextResponse.json({error:'Indica o ano e o trimestre da avaliação.'},{status:400});
@@ -66,10 +66,14 @@ export async function POST(req:NextRequest) {
   if(!membership||(principal.clubId&&membership.team.clubId!==principal.clubId)||!canCreateEvaluationInTeam(user,{id:membership.team.id,name:membership.team.name,season:membership.team.season,coachIds:membership.team.coaches.map(c=>c.userId)}))return NextResponse.json({error:'Seleciona uma equipa autorizada em que o atleta esteja inscrito.'},{status:403});
   const clubId=membership.team.clubId??athlete.clubId??principal.clubId??null;
   if(!validateDraftScores(b?.scores))return NextResponse.json({error:'Classificações inválidas (1 a 5)'},{status:400});
-  const birthDate=parseEvaluationBirthDate(b?.birthDate);
-  if(birthDate===undefined)return NextResponse.json({error:'Data de nascimento inválida'},{status:400});
+  const submittedBirthDate=parseEvaluationBirthDate(b?.birthDate);
+  if(submittedBirthDate===undefined)return NextResponse.json({error:'Data de nascimento inválida'},{status:400});
+  const birthDate=submittedBirthDate??athlete.birthDate;
   if(!validateEvaluationNotes(b))return NextResponse.json({error:'Posição ou campos de observação inválidos'},{status:400});
-  const evaluation=await prisma.evaluation.create({data:{clubId,athleteId,teamId,authorId:user.id,birthDate,periodYear,periodQuarter,observation:b.observation,strengths:b.strengths,improvements:b.improvements,technicalDirector:b.technicalDirector,position:b.position||null,status:'DRAFT',scores:{create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
+  const evaluation=await prisma.$transaction(async tx=>{
+    if(submittedBirthDate)await tx.athlete.update({where:{id:athleteId},data:{birthDate:submittedBirthDate}});
+    return await tx.evaluation.create({data:{clubId,athleteId,teamId,authorId:user.id,birthDate,periodYear,periodQuarter,observation:b.observation,strengths:b.strengths,improvements:b.improvements,technicalDirector:b.technicalDirector,position:b.position||null,status:'DRAFT',scores:{create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
+  });
   return NextResponse.json({evaluation},{status:201});
 }
 export async function PATCH(req:NextRequest) {
@@ -87,10 +91,16 @@ export async function PATCH(req:NextRequest) {
   if(b?.status==='DRAFT'&&evaluation.status==='DRAFT'){
     if(!principal||!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal.role)&&evaluation.authorId!==user.id)return NextResponse.json({error:'Só o autor pode editar o rascunho.'},{status:403});
     if(!validateDraftScores(b?.scores))return NextResponse.json({error:'Classificações inválidas'},{status:400});
-    const birthDate=parseEvaluationBirthDate(b?.birthDate);
+    const submittedBirthDate=parseEvaluationBirthDate(b?.birthDate);
     const periodYear=Number(b?.periodYear),periodQuarter=Number(b?.periodQuarter);
-    if(birthDate===undefined||!validateEvaluationNotes(b)||!Number.isInteger(periodYear)||periodYear<2000||periodYear>2100||!Number.isInteger(periodQuarter)||periodQuarter<1||periodQuarter>4)return NextResponse.json({error:'Dados inválidos'},{status:400});
-    const updated=await prisma.evaluation.update({where:{id},data:{birthDate,periodYear,periodQuarter,observation:b.observation,strengths:b.strengths,improvements:b.improvements,technicalDirector:b.technicalDirector,position:b.position||null,scores:{deleteMany:{},create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
+    if(submittedBirthDate===undefined||!validateEvaluationNotes(b)||!Number.isInteger(periodYear)||periodYear<2000||periodYear>2100||!Number.isInteger(periodQuarter)||periodQuarter<1||periodQuarter>4)return NextResponse.json({error:'Dados inválidos'},{status:400});
+    const athlete=await prisma.athlete.findFirst({where:{id:evaluation.athleteId,...(principal.clubId?{clubId:principal.clubId}:{})},select:{id:true,birthDate:true}});
+    if(!athlete)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
+    const birthDate=submittedBirthDate??athlete.birthDate;
+    const updated=await prisma.$transaction(async tx=>{
+      if(submittedBirthDate)await tx.athlete.update({where:{id:athlete.id},data:{birthDate:submittedBirthDate}});
+      return await tx.evaluation.update({where:{id},data:{birthDate,periodYear,periodQuarter,observation:b.observation,strengths:b.strengths,improvements:b.improvements,technicalDirector:b.technicalDirector,position:b.position||null,scores:{deleteMany:{},create:b.scores.map((s:{criterion:string;score:number})=>({criterion:s.criterion,score:s.score}))}},include:{scores:true}});
+    });
     return NextResponse.json({evaluation:updated});
   }
   if(b?.status==='PUBLISHED'&&evaluation.status==='DRAFT'){
