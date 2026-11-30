@@ -76,3 +76,10 @@ test('statistics dashboard filters the team metrics and athlete rows by valid co
   assert.match(statisticsPage, /Equipa \/ época/);
   assert.match(statisticsPage, /Média min\.\/jogo/);
 });
+
+
+test('historical match participants remain included after leaving the current roster', () => {
+  const matchStats = readFileSync('app/api/match-stats/route.ts', 'utf8');
+  assert.match(matchStats, /summarizeAthleteSeasonStats/);
+  assert.match(matchStats, /athlete:\\{select:\\{id:true,name:true,jerseyNumber:true\\}\\}/);
+});
