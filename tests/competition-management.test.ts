@@ -51,7 +51,11 @@ test('competition administration provides rounds, coordinate map preview and att
   assert.match(page, /Adicionar jornada/);
   assert.match(page, /latitude/);
   assert.match(page, /longitude/);
-  assert.match(page, /openstreetmap\.org\/export\/embed\.html/);
+  assert.match(page, /OpenFreeMap/);
+  assert.match(page, /mapCoordinates/);
+  const mapComponent = readFileSync('app/competicoes/openfree-map.tsx', 'utf8');
+  assert.match(mapComponent, /tiles\.openfreemap\.org\/styles\/liberty/);
+  assert.match(mapComponent, /maplibre-gl@6\.20\.0/);
   assert.match(page, /© OpenStreetMap contributors/);
   assert.match(matchesPage, /Competição registada/);
   assert.match(matchesPage, /Recinto registado/);
