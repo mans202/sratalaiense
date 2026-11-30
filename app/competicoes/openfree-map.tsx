@@ -17,18 +17,23 @@ export default function OpenFreeMap({ latitude, longitude, title }: Props) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!ready || !container.current || !window.maplibregl) return;
-    const map = new window.maplibregl.Map({
-      container: container.current,
-      style: 'https://tiles.openfreemap.org/styles/liberty',
-      center: [longitude, latitude],
-      zoom: 15,
-      attributionControl: true,
-    });
-    map.addControl(new window.maplibregl.NavigationControl(), 'top-right');
-    new window.maplibregl.Marker({ color: '#2563eb' }).setLngLat([longitude, latitude]).addTo(map);
-    map.once('load', () => map.resize());
-    return () => map.remove();
+    if (!ready || !container.current) return;
+    const maplibre = window.maplibregl;
+    if (!maplibre) { setFailed(true); return; }
+    let map: any;
+    try {
+      map = new maplibre.Map({
+        container: container.current,
+        style: 'https://tiles.openfreemap.org/styles/liberty',
+        center: [longitude, latitude],
+        zoom: 15,
+        attributionControl: true,
+      });
+      map.addControl(new maplibre.NavigationControl(), 'top-right');
+      new maplibre.Marker({ color: '#2563eb' }).setLngLat([longitude, latitude]).addTo(map);
+      map.once('load', () => map.resize());
+    } catch { setFailed(true); }
+    return () => map?.remove();
   }, [ready, latitude, longitude]);
 
   return <div className="openfreemap-shell" role="application" aria-label={'Mapa de ' + title}>
@@ -36,7 +41,7 @@ export default function OpenFreeMap({ latitude, longitude, title }: Props) {
     <Script
       src="https://unpkg.com/maplibre-gl@6.20.0/dist/maplibre-gl.js"
       strategy="afterInteractive"
-      onReady={() => setReady(true)}
+      onReady={() => { if (window.maplibregl) setReady(true); else setFailed(true); }}
       onError={() => setFailed(true)}
     />
     <div ref={container} className="openfreemap-canvas" />
