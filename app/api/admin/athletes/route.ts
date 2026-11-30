@@ -4,6 +4,7 @@ import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction, type Action } from '../../../../lib/club-permissions';
+import { coachAthleteMembershipScope } from '../../../../lib/coach-athlete-scope';
 
 async function access(action: Action = 'VIEW') {
  const session = await sessionContext();
@@ -36,7 +37,8 @@ export async function GET(){
  const athleteWhere:Prisma.AthleteWhereInput=scope.global?{}:{
   clubId:scope.clubId!,
 
-  ...(scope.role==='GUARDIAN'?{guardians:{some:{userId:scope.userId!}}}:{})
+  ...(scope.role==='GUARDIAN'?{guardians:{some:{userId:scope.userId!}}}:{}),
+  ...(scope.role==='COACH'?coachAthleteMembershipScope(scope.userId!):{})
  };
  const guardianWhere:Prisma.UserWhereInput={
   role:'GUARDIAN',
