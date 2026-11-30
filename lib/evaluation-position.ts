@@ -54,7 +54,9 @@ export function isValidEvaluationPosition(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   if (value === '') return true;
   try {
-    serializeEvaluationPosition(JSON.parse(value));
+    const parsed: unknown = JSON.parse(value);
+    if (!parsed || typeof parsed !== 'object' || (parsed as Record<string, unknown>).version !== 1) return false;
+    serializeEvaluationPosition(parsed);
     return true;
   } catch {
     return fieldPositions.some(position => position === value);
