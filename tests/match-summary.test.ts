@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeAthleteMatchStats } from '../lib/match-summary';
+import { summarizeAthleteMatchStats, summarizeTeamMatchStats } from '../lib/match-summary';
 
 test('summarizes played match statistics for one athlete', () => {
   assert.deepEqual(summarizeAthleteMatchStats([
@@ -27,4 +27,22 @@ test('handles empty or unrated match records', () => {
   assert.equal(summarizeAthleteMatchStats([
     { minutes: 40, goals: 0, assists: 0, rating: null },
   ]).averageRating, null);
+});
+
+test('summarizes team results without counting incomplete scorelines', () => {
+  assert.deepEqual(summarizeTeamMatchStats([
+    { goalsFor: 3, goalsAgainst: 1 },
+    { goalsFor: 2, goalsAgainst: 2 },
+    { goalsFor: 0, goalsAgainst: 1 },
+    { goalsFor: null, goalsAgainst: null },
+  ]), {
+    games: 3, wins: 1, draws: 1, losses: 1, goalsFor: 5, goalsAgainst: 4,
+    goalDifference: 1, averageGoalsFor: 1.67, winRate: 33.3,
+  });
+});
+test('returns empty team summary for a team without completed results', () => {
+  assert.deepEqual(summarizeTeamMatchStats([]), {
+    games: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0,
+    goalDifference: 0, averageGoalsFor: null, winRate: null,
+  });
 });
