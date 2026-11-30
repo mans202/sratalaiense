@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const schema = readFileSync('prisma/schema.prisma', 'utf8');
+const competitionsApi = readFileSync('app/api/competitions/route.ts', 'utf8');
+const venuesApi = readFileSync('app/api/venues/route.ts', 'utf8');
+const matchesApi = readFileSync('app/api/matches/route.ts', 'utf8');
+const page = readFileSync('app/competicoes/page.tsx', 'utf8');
+const matchesPage = readFileSync('app/jogos/page.tsx', 'utf8');
+
+test('competition, round and venue records are club-owned and match references are tenant-scoped', () => {
+  assert.match(schema, /model Competition \{/);
+  assert.match(schema, /@@unique\(\[clubId,name,season\]\)/);
+  assert.match(schema, /model CompetitionRound \{/);
+  assert.match(schema, /@@unique\(\[competitionId,number\]\)/);
+  assert.match(schema, /model Venue \{/);
+  assert.match(schema, /@@unique\(\[id,clubId\]\)/);
+  assert.match(schema, /roundRecord CompetitionRound\? @relation\(fields: \[roundId, competitionId, clubId\]/);
+  assert.match(schema, /venueRecord Venue\? @relation\(fields: \[venueId, clubId\]/);
+});
+
+test('competition and venue APIs require club scope and explicit match-area permissions', () => {
+  for (const source of [competitionsApi, venuesApi]) {
+    assert.match(source, /currentClubScope/);
+    assert.match(source, /canPerformClubAction/);
+    assert.match(source, /area: 'MATCHES'/);
+    assert.match(source, /scope\.clubId/);
+    assert.match(source, /financeOriginAllowed/);
+  }
+  assert.match(competitionsApi, /clubId: scope\.clubId/);
+  assert.match(venuesApi, /clubId: scope\.clubId/);
+});
+
+test('linked competition rounds and venues are checked against the team club', () => {
+  assert.match(matchesApi, /resolveMatchReferences/);
+  assert.match(matchesApi, /competition\.findFirst\(\{where:\{id:competitionId,clubId:team\.clubId/);
+  assert.match(matchesApi, /competitionRound\.findFirst\(\{where:\{id:roundId,competitionId,clubId:team\.clubId/);
+  assert.match(matchesApi, /venue\.findFirst\(\{where:\{id:venueId,clubId:team\.clubId/);
+});
+
+test('competition and venue deletion is blocked while match history references the record', () => {
+  assert.match(competitionsApi, /competition has|competition\.\_count\.matches/);
+  assert.match(competitionsApi, /round\.\_count\.matches/);
+  assert.match(venuesApi, /venue\.\_count\.matches/);
+});
+
+test('competition administration provides rounds, coordinate map preview and attribution', () => {
+  assert.match(page, /Adicionar jornada/);
+  assert.match(page, /latitude/);
+  assert.match(page, /longitude/);
+  assert.match(page, /openstreetmap\.org\/export\/embed\.html/);
+  assert.match(page, /© OpenStreetMap contributors/);
+  assert.match(matchesPage, /Competição registada/);
+  assert.match(matchesPage, /Recinto registado/);
+});
