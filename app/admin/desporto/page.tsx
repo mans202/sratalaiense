@@ -2,6 +2,7 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import './sports-admin.css';
+import '../../loading.css';
 import AthleteProfileEditor from './athlete-profile-editor';
 type Team={id:string;name:string;season:string;clubName:string;_count:{members:number;coaches:number}};
 type Athlete={id:string;name:string;isActive:boolean;birthDate?:string|null;licenseNumber?:string|null;biography?:string|null;jerseyNumber?:number|null;photoDataUrl?:string|null;guardians?:{userId:string}[];memberships:{teamId:string;team:{name:string;season:string;clubName:string}}[]};
@@ -47,7 +48,7 @@ export default function SportsAdmin(){
  async function addAthlete(e:FormEvent){e.preventDefault();if(await send('/api/admin/athletes','POST',{name:athleteName}))setAthleteName('')}
  async function rename(kind:'team'|'athlete',id:string,current:string,oldSeason?:string){const next=window.prompt('Novo nome',current);if(!next||next===current)return;await send(kind==='team'?'/api/admin/teams':'/api/admin/athletes','PATCH',kind==='team'?{id,name:next,season:oldSeason}:{id,name:next})}
  return <section className="sports-admin" aria-busy={loading||busy}><div className="eyebrow">ADMINISTRAÇÃO DESPORTIVA</div><h1>Atletas e equipas</h1><p className="muted">Gere os jogadores, escalões, épocas e respetivas equipas técnicas.</p>
- {(loading||busy)&&<div className="sports-loading" role="status"><span className="sports-loading-spinner" aria-hidden="true"/>{loading?'A carregar dados desportivos…':'A guardar alterações…'}</div>}
+ {(loading||busy)&&<div className="sra-loading" role="status" aria-live="polite" aria-label={loading?'A carregar página':'A guardar alterações'}><div className="sra-loading-mark" aria-hidden="true"><span className="sra-loading-ball">⚽</span></div><strong>{loading?'A preparar a gestão desportiva…':'A guardar alterações…'}</strong><span>{loading?'A carregar atletas, equipas e associações':'A atualizar os dados desportivos'}</span><div className="sra-loading-progress" aria-hidden="true"><span/></div></div>}
  <nav aria-label="Planeamento e coordenação" style={{display:"flex",gap:12,flexWrap:"wrap",margin:"16px 0"}}><Link href="/admin/desporto/planeamento">Planeamento desportivo</Link><Link href="/admin/desporto/modelo-jogo">Modelo de jogo</Link><Link href="/admin/desporto/coordenacao">Coordenação técnica</Link></nav>
  <div className="sports-summary"><article><span>Atletas registados</span><strong>{athletes.length}</strong></article><article><span>Equipas</span><strong>{teams.length}</strong></article><article><span>Treinadores</span><strong>{coaches.length}</strong></article><article><span>Associações</span><strong>{memberships.length+assignments.length}</strong></article></div>
  <div className="sports-tabs" role="tablist" aria-label="Área de gestão"><button role="tab" aria-selected={tab==='athletes'} onClick={()=>setTab('athletes')}>Atletas</button><button role="tab" aria-selected={tab==='teams'} onClick={()=>setTab('teams')}>Equipas</button><button role="tab" aria-selected={tab==='assignments'} onClick={()=>setTab('assignments')}>Associações</button></div>
