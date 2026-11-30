@@ -122,8 +122,8 @@ export async function DELETE(req:NextRequest) {
   const evaluation=await prisma.evaluation.findUnique({where:{id},select:{id:true,athleteId:true,deletedAt:true}});
   if(!evaluation)return NextResponse.json({error:'Avaliação inexistente'},{status:404});
   if(!await canAccess(evaluation.athleteId,principal!))return NextResponse.json({error:'Acesso negado'},{status:403});
-  if(evaluation.deletedAt)return NextResponse.json({error:'Avaliação já eliminada'},{status:409});
   if(body?.permanent===true){
+    if(!evaluation.deletedAt)return NextResponse.json({error:'A avaliação tem de estar no arquivo antes da eliminação definitiva.'},{status:409});
     const elevated=['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR'].includes(principal.role);
     if(!elevated)return NextResponse.json({error:'Só a coordenação ou administração pode eliminar definitivamente avaliações.'},{status:403});
     await prisma.$transaction(async tx=>{
@@ -132,6 +132,7 @@ export async function DELETE(req:NextRequest) {
     });
     return NextResponse.json({success:true,permanent:true});
   }
+  if(evaluation.deletedAt)return NextResponse.json({error:'Avaliação já eliminada'},{status:409});
   await prisma.evaluation.update({where:{id},data:{deletedAt:new Date(),deletedById:user.id}});
   return NextResponse.json({success:true,permanent:false});
 }
