@@ -123,6 +123,7 @@ export async function PATCH(req:NextRequest){
    return NextResponse.json({match});
   }
   if(b.action==='report'){
+   if(old.status!=='COMPLETED')return NextResponse.json({error:'O relatório coletivo só pode ser fechado depois de terminar o jogo.'},{status:409});
    const checklist=b.materialChecklist;
    const report=b.collectiveReport;
    const keys=['offensiveOrganization','defensiveTransition','defensiveOrganization','offensiveTransition','defensiveSetPieces','offensiveSetPieces','statistics'];
@@ -156,6 +157,10 @@ export async function PATCH(req:NextRequest){
    return NextResponse.json({player});
   }
   const data=parseMatch({...b,teamId:old.teamId});
+  if(old.status==='COMPLETED'&&data.status!=='COMPLETED'){
+   const existingStats=await prisma.matchPlayerStat.count({where:{matchId:id}});
+   if(existingStats)return NextResponse.json({error:'Não é possível reabrir um jogo com participações ou estatísticas registadas. Corrige os dados do jogo sem apagar o histórico.'},{status:409});
+  }
   const team=await prisma.team.findFirst({where:{id:old.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true,season:true}});
   if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
   const clubId=typeof b.opponentClubId==='string'?b.opponentClubId:null;
