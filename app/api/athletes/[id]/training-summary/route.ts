@@ -29,6 +29,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!guardianAllowed && (!canViewAthlete || (role === 'COACH' && !coachAssigned)))
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
 
+  const athleteClubIds = [...new Set(athlete.memberships.map(m => m.team.clubId).filter((value): value is string => Boolean(value)))];
+  const athleteClubs = athleteClubIds.length ? await prisma.club.findMany({ where: { id: { in: athleteClubIds } }, select: { id: true, name: true } }) : [];
+  const athleteClubNames = new Map(athleteClubs.map(club => [club.id, club.name]));
+
   const [canViewMatches, canViewEvaluations, canViewTraining] = globalAdmin
     ? [true, true, true]
     : await Promise.all([
@@ -92,7 +96,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const recorded = sessions.length - counts.UNRECORDED;
   const attended = counts.PRESENT + counts.CONDITIONED;
   return NextResponse.json({
-    athlete: { id: athlete.id, name: athlete.name, photoDataUrl: athlete.photoDataUrl, teams: athlete.memberships.map(m => ({ id: m.team.id, name: m.team.name, season: m.team.season, clubId: m.team.clubId })) },
+    athlete: { id: athlete.id, name: athlete.name, photoDataUrl: athlete.photoDataUrl, teams: athlete.memberships.map(m => ({ id: m.team.id, name: m.team.name, season: m.team.season, clubId: m.team.clubId, clubName: m.team.clubId ? athleteClubNames.get(m.team.clubId) || 'Clube não encontrado' : 'Clube por associar' })) },
     totalSessions: sessions.length, recorded, attended,
     attendanceRate: recorded ? Math.round(attended / recorded * 1000) / 10 : 0,
     counts, volume, minutes, injuryMinutes, matches: matchSummary, evaluations,
