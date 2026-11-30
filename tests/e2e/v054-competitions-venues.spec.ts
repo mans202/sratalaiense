@@ -56,7 +56,7 @@ test.describe('v0.54 — competições, jornadas e recintos', () => {
     await page.getByLabel('Longitude').fill('-9.102');
     await page.getByRole('button', { name: 'Criar local' }).click();
     await expect(page.getByText('Campo Municipal E2E')).toBeVisible();
-    await expect(page.getByTitle('Mapa de Campo Municipal E2E')).toBeVisible();
+    await expect(page.getByRole('application', { name: 'Mapa de Campo Municipal E2E' })).toBeVisible();
     await expect(page.getByText(/OpenStreetMap contributors/)).toBeVisible();
     expect(venues[0]).toMatchObject({ latitude: '38.642', longitude: '-9.102' });
   });
