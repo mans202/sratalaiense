@@ -20,7 +20,7 @@ export default function OpenFreeMap({ latitude, longitude, title }: Props) {
     if (!ready || !container.current) return;
     const maplibre = window.maplibregl;
     if (!maplibre) { setFailed(true); return; }
-    let map: any;
+    let map: any = null;
     try {
       map = new maplibre.Map({
         container: container.current,
