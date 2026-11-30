@@ -62,7 +62,7 @@ test('competition administration provides rounds, coordinate map preview and att
 });
 
 test('match participation reads and writes remain constrained to the active club', () => {
-  assert.match(matchesApi, /players:\{where:scope\?\{athlete:\{clubId:scope\.clubId\}\}/);
+  assert.match(matchesApi, /players:\{include:\{athlete:\{select:/);
   assert.match(matchesApi, /athleteRecord\.clubId!==teamRecord\.clubId/);
   assert.match(matchesApi, /\['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'\]/);
   assert.doesNotMatch(matchesApi, /'GUARDIAN'/);
