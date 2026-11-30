@@ -9,3 +9,7 @@ test('jogo não terminado rejeita resultado',()=>assert.throws(()=>parseMatch({.
 test('nota entre zero e dez',()=>{assert.throws(()=>parseMatchPlayer({athleteId:'a',calledUp:true,played:true,rating:11}));assert.equal(parseMatchPlayer({athleteId:'a',calledUp:true,played:true,rating:8.5}).rating,8.5)});
 test('não participante não pode marcar golos',()=>assert.throws(()=>parseMatchPlayer({athleteId:'a',played:false,goals:1})));
 test('atleta participante tem de ser convocado',()=>assert.throws(()=>parseMatchPlayer({athleteId:'a',calledUp:false,played:true})));
+
+test('jornada estruturada exige competição associada',()=>assert.throws(()=>parseMatch({...base,roundId:'round-1'}),/competição/));
+test('titular tem de estar marcado como participante',()=>assert.throws(()=>parseMatchPlayer({athleteId:'a',calledUp:true,played:false,starter:true}),/titular/));
+test('jogo mantém compatibilidade com competição e local em texto livre',()=>{const m=parseMatch({...base,competition:'Liga',round:'Jornada 2',venue:'Campo Municipal'});assert.equal(m.competition,'Liga');assert.equal(m.venue,'Campo Municipal');});
