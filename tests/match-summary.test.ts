@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeAthleteMatchStats, summarizeTeamMatchStats } from '../lib/match-summary';
+import { summarizeAthleteMatchStats, summarizeAthleteSeasonStats, summarizeTeamMatchStats } from '../lib/match-summary';
 
 test('summarizes played match statistics for one athlete', () => {
   assert.deepEqual(summarizeAthleteMatchStats([
@@ -45,4 +45,17 @@ test('returns empty team summary for a team without completed results', () => {
     games: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0,
     goalDifference: 0, averageGoalsFor: null, winRate: null,
   });
+});
+
+
+test('keeps former team members in season totals using their historical match records', () => {
+  const roster = [{ id: 'current', name: 'Atleta Atual', jerseyNumber: 8 }];
+  const rows = [
+    { athleteId: 'former', athlete: { id: 'former', name: 'Atleta Transferido', jerseyNumber: 9 }, starter: true, minutes: 70, goals: 1, assists: 0, rating: 8 },
+    { athleteId: 'former', athlete: { id: 'former', name: 'Atleta Transferido', jerseyNumber: 9 }, starter: false, minutes: 20, goals: 0, assists: 1, rating: null },
+  ];
+  assert.deepEqual(summarizeAthleteSeasonStats(roster, rows), [
+    { id: 'current', name: 'Atleta Atual', jerseyNumber: 8, games: 0, minutes: 0, goals: 0, assists: 0, averageRating: null, starts: 0 },
+    { id: 'former', name: 'Atleta Transferido', jerseyNumber: 9, games: 2, minutes: 90, goals: 1, assists: 1, averageRating: 8, starts: 1 },
+  ]);
 });
