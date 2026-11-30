@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
   history:published.flatMap(e=>e.scores.filter(s=>s.criterion===criterion).map(s=>({date:e.createdAt,score:s.score}))),
  }));
  const matchStats=await prisma.matchPlayerStat.findMany({
-  where:{athleteId,played:true,match:{status:'COMPLETED',...(scope?{clubId:scope.clubId}:{})}},
+  where:{athleteId,played:true,match:{status:'COMPLETED',...(scope?{clubId:scope.clubId,team:{clubId:scope.clubId}}:{})}},
   select:{minutes:true,goals:true,assists:true,rating:true,starter:true,match:{select:{id:true,kickoff:true,opponent:true,team:{select:{name:true,season:true}}}}},
   orderBy:{match:{kickoff:'desc'}}
  });
