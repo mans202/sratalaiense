@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import './competitions.css';
+import OpenFreeMap from './openfree-map';
 
 type Round = { id: string; number: number; name: string; startsAt: string | null; endsAt: string | null };
 type Competition = { id: string; clubId: string; name: string; season: string; category: string | null; format: string | null; startsAt: string | null; endsAt: string | null; isActive: boolean; rounds: Round[]; _count: { matches: number } };
@@ -70,11 +71,11 @@ export default function CompetitionsPage() {
     const ok = await send('/api/venues', venueEditing ? 'PATCH' : 'POST', { ...venueForm, latitude: venueForm.latitude || null, longitude: venueForm.longitude || null, ...(venueEditing ? { id: venueEditing } : {}) });
     if (ok) { setVenueForm(emptyVenue); setVenueEditing(null); }
   }
-  const mapUrl = (venue: Venue | typeof emptyVenue) => {
-    const lat = Number(venue.latitude), lon = Number(venue.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || venue.latitude === null || venue.longitude === null || venue.latitude === '' || venue.longitude === '') return null;
-    const delta = 0.008;
-    return 'https://www.openstreetmap.org/export/embed.html?bbox=' + (lon - delta) + '%2C' + (lat - delta) + '%2C' + (lon + delta) + '%2C' + (lat + delta) + '&layer=mapnik&marker=' + lat + '%2C' + lon;
+  const mapCoordinates = (venue: Venue | typeof emptyVenue) => {
+    const latitude = Number(venue.latitude), longitude = Number(venue.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || venue.latitude === null || venue.longitude === null || venue.latitude === '' || venue.longitude === '') return null;
+    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
+    return { latitude, longitude };
   };
 
   return <main className="competitions-page">
@@ -112,16 +113,16 @@ export default function CompetitionsPage() {
         <label className="grid gap-1 text-sm">Latitude<input className="rounded border p-2" type="number" step="any" min="-90" max="90" value={venueForm.latitude} onChange={e => setVenueForm({ ...venueForm, latitude: e.target.value })} /></label>
         <label className="grid gap-1 text-sm">Longitude<input className="rounded border p-2" type="number" step="any" min="-180" max="180" value={venueForm.longitude} onChange={e => setVenueForm({ ...venueForm, longitude: e.target.value })} /></label>
         <label className="grid gap-1 text-sm md:col-span-2">Notas / instruções<textarea className="rounded border p-2" rows={2} maxLength={3000} value={venueForm.notes} onChange={e => setVenueForm({ ...venueForm, notes: e.target.value })} /></label>
-        {mapUrl(venueForm) && <iframe className="h-64 w-full rounded border md:col-span-2" title="Pré-visualização do mapa do recinto" src={mapUrl(venueForm)!} loading="lazy" />}
+        {mapCoordinates(venueForm) && <div className="venue-map-preview md:col-span-2"><OpenFreeMap {...mapCoordinates(venueForm)!} title="Pré-visualização do recinto" /></div>}
         <div className="flex flex-wrap gap-2 md:col-span-2"><button className="rounded bg-slate-900 px-4 py-2 text-white" disabled={busy}>{venueEditing ? 'Guardar local' : 'Criar local'}</button>{venueEditing && <button type="button" className="rounded border px-4 py-2" onClick={() => { setVenueEditing(null); setVenueForm(emptyVenue); }}>Cancelar</button>}</div>
       </form> : null}
       <div className="grid gap-3 md:grid-cols-2">{venues.map(venue => <article key={venue.id} className="space-y-2 rounded-lg border p-3"><div className="flex items-start justify-between gap-2"><div><h3 className="font-semibold">{venue.name}</h3><p className="text-sm text-slate-600">{venue.address || 'Sem morada'} · {venue._count.matches} jogo(s)</p></div><div className="flex gap-2">{permissions.update && <button className="text-sm underline" onClick={() => { setVenueEditing(venue.id); setVenueForm({ name: venue.name, address: venue.address || '', latitude: venue.latitude == null ? '' : String(venue.latitude), longitude: venue.longitude == null ? '' : String(venue.longitude), notes: venue.notes || '', clubId: venue.clubId }); }}>Editar</button>}{permissions.delete && <button className="text-sm underline" onClick={() => { if (window.confirm('Eliminar este local? Só é possível sem jogos associados.')) void send('/api/venues', 'DELETE', { id: venue.id }); }}>Eliminar</button>}</div></div>
-          {mapUrl(venue) && <iframe className="h-48 w-full rounded border" title={'Mapa de ' + venue.name} src={mapUrl(venue)!} loading="lazy" />}
+          {mapCoordinates(venue) && <OpenFreeMap {...mapCoordinates(venue)!} title={venue.name} />}
           {venue.notes && <p className="text-sm">{venue.notes}</p>}
-          {venue.latitude != null && venue.longitude != null && <a className="text-sm underline" href={'https://www.openstreetmap.org/?mlat=' + venue.latitude + '&mlon=' + venue.longitude + '#map=16/' + venue.latitude + '/' + venue.longitude} target="_blank" rel="noreferrer">Abrir mapa e direções</a>}
+          {venue.latitude != null && venue.longitude != null && <a className="text-sm underline" href={'https://www.openstreetmap.org/?mlat=' + venue.latitude + '&mlon=' + venue.longitude + '#map=16/' + venue.latitude + '/' + venue.longitude} target="_blank" rel="noreferrer">Abrir no OpenStreetMap</a>}
         </article>)}</div>
         {!venues.length && <p className="text-sm text-slate-600">Ainda não existem locais registados.</p>}
-      <p className="text-xs text-slate-500">Mapa © OpenStreetMap contributors. A pesquisa automática de moradas não é usada; introduz as coordenadas para colocar o marcador.</p>
+      <p className="text-xs text-slate-500">Mapa OpenFreeMap + MapLibre. Dados © OpenStreetMap contributors e © OpenMapTiles. Não inclui pesquisa automática nem cálculo de rotas; introduz as coordenadas para colocar o marcador.</p>
     </section>
   </main>;
 }
