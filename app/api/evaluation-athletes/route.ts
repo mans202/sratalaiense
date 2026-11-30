@@ -28,13 +28,13 @@ export async function GET() {
         ...(scope ? { clubId: scope.clubId } : {}),
       } } } } : {}),
     },
-    select: { id: true, name: true, memberships: { select: { team: {
+    select: { id: true, name: true, birthDate: true, memberships: { select: { team: {
       select: { id: true, name: true, season: true, clubId: true, coaches: { select: { userId: true } } },
     } } } },
     orderBy: { name: 'asc' },
   });
   return NextResponse.json({ athletes: athletes.map(a => ({
-    id: a.id, name: a.name,
+    id: a.id, name: a.name, birthDate: a.birthDate?.toISOString() ?? null,
     teams: a.memberships
       .filter(m => (!scope || m.team.clubId === scope.clubId) &&
         (privileged || m.team.coaches.some(c => c.userId === user.id)))
