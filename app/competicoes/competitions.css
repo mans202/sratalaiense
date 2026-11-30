@@ -6,3 +6,8 @@
 .competitions-page article{min-width:0}.competitions-page .divide-y>article+article{border-top:1px solid #e2e8f0}.competitions-page ol{list-style:none;padding:0;margin:0}.competitions-page iframe{border:0;min-height:190px}.competitions-page a{color:#1456a0;text-decoration:underline}
 .competitions-page [role=status]{border:1px solid #cbd5e1;border-radius:8px;padding:12px}
 @media(max-width:640px){.competitions-page{padding:22px 14px 40px;gap:20px}.competitions-page section{padding:15px}.competitions-page form{grid-template-columns:1fr}.competitions-page form>*{grid-column:1!important}.competitions-page button{min-height:42px}}
+
+.openfreemap-shell{position:relative;width:100%;height:256px;min-height:220px;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#e2e8f0}
+.openfreemap-canvas{position:absolute;inset:0;width:100%;height:100%}
+.openfreemap-shell .maplibregl-ctrl-attrib{font-size:10px}
+.venue-map-preview{min-width:0}
