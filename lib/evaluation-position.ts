@@ -49,3 +49,14 @@ export function evaluationFieldFormatLabel(value: unknown): string {
   const parsed = parseEvaluationPosition(value);
   return parsed.fieldFormat === 'FUTEBOL_5' ? 'Futebol 5' : parsed.fieldFormat === 'FUTEBOL_7' ? 'Futebol 7' : 'Futebol 11';
 }
+
+export function isValidEvaluationPosition(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  if (value === '') return true;
+  try {
+    serializeEvaluationPosition(JSON.parse(value));
+    return true;
+  } catch {
+    return fieldPositions.some(position => position === value);
+  }
+}
