@@ -134,12 +134,12 @@ export async function PATCH(req:NextRequest){
   }
   if(b.action==='player'){
    const data=parseMatchPlayer(b);
-   const [member,team,athlete]=await Promise.all([
+   const [member,teamRecord,athleteRecord]=await Promise.all([
     prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId:old.teamId,athleteId:data.athleteId}}}),
     prisma.team.findFirst({where:{id:old.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true}}),
     prisma.athlete.findUnique({where:{id:data.athleteId},select:{id:true,clubId:true}}),
    ]);
-   if(!member||!team||!athlete||(team.clubId&&athlete.clubId!==team.clubId))return NextResponse.json({error:'Atleta não pertence à equipa e ao clube do jogo'},{status:400});
+   if(!member||!teamRecord||!athleteRecord||(teamRecord.clubId&&athleteRecord.clubId!==teamRecord.clubId))return NextResponse.json({error:'Atleta não pertence à equipa e ao clube do jogo'},{status:400});
    if(old.status!=='COMPLETED'&&(data.played||data.minutes||data.goals||data.assists||data.rating!==null))return NextResponse.json({error:'Conclui o jogo antes de registar estatísticas'},{status:400});
    const {athleteId,...stats}=data;
    const previous=await prisma.matchPlayerStat.findUnique({where:{matchId_athleteId:{matchId:id,athleteId}},select:{calledUp:true}});
