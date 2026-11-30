@@ -215,6 +215,9 @@ model Match {
   opponent String @db.VarChar(120)
   opponentClubId String?
   opponentClub OpponentClub? @relation(fields: [opponentClubId], references: [id], onDelete: SetNull)
+  competitionRecord Competition? @relation(fields: [competitionId, clubId], references: [id, clubId], onDelete: SetNull)
+  roundRecord CompetitionRound? @relation(fields: [roundId, competitionId, clubId], references: [id, competitionId, clubId], onDelete: SetNull)
+  venueRecord Venue? @relation(fields: [venueId, clubId], references: [id, clubId], onDelete: SetNull)
   competition String? @db.VarChar(120)
   competitionId String?
   round String? @db.VarChar(80)
