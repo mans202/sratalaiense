@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import './competitions.css';
 
 type Round = { id: string; number: number; name: string; startsAt: string | null; endsAt: string | null };
 type Competition = { id: string; clubId: string; name: string; season: string; category: string | null; format: string | null; startsAt: string | null; endsAt: string | null; isActive: boolean; rounds: Round[]; _count: { matches: number } };
@@ -76,7 +77,7 @@ export default function CompetitionsPage() {
     return 'https://www.openstreetmap.org/export/embed.html?bbox=' + (lon - delta) + '%2C' + (lat - delta) + '%2C' + (lon + delta) + '%2C' + (lat + delta) + '&layer=mapnik&marker=' + lat + '%2C' + lon;
   };
 
-  return <main className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8">
+  return <main className="competitions-page">
     <header className="space-y-2"><p className="text-sm font-semibold tracking-wide text-slate-500">GESTÃO DESPORTIVA</p><h1 className="text-3xl font-bold">Competições, jornadas e locais</h1><p className="max-w-3xl text-slate-600">Organiza as competições da época, gere as jornadas e guarda os recintos com coordenadas e mapa para consulta rápida.</p></header>
     {message && <p role="status" className="rounded-lg border p-3">{message}</p>}
 
