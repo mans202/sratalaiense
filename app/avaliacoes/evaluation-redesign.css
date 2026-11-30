@@ -56,3 +56,19 @@
 .evaluation-empty-athletes{display:grid;gap:5px;margin-top:22px;padding:17px 18px;border:1px dashed #cbded1;border-radius:11px;background:#f7faf8;color:#315b45;}
 .evaluation-empty-athletes span{color:#66796e;font-size:.85rem;line-height:1.5;}
 @media(max-width:600px){.evaluation-manage-card{margin-top:20px;padding:20px 16px;border-radius:13px}.evaluation-manage-heading{display:grid;gap:14px;margin-bottom:22px}.evaluation-active-count{justify-self:start}}
+
+/* Hotfix: arquivo de avaliações, contexto do atleta e ação destrutiva explícita. */
+.evaluation-deleted-filter{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:18px 0 22px;padding:14px 16px;border:1px solid #d5e3d9;border-radius:12px;background:#f7faf8;}
+.evaluation-deleted-filter label{display:flex;align-items:center;gap:12px;cursor:pointer;min-width:0;}
+.evaluation-deleted-filter input{position:absolute;opacity:0;width:1px;height:1px;}
+.evaluation-deleted-check{display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border:1.5px solid #8da99a;border-radius:7px;background:#fff;color:#fff;font-weight:800;}
+.evaluation-deleted-filter input:checked+.evaluation-deleted-check{background:#08633b;border-color:#08633b;}
+.evaluation-deleted-filter input:focus-visible+.evaluation-deleted-check{outline:3px solid #f4aa28;outline-offset:3px;}
+.evaluation-deleted-filter label>span:last-child{display:grid;gap:3px;color:#20392e;}
+.evaluation-deleted-filter small{color:#718278;font-size:.78rem;font-weight:450;}
+.evaluation-deleted-state{flex:0 0 auto;padding:6px 10px;border-radius:999px;background:#e8f1eb;color:#315b45;font-size:.75rem;font-weight:750;}
+.evaluation-context-line{color:#536b5e;font-size:.88rem;line-height:1.6;}
+.evaluation-context-line strong{color:#294c39;}
+.evaluation-permanent-delete{border:1px solid #b83232!important;background:#fff!important;color:#a52323!important;font-weight:750;}
+.evaluation-permanent-delete:hover{background:#fff1f1!important;}
+@media(max-width:600px){.evaluation-deleted-filter{align-items:flex-start;flex-direction:column}.evaluation-deleted-state{align-self:flex-start}}
