@@ -79,3 +79,26 @@ Corrigir e completar os fluxos de gestão em `/admin/desporto` e avaliação em 
 - PR mantida em Draft durante implementação e validação.
 - Sem merge, migração de produção ou deploy de produção sem autorização explícita.
 - CI completa deve estar verde antes de pedir revisão final.
+
+
+## Decisões de implementação
+- O esquema Prisma atual já suporta várias equipas por treinador através de `CoachAssignment` (chave composta `teamId + userId`); o hotfix reforça os fluxos de UI/API sem alterar o modelo.
+- A criação de atleta pelo treinador exige a seleção de uma equipa que lhe esteja atribuída; atleta e associação são criados na mesma transação.
+- Treinadores podem associar atletas do mesmo clube apenas às equipas que lhes estão atribuídas. A lista apresentada é limitada ao clube ativo.
+- Eliminação física de atleta/equipa é bloqueada quando existem dependências históricas. Apenas as associações diretas são removidas, dentro de uma transação; não há cascata sobre avaliações, jogos, presenças, documentos ou financeiro.
+- As posições e o modelo de campo são guardados no campo `Evaluation.position` existente como JSON versionado; posições históricas em texto simples continuam a ser lidas. Não é necessária migração de schema.
+- A data de nascimento é carregada da ficha do atleta; alterações são gravadas na ficha e na avaliação na mesma transação.
+- O loading de `/admin/desporto` reutiliza o componente visual global `app/loading.css`.
+
+## Implementação iniciada
+- [x] Branch `hotfix/admin-sports-evaluations` criada a partir de `main` em `f7c8fd7`.
+- [x] PR #186 aberta em Draft.
+- [x] Filtros, ordenação, paginação, associações e controlos de eliminação implementados na interface.
+- [x] APIs de criação/associação e eliminação segura implementadas.
+- [x] Múltiplas posições, modelos de campo e sincronização da data de nascimento implementados.
+- [x] Testes unitários de compatibilidade de posições acrescentados.
+- [ ] CI completa, integração, E2E e acessibilidade — pendentes de execução válida num runner.
+- [ ] Revisão final e autorização de release.
+
+## Nota de CI
+A primeira execução observada no commit `8e2725d` terminou em falha com o job `verify` sem passos e sem logs disponíveis (o download de logs devolveu BlobNotFound). Não foi feito retry automático sem evidência de runner atribuído. A validação deve ser retomada quando existir uma execução real com runner e logs.
