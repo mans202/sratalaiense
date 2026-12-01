@@ -65,12 +65,11 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setMessage('');
+    setLoading(true);setMessage('');setData(null);
     void (async () => {
       try {
-        const response = await fetch('/api/dashboard' + (query ? `?${query}` : ''), { cache: 'no-store', signal: controller.signal });
-        const body = await readDashboardResponse<Dashboard>(response);
+        const r = await fetch('/api/dashboard' + (query ? `?${query}` : ''), { cache: 'no-store', signal: controller.signal });
+        const body = await readDashboardResponse<Dashboard>(r);
         setData(body);
       } catch (error) {
         if (!controller.signal.aborted) setMessage(error instanceof Error ? error.message : 'Não foi possível carregar o dashboard.');
