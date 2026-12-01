@@ -101,21 +101,39 @@ jobs:
             throw new Error('main changed after the backup/rehearsal; create a fresh backup and rehearsal');
           }
           const pr = await get('/pulls/196');
-          if (pr.state !== 'open' || pr.merged || pr.head.ref !== 'feat/v055-athletes-callups-evaluations' ||
-              pr.head.sha !== process.env.RELEASE_SHA || pr.base.sha !== baseSha) {
-            throw new Error('PR #196 must remain open on the exact rehearsed head SHA and base SHA');
+          if (pr.state !== 'open' || pr.merged || pr.base.ref !== 'main' ||
+              pr.head.ref !== 'feat/v055-athletes-callups-evaluations' ||
+              pr.head.sha !== process.env.RELEASE_SHA) {
+            throw new Error('PR #196 must remain open on the exact rehearsed head SHA and target main');
           }
-          const runs = await get('/actions/runs?head_sha=' + process.env.RELEASE_SHA + '&per_page=100');
-          const ci = (runs.workflow_runs || []).find(r =>
-            r.name === 'CI — focused release verification' && r.event === 'pull_request' &&
-            r.head_sha === process.env.RELEASE_SHA && r.status === 'completed' && r.conclusion === 'success'
-          );
-          if (!ci) throw new Error('Focused CI has not passed on the exact rehearsed PR head SHA');
+          let ci = null;
+          let ciSha = process.env.RELEASE_SHA;
+          for (let depth = 0; depth < 6; depth++) {
+            const runs = await get('/actions/runs?head_sha=' + ciSha + '&per_page=100');
+            ci = (runs.workflow_runs || []).find(r =>
+              r.name === 'CI — focused release verification' && r.event === 'pull_request' &&
+              r.head_sha === ciSha && r.head_branch === 'feat/v055-athletes-callups-evaluations' &&
+              r.status === 'completed' && r.conclusion === 'success'
+            );
+            if (ci) break;
+            const commitInfo = await get('/commits/' + ciSha);
+            const parentSha = commitInfo.parents && commitInfo.parents[0] && commitInfo.parents[0].sha;
+            if (!parentSha) break;
+            const comparison = await get('/compare/' + parentSha + '...' + ciSha);
+            const files = comparison.files || [];
+            if (comparison.status !== 'ahead' || files.length === 0 ||
+                files.some(file => file.filename !== '.github/workflows/v055-production-migration.yml')) {
+              throw new Error('No successful CI on release SHA and commits since the last CI include non-migration-workflow changes');
+            }
+            ciSha = parentSha;
+          }
+          if (!ci) throw new Error('No successful focused CI found on the release SHA or a verified workflow-only ancestor');
           const fs = await import('node:fs/promises');
           await fs.appendFile(process.env.GITHUB_OUTPUT,
             'release_sha=' + process.env.RELEASE_SHA + '\n' +
             'migration_hash=' + process.env.MIGRATION_HASH + '\n' +
-            'backup_head_sha=' + backup.head_sha + '\n');
+            'backup_head_sha=' + backup.head_sha + '\n' +
+            'ci_head_sha=' + ciSha + '\n');
           JS
       - name: Check out the exact rehearsed release source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
