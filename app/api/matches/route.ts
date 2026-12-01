@@ -140,7 +140,13 @@ export async function PATCH(req:NextRequest){
    return NextResponse.json({match});
   }
   if(b.action==='player'){
-   const data=parseMatchPlayer(b);
+   const [competitionRules,currentStarters]=await Promise.all([
+    old.competitionId?prisma.competition.findFirst({where:{id:old.competitionId,clubId:old.clubId??undefined},select:{gameFormat:true,durationMinutes:true}}):Promise.resolve(null),
+    prisma.matchPlayerStat.count({where:{matchId:id,starter:true,athleteId:{not:String(b.athleteId||'')}}}),
+   ]);
+   const maxStarters=maxStartersForGameFormat(competitionRules?.gameFormat);
+   const effectiveDuration=old.durationMinutes??competitionRules?.durationMinutes??null;
+   const data=parseMatchPlayer(b,{durationMinutes:effectiveDuration,maxStarters,currentStarters});
    const [member,teamRecord,athleteRecord]=await Promise.all([
     prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId:old.teamId,athleteId:data.athleteId}}}),
     prisma.team.findFirst({where:{id:old.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true}}),
@@ -149,6 +155,11 @@ export async function PATCH(req:NextRequest){
    if(!member||!teamRecord||!athleteRecord||(teamRecord.clubId&&athleteRecord.clubId!==teamRecord.clubId))return NextResponse.json({error:'Atleta não pertence à equipa e ao clube do jogo'},{status:400});
    if(old.status!=='COMPLETED'&&(data.played||data.minutes||data.goals||data.ownGoals||data.assists||data.rating!==null))return NextResponse.json({error:'Conclui o jogo antes de registar estatísticas'},{status:400});
    const {athleteId,...stats}=data;
+   const otherStats=await prisma.matchPlayerStat.findMany({where:{matchId:id,athleteId:{not:athleteId}},select:{goals:true,ownGoals:true}});
+   const teamGoals=otherStats.reduce((n,p)=>n+p.goals,0)+data.goals+(old.ownGoalsFor??0);
+   const concededOwnGoals=otherStats.reduce((n,p)=>n+p.ownGoals,0)+data.ownGoals;
+   if(old.goalsFor!==null&&teamGoals>old.goalsFor)return NextResponse.json({error:'Os golos individuais e os golos próprios do adversário não podem exceder o resultado da equipa.'},{status:400});
+   if(old.goalsAgainst!==null&&concededOwnGoals>old.goalsAgainst)return NextResponse.json({error:'Os golos próprios dos atletas não podem exceder os golos sofridos.'},{status:400});
    const previous=await prisma.matchPlayerStat.findUnique({where:{matchId_athleteId:{matchId:id,athleteId}},select:{calledUp:true}});
    const player=await prisma.matchPlayerStat.upsert({where:{matchId_athleteId:{matchId:id,athleteId}},create:{matchId:id,athleteId,...stats},update:stats});
    if(data.calledUp&&!previous?.calledUp){
