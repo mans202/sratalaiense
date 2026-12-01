@@ -1,4 +1,5 @@
 name: SRA — encrypted PostgreSQL backups
+# v0.54 pre-release backup and isolated migration rehearsal gate
 on:
   workflow_dispatch:
     inputs:
