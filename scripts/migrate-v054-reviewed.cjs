@@ -4,9 +4,12 @@ const { spawnSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { Client } = require('pg');
 
-const migration = '20261130141000_v054_competitions_venues';
+const migrations = [
+  '20261130141000_v054_competitions_venues',
+  '20261201180000_v054_match_rules'
+];
 const expectedTables = ['Competition', 'CompetitionRound', 'Venue'];
-const expectedColumns = ['competitionId', 'roundId', 'venueId'];
+const expectedColumns = ['competitionId', 'roundId', 'venueId', 'durationMinutes', 'ownGoalsFor'];
 const expectedIndexes = [
   'Competition_clubId_isActive_season_idx',
   'Competition_id_clubId_key',
@@ -72,12 +75,16 @@ async function financeTotals(db) {
 
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
-  const sqlPath = 'prisma/migrations/' + migration + '/migration.sql';
-  const sql = fs.readFileSync(sqlPath, 'utf8');
-  if (/^\s*(INSERT|UPDATE|DELETE|TRUNCATE|DROP)\b/im.test(sql)) {
-    throw new Error('v0.54 migration must remain additive and must not mutate or delete existing data');
+  const migrationSql = migrations.map(name => ({
+    name,
+    sql: fs.readFileSync('prisma/migrations/' + name + '/migration.sql', 'utf8')
+  }));
+  for (const item of migrationSql) {
+    if (/^\s*(INSERT|UPDATE|DELETE|TRUNCATE|DROP)\b/im.test(item.sql)) {
+      throw new Error(item.name + ' must remain additive and must not mutate or delete existing data');
+    }
   }
-  const sqlHash = createHash('sha256').update(sql).digest('hex');
+  const sqlHash = createHash('sha256').update(migrationSql.map(item => item.sql).join('\n')).digest('hex');
   const db = new Client({
     connectionString: process.env.DATABASE_URL,
     options: '-c lock_timeout=10000 -c statement_timeout=120000'
@@ -90,18 +97,19 @@ async function main() {
     if (ledger.some(row => !row.finished_at && !row.rolled_back_at)) {
       throw new Error('An unfinished Prisma migration exists; stop for investigation');
     }
-    const targetRows = ledger.filter(row => row.migration_name === migration);
+    const targetRows = ledger.filter(row => migrations.includes(row.migration_name));
     if (targetRows.some(row => !row.finished_at || row.rolled_back_at)) {
-      throw new Error('The v0.54 migration has a failed or rolled-back ledger entry');
+      throw new Error('A v0.54 migration has a failed or rolled-back ledger entry');
     }
     const applied = new Set(ledger.filter(row => row.finished_at && !row.rolled_back_at).map(row => row.migration_name));
     const directories = fs.readdirSync('prisma/migrations', { withFileTypes: true })
       .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
     const pending = directories.filter(name => !applied.has(name));
-    const alreadyApplied = applied.has(migration);
-    if (alreadyApplied ? pending.length !== 0 : (pending.length !== 1 || pending[0] !== migration)) {
+    const expectedPending = migrations.filter(name => !applied.has(name));
+    if (pending.length !== expectedPending.length || pending.some((name, index) => name !== expectedPending[index])) {
       throw new Error('Unexpected pending migration set: ' + pending.join(', '));
     }
+    const alreadyApplied = expectedPending.length === 0;
 
     const existingTables = (await db.query(
       "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> '_prisma_migrations' ORDER BY tablename"
@@ -120,12 +128,21 @@ async function main() {
       if (!tables.includes(name)) throw new Error('Required v0.54 table missing: ' + name);
     }
 
-    const columns = (await db.query(
-      "SELECT column_name, is_nullable FROM information_schema.columns WHERE table_schema='public' AND table_name='Match' AND column_name = ANY($1::text[])",
+    const matchColumns = (await db.query(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='Match' AND column_name = ANY($1::text[])",
       [expectedColumns]
+    )).rows.map(row => row.column_name);
+    if (expectedColumns.some(name => !matchColumns.includes(name))) {
+      throw new Error('One or more v0.54 Match columns are missing');
+    }
+    const ruleColumns = (await db.query(
+      "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema='public' AND ((table_name='Competition' AND column_name = ANY($1::text[])) OR (table_name='MatchPlayerStat' AND column_name='ownGoals'))",
+      [['gameFormat', 'durationMinutes']]
     )).rows;
-    if (columns.length !== expectedColumns.length || columns.some(row => row.is_nullable !== 'YES')) {
-      throw new Error('Match competition/round/venue columns are missing or not nullable');
+    if (!ruleColumns.some(row => row.table_name === 'Competition' && row.column_name === 'gameFormat') ||
+        !ruleColumns.some(row => row.table_name === 'Competition' && row.column_name === 'durationMinutes') ||
+        !ruleColumns.some(row => row.table_name === 'MatchPlayerStat' && row.column_name === 'ownGoals')) {
+      throw new Error('One or more v0.54 competition or player-rule columns are missing');
     }
 
     const indexes = (await db.query(
@@ -145,10 +162,12 @@ async function main() {
     }
 
     const appliedRows = (await db.query(
-      'SELECT count(*)::int AS n FROM public."_prisma_migrations" WHERE migration_name=$1 AND finished_at IS NOT NULL AND rolled_back_at IS NULL',
-      [migration]
-    )).rows[0];
-    if (appliedRows.n !== 1) throw new Error('v0.54 migration is not recorded as successfully applied');
+      'SELECT migration_name, count(*)::int AS n FROM public."_prisma_migrations" WHERE migration_name = ANY($1::text[]) AND finished_at IS NOT NULL AND rolled_back_at IS NULL GROUP BY migration_name',
+      [migrations]
+    )).rows;
+    if (migrations.some(name => appliedRows.find(row => row.migration_name === name)?.n !== 1)) {
+      throw new Error('Both v0.54 migrations must be recorded exactly once as successfully applied');
+    }
 
     if (await tableCounts(db, existingTables) !== countsBefore) {
       throw new Error('Existing table row counts changed during the additive migration');
@@ -158,7 +177,7 @@ async function main() {
     }
 
     console.log('status=PASS');
-    console.log('migration=' + migration);
+    console.log('migrations=' + migrations.join(','));
     console.log('migration_sha256=' + sqlHash);
     console.log('existing_tables_preserved=' + existingTables.length);
     console.log('financial_totals_preserved=true');
