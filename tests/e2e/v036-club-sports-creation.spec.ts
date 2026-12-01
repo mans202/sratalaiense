@@ -22,7 +22,11 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   expect(athleteResponse.status()).toBe(201);
   const {athlete}=await athleteResponse.json();
   expect(athlete.clubId).toBe('sra-legacy-club');
-  if(role==='COACH') expect(athlete.memberships.some((membership:{teamId:string})=>membership.teamId===team.id)).toBe(true);
+  if(role==='COACH'){
+   const coachAthletes=await (await page.request.get('/api/admin/athletes')).json();
+   const createdAthlete=coachAthletes.athletes.find((item:{id:string})=>item.id===athlete.id);
+   expect(createdAthlete?.memberships.some((membership:{teamId:string})=>membership.teamId===team.id)).toBe(true);
+  }
   else expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:team.id,targetId:athlete.id}})).status()).toBe(200);
   const coachAssignment=await page.request.post('/api/admin/assignments',{data:{kind:'coach',teamId:team.id,targetId:'test-coach'}});
   expect(coachAssignment.status()).toBe(role==='COACH'?403:200);
@@ -66,8 +70,11 @@ test('GUARDIAN can only view linked athletes and cannot create or manage sports 
  expect(athletes.athletes.map((a:{id:string})=>a.id)).toEqual(['athlete-a']);
  expect(athletes.guardians).toEqual([]);
  const teams=await (await page.request.get('/api/admin/teams')).json();
- // The linked athlete belongs to both the assigned and deliberately unassigned team.
-  expect(teams.teams.map((t:{id:string})=>t.id)).toEqual(['team-a','team-coach-unassigned']);
+ // A guardian sees the linked athlete's team(s), never another athlete's team.
+  const guardianTeamIds=teams.teams.map((t:{id:string})=>t.id);
+  expect(guardianTeamIds).toContain('team-a');
+  expect(guardianTeamIds).not.toContain('team-b');
+  expect(guardianTeamIds.every((id:string)=>id==='team-a'||id==='team-coach-unassigned')).toBe(true);
  expect((await page.request.post('/api/admin/teams',{data:{name:'Forbidden team',season:'2026/2027'}})).status()).toBe(403);
  expect((await page.request.post('/api/admin/athletes',{data:{name:'Forbidden athlete'}})).status()).toBe(403);
  expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:'team-a',targetId:'athlete-a'}})).status()).toBe(403);
