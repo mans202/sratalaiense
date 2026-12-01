@@ -22,7 +22,7 @@ type Dashboard = {
   availableSeasons: string[];
   availableTeams: { id: string; name: string; season: string }[];
   scope: 'GLOBAL' | 'CLUB' | 'ASSIGNED_TEAMS';
-  permissions: { teams: boolean; athletes: boolean; evaluations: boolean; training: boolean; matches: boolean };
+  permissions: { teams: boolean; athletes: boolean; evaluations: boolean; training: boolean; matches: boolean; playerStats: boolean };
   counts: { teams: number | null; athletes: number | null; coaches: number | null; evaluations: number | null; published: number | null; drafts: number | null };
   average: number | null;
   training: TeamDashboard['trainings'];
@@ -161,7 +161,7 @@ export default function DashboardPage() {
           </section>}
         </div>
 
-        {data.permissions.matches && <section className="dashboard-panel">
+        {data.permissions.playerStats && <section className="dashboard-panel">
           <div className="dashboard-panel-heading"><h2>Contribuição individual</h2><span className="dashboard-panel-meta">Minutos · golos · assistências</span></div>
           {data.playerLeaders.length ? <div className="dashboard-table-scroll"><table className="dashboard-table">
             <thead><tr><th>Atleta</th><th>Minutos</th><th>Golos</th><th>Assistências</th></tr></thead>
