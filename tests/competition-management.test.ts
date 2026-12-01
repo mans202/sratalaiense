@@ -11,6 +11,11 @@ const statisticsPage = readFileSync('app/estatisticas/page.tsx', 'utf8');
 const page = readFileSync('app/competicoes/page.tsx', 'utf8');
 const matchesPage = readFileSync('app/jogos/page.tsx', 'utf8');
 
+test('synthetic integration database applies the match rules migration', () => {
+  const helper = readFileSync('tests/helpers/test-database.ts', 'utf8');
+  assert.match(helper, /20261201180000_v054_match_rules/);
+});
+
 test('competition records persist canonical game format and default duration', () => {
   assert.match(schema, /gameFormat String\? @db\.VarChar\(3\)/);
   assert.match(schema, /durationMinutes Int\?/);
