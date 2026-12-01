@@ -61,7 +61,9 @@ export async function GET(req: NextRequest) {
     ...(scope ? { clubId: scope.clubId } : {}),
     ...(isAdmin ? {} : { coaches: { some: { userId: user.id } } }),
   };
-  const teams = await prisma.team.findMany({
+  const [availableTeams, teams] = await Promise.all([
+    prisma.team.findMany({ where: { ...baseTeamScope, ...(season ? { season } : {}) }, select: { id: true, name: true, season: true }, orderBy: [{ season: 'desc' }, { name: 'asc' }] }),
+    prisma.team.findMany({
     where: { ...baseTeamScope, ...(season ? { season } : {}), ...(teamId ? { id: teamId } : {}) },
     select: {
       id: true, name: true, season: true,
@@ -69,7 +71,8 @@ export async function GET(req: NextRequest) {
       coaches: { select: { userId: true } },
     },
     orderBy: [{ season: 'desc' }, { name: 'asc' }],
-  });
+  }),
+  ]);
   if (teamId && teams.length === 0)
     return NextResponse.json({ error: 'Equipa não autorizada.' }, { status: 403 });
 
@@ -150,7 +153,7 @@ export async function GET(req: NextRequest) {
     version: '0.56',
     filters: { selectedSeason: season, selectedTeamId: teamId, from: dates.from, to: dates.to },
     availableSeasons: availableSeasons.map((item) => item.season),
-    availableTeams: teams.map(({ id, name, season: teamSeason }) => ({ id, name, season: teamSeason })),
+    availableTeams: availableTeams.map(({ id, name, season: teamSeason }) => ({ id, name, season: teamSeason })),
     scope: globalAdmin ? 'GLOBAL' : isAdmin ? 'CLUB' : 'ASSIGNED_TEAMS',
     permissions: { teams: canViewTeams, athletes: canViewAthletes, evaluations: canViewEvaluations, training: canViewTraining, matches: canViewMatches },
     counts: {
