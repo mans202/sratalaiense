@@ -188,6 +188,11 @@ export async function PATCH(req:NextRequest){
   const clubId=typeof b.opponentClubId==='string'?b.opponentClubId:null;
   if(clubId){const club=await prisma.opponentClub.findUnique({where:{id:clubId}});if(!club||(team.clubId&&club.clubId!==team.clubId))return NextResponse.json({error:'Clube adversário não encontrado'},{status:400});if(!club.isActive&&clubId!==old.opponentClubId)return NextResponse.json({error:'Clube adversário inativo'},{status:400});data.opponent=club.name;}
   const matchData=await resolveMatchReferences({...data,durationMinutes:b.durationMinutes===undefined?old.durationMinutes:data.durationMinutes,ownGoalsFor:b.ownGoalsFor===undefined?old.ownGoalsFor:data.ownGoalsFor},team,old);
+  const recordedStats=await prisma.matchPlayerStat.findMany({where:{matchId:id},select:{goals:true,ownGoals:true}});
+  const recordedGoals=recordedStats.reduce((n,p)=>n+p.goals,0)+matchData.ownGoalsFor;
+  const recordedOwnGoals=recordedStats.reduce((n,p)=>n+p.ownGoals,0);
+  if(matchData.goalsFor!==null&&recordedGoals>matchData.goalsFor)return NextResponse.json({error:'O resultado não pode ser inferior aos golos individuais e aos golos próprios do adversário já registados.'},{status:409});
+  if(matchData.goalsAgainst!==null&&recordedOwnGoals>matchData.goalsAgainst)return NextResponse.json({error:'O resultado não pode ser inferior aos autogolos dos atletas já registados.'},{status:409});
   if(matchData.durationMinutes!==null&&await prisma.matchPlayerStat.count({where:{matchId:id,minutes:{gt:matchData.durationMinutes}}}))return NextResponse.json({error:'A duração não pode ser inferior aos minutos já registados. Ajusta primeiro as participações.'},{status:409});
   if(old.goalsFor!==null&&matchData.ownGoalsFor>old.goalsFor)return NextResponse.json({error:'Os golos próprios do adversário não podem exceder o resultado da equipa.'},{status:400});
   const match=await prisma.match.update({where:{id},data:{...matchData,opponentClubId:clubId,clubId:team.clubId}});
