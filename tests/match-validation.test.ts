@@ -13,3 +13,29 @@ test('atleta participante tem de ser convocado',()=>assert.throws(()=>parseMatch
 test('jornada estruturada exige competição associada',()=>assert.throws(()=>parseMatch({...base,roundId:'round-1'}),/competição/));
 test('titular tem de estar marcado como participante',()=>assert.throws(()=>parseMatchPlayer({athleteId:'a',calledUp:true,played:false,starter:true}),/titular/));
 test('jogo mantém compatibilidade com competição e local em texto livre',()=>{const m=parseMatch({...base,competition:'Liga',round:'Jornada 2',venue:'Campo Municipal'});assert.equal(m.competition,'Liga');assert.equal(m.venue,'Campo Municipal');});
+
+test('F11, F7 and F5 expose the correct starting-player limits',()=>{
+ const {maxStartersForGameFormat}=require('../lib/match-validation');
+ assert.equal(maxStartersForGameFormat('F11'),11);
+ assert.equal(maxStartersForGameFormat('F7'),7);
+ assert.equal(maxStartersForGameFormat('F5'),5);
+ assert.equal(maxStartersForGameFormat('friendly'),null);
+});
+test('match duration is configurable and bounded',()=>{
+ assert.equal(parseMatch({...base,durationMinutes:70}).durationMinutes,70);
+ assert.throws(()=>parseMatch({...base,durationMinutes:0}),/duração/);
+ assert.throws(()=>parseMatch({...base,durationMinutes:151}),/duração/);
+});
+test('player minutes cannot exceed configured match duration',()=>{
+ assert.throws(()=>parseMatchPlayer({athleteId:'a',calledUp:true,played:true,minutes:71},{durationMinutes:70}),/duração do jogo/);
+ assert.equal(parseMatchPlayer({athleteId:'a',calledUp:true,played:true,minutes:70},{durationMinutes:70}).minutes,70);
+});
+test('starter limit is enforced only when a competition format exists',()=>{
+ assert.throws(()=>parseMatchPlayer({athleteId:'a',calledUp:true,played:true,starter:true},{maxStarters:7,currentStarters:7}),/F7/);
+ assert.equal(parseMatchPlayer({athleteId:'a',calledUp:true,played:true,starter:true},{maxStarters:null,currentStarters:20}).starter,true);
+});
+test('own goals are separate from individual goals and only recorded for played athletes',()=>{
+ assert.equal(parseMatchPlayer({athleteId:'a',calledUp:true,played:true,goals:1,ownGoals:1}).ownGoals,1);
+ assert.throws(()=>parseMatchPlayer({athleteId:'a',calledUp:true,played:false,ownGoals:1}),/não participante/);
+ assert.throws(()=>parseMatch({...base,status:'COMPLETED',goalsFor:1,goalsAgainst:0,ownGoalsFor:2}),/golos próprios/);
+});
