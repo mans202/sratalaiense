@@ -55,8 +55,8 @@ jobs:
           const response = await fetch(base + '/pulls/190', { headers });
           if (!response.ok) throw new Error('PR #190 metadata unavailable');
           const pr = await response.json();
-          if (pr.state !== 'open' || pr.merged || pr.base.sha !== process.env.BACKUP_HEAD_SHA) {
-            throw new Error('PR #190 must remain open against the exact backed-up main base');
+          if (pr.state !== 'closed' || !pr.merged || pr.base.sha !== process.env.BACKUP_HEAD_SHA) {
+            throw new Error('PR #190 must be merged into the exact backed-up main base before production migration');
           }
           const compareResponse = await fetch(base + '/compare/' + process.env.REHEARSAL_SHA + '...' + pr.head.sha, { headers });
           if (!compareResponse.ok) throw new Error('Cannot verify release branch ancestry from rehearsed source');
