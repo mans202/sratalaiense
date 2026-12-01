@@ -4,7 +4,7 @@ import {
   summarizeDashboardMatches,
   summarizeDashboardAttendance,
   monthlyDashboardAttendance,
-  summarizeDashboardEvaluations,
+  summarizeDashboardEvaluations,\n  summarizeDashboardPlayerStats,
 } from '../lib/dashboard-analytics';
 
 test('dashboard match summary excludes incomplete and cancelled results', () => {
@@ -46,4 +46,20 @@ test('dashboard evaluation summary excludes drafts from the published average', 
     { status: 'PUBLISHED', createdAt: new Date('2026-09-03T10:00:00Z'), scores: [{ score: 5 }, { score: 9 }] },
   ]);
   assert.deepEqual(summary, { total: 3, published: 2, drafts: 1, average: 4 });
+});
+
+
+test('dashboard player stats aggregate match minutes, goals and assists per team', () => {
+  const rows = summarizeDashboardPlayerStats([
+    { teamId: 'u15', athleteId: 'a1', name: 'Ana', jerseyNumber: 9, minutes: 60, goals: 1, assists: 0 },
+    { teamId: 'u15', athleteId: 'a1', name: 'Ana', jerseyNumber: 9, minutes: 30, goals: 2, assists: 1 },
+    { teamId: 'u15', athleteId: 'a2', name: 'Beatriz', jerseyNumber: 10, minutes: 80, goals: 2, assists: 0 },
+    { teamId: 'u17', athleteId: 'a1', name: 'Ana', jerseyNumber: 9, minutes: 20, goals: 0, assists: 2 },
+  ]);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows[0], {
+    teamId: 'u15', athleteId: 'a1', name: 'Ana', jerseyNumber: 9,
+    minutes: 90, goals: 3, assists: 1,
+  });
+  assert.equal(rows[2].teamId, 'u17');
 });
