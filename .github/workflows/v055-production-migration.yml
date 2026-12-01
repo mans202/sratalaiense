@@ -92,7 +92,7 @@ jobs:
           const restoreText = await (await import('node:fs/promises')).readFile('backup-evidence/RESTORE_VERIFIED.txt', 'utf8');
           const baseSha = (restoreText.match(/^Base SHA: ([0-9a-f]{40})$/m) || [])[1];
           const releaseSha = (restoreText.match(/^Release SHA: ([0-9a-f]{40})$/m) || [])[1];
-          if (!restoreText.includes('Source commit: ' + backup.head_sha + '\\n') ||
+          if (!restoreText.includes('Source commit: ' + backup.head_sha + '\n') ||
               releaseSha !== process.env.RELEASE_SHA || !baseSha) {
             throw new Error('Backup restore evidence does not match the exact release/base SHAs');
           }

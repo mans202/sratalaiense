@@ -323,7 +323,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          printf 'Release SHA: %s\\nBase SHA: %s\\n' "$REVIEWED_SHA" "$BASE_SHA" >> backup/RESTORE_VERIFIED.txt
+          printf 'Release SHA: %s\nBase SHA: %s\n' "$REVIEWED_SHA" "$BASE_SHA" >> backup/RESTORE_VERIFIED.txt
       - name: Upload encrypted recovery artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
