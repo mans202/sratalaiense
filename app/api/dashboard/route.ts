@@ -6,6 +6,7 @@ import { canAccessDashboard } from '../../../lib/sports-policy';
 import { canPerformClubAction } from '../../../lib/club-permissions';
 import {
   monthlyDashboardAttendance,
+  monthlyDashboardEvaluations,
   summarizeDashboardAttendance,
   summarizeDashboardEvaluations,
   summarizeDashboardMatches,
@@ -189,9 +190,10 @@ export async function GET(req: NextRequest) {
     average: canViewEvaluations ? evaluationSummary.average : null,
     training: canViewTraining ? trainingSummary : null,
     attendanceTrend: canViewTraining ? monthlyDashboardAttendance(trainingSessions) : [],
+    evaluationTrend: canViewEvaluations ? monthlyDashboardEvaluations(evaluations) : [],
     matches: canViewMatches ? matchSummary : null,
     playerLeaders: canViewMatches && canViewAthletes ? playerStats.slice(0, 8) : [],
     teams: teamSummaries,
-    recent: canViewEvaluations ? recent : [],
+    recent: canViewEvaluations && canViewAthletes ? recent : [],
   });
 }
