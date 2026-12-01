@@ -6,6 +6,7 @@ import {
   monthlyDashboardAttendance,
   summarizeDashboardEvaluations,
   summarizeDashboardPlayerStats,
+  monthlyDashboardEvaluations,
 } from '../lib/dashboard-analytics';
 
 test('dashboard match summary excludes incomplete and cancelled results', () => {
@@ -63,4 +64,17 @@ test('dashboard player stats aggregate match minutes, goals and assists per team
     minutes: 90, goals: 3, assists: 1,
   });
   assert.equal(rows[2].teamId, 'u17');
+});
+
+
+test('dashboard monthly evaluation trend uses only published valid scores', () => {
+  const trend = monthlyDashboardEvaluations([
+    { status: 'PUBLISHED', createdAt: new Date('2026-09-10T10:00:00Z'), scores: [{ score: 4 }, { score: 3 }] },
+    { status: 'DRAFT', createdAt: new Date('2026-09-15T10:00:00Z'), scores: [{ score: 1 }] },
+    { status: 'PUBLISHED', createdAt: new Date('2026-10-10T10:00:00Z'), scores: [{ score: 5 }, { score: 8 }] },
+  ]);
+  assert.deepEqual(trend, [
+    { month: '2026-09', evaluations: 1, average: 3.5 },
+    { month: '2026-10', evaluations: 1, average: 5 },
+  ]);
 });
