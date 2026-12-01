@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent, type 
 import './strategy.css';
 
 type Team = { id: string; name: string; season: string; clubId: string | null; clubName: string };
-type Athlete = { id: string; name: string; jerseyNumber: number | null; memberships: { teamId: string }[] };
-type Player = { athleteId: string; calledUp: boolean; starter: boolean; played: boolean; minutes: number; goals: number; assists: number; rating: number | null; notes: string | null };
+type Athlete = { id: string; name: string; jerseyNumber: number | null; isActive?: boolean; memberships: { teamId: string; team?: { id: string; name: string; season: string; clubId: string | null } }[]; historical?: boolean };
+type Player = { athleteId: string; calledUp: boolean; starter: boolean; played: boolean; minutes: number; goals: number; assists: number; rating: number | null; notes: string | null; sourceTeamId?: string | null; sourceTeam?: { id: string; name: string; season: string; clubId: string | null } | null; athlete?: { id: string; name: string; jerseyNumber: number | null } };
 type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensiveOrganization' | 'offensiveTransition' | 'offensiveSetPieces' | 'defensiveSetPieces';
 type Principle = { description: string; coachingPoints: string; drawing?: Record<string, unknown> };
 type Model = { id: string; clubId: string; name: string; season: string | null; principles: Record<PrincipleKey, Principle> };
@@ -47,9 +47,19 @@ export default function MatchStrategyPage() {
   const [error, setError] = useState('');
 
   const current = matches.find(match => match.id === matchId) || null;
-  const roster = useMemo(() => athletes.filter(athlete => athlete.memberships.some(item => item.teamId === current?.teamId)), [athletes, current?.teamId]);
-  const selectedModel = models.find(model => model.id === strategy.tacticalGameModelId) || null;
   const currentTeam = teams.find(team => team.id === current?.teamId) || null;
+  const roster = useMemo(() => {
+    const clubId = currentTeam?.clubId;
+    const rows = athletes.filter(athlete => athlete.isActive !== false && athlete.memberships.some(item => item.teamId === current?.teamId || (!!clubId && item.team?.clubId === clubId)));
+    const byId = new Map(rows.map(athlete => [athlete.id, athlete]));
+    for (const player of current?.players || []) {
+      if (player.calledUp && player.athlete && !byId.has(player.athlete.id)) {
+        byId.set(player.athlete.id, { ...player.athlete, isActive: false, historical: true, memberships: player.sourceTeamId ? [{ teamId: player.sourceTeamId, team: player.sourceTeam || undefined }] : [] });
+      }
+    }
+    return [...byId.values()];
+  }, [athletes, current?.teamId, current?.players, currentTeam?.clubId]);
+  const selectedModel = models.find(model => model.id === strategy.tacticalGameModelId) || null;
   const availableModels = models.filter(model => !!currentTeam?.clubId && model.clubId === currentTeam.clubId);
 
   useEffect(() => {
@@ -83,6 +93,17 @@ export default function MatchStrategyPage() {
     void load();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!current?.teamId) return;
+    let active = true;
+    void fetch('/api/matches?teamId=' + encodeURIComponent(current.teamId), { cache: 'no-store' })
+      .then(async response => {
+        const data = await readJson(response);
+        if (response.ok && active && Array.isArray(data.athletes)) setAthletes(data.athletes as Athlete[]);
+      }).catch(() => undefined);
+    return () => { active = false; };
+  }, [current?.teamId]);
 
   function chooseMatch(id: string) {
     const next = matches.find(item => item.id === id);
@@ -186,14 +207,14 @@ export default function MatchStrategyPage() {
         if ((previous?.calledUp || false) === isCalled) continue;
         const playerResponse = await fetch('/api/matches', {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: current.id, action: 'player', athleteId: athlete.id, calledUp: isCalled, played: false, starter: false, minutes: 0, goals: 0, assists: 0, rating: null, notes: previous?.notes || '' }),
+          body: JSON.stringify({ id: current.id, action: 'player', athleteId: athlete.id, sourceTeamId: previous?.sourceTeamId || athlete.memberships.find(item => item.teamId !== current.teamId)?.teamId || current.teamId, calledUp: isCalled, played: false, starter: false, minutes: 0, goals: 0, assists: 0, rating: null, notes: previous?.notes || '' }),
         });
         const playerData = await readJson(playerResponse);
         if (!playerResponse.ok) throw new Error(errorText(playerData, 'A estratégia foi guardada, mas houve um erro ao atualizar a convocatória.'));
       }
       setMatches(currentRows => currentRows.map(item => item.id === current.id ? { ...item, strategy: strategyToSave, players: roster.map(athlete => {
         const previous = current.players.find(player => player.athleteId === athlete.id);
-        return { athleteId: athlete.id, calledUp: calledUp.includes(athlete.id), starter: previous?.starter || false, played: previous?.played || false, minutes: previous?.minutes || 0, goals: previous?.goals || 0, assists: previous?.assists || 0, rating: previous?.rating ?? null, notes: previous?.notes || null };
+        return { athleteId: athlete.id, calledUp: calledUp.includes(athlete.id), starter: previous?.starter || false, played: previous?.played || false, minutes: previous?.minutes || 0, goals: previous?.goals || 0, assists: previous?.assists || 0, rating: previous?.rating ?? null, notes: previous?.notes || null, sourceTeamId: previous?.sourceTeamId || athlete.memberships.find(item => item.teamId !== current.teamId)?.teamId || current.teamId, athlete: { id: athlete.id, name: athlete.name, jerseyNumber: athlete.jerseyNumber } };
       }) } : item));
       setMessage('Estratégia, posicionamentos e convocatória guardados.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Erro ao guardar.'); }
@@ -239,7 +260,7 @@ export default function MatchStrategyPage() {
         <section className="strategy-panel">
           <div className="strategy-heading"><div><span>CONVOCATÓRIA</span><h2>Jogadores e titulares</h2></div><small>{calledUp.length} convocados · {starters.length} titulares</small></div>
           <div className="strategy-roster">{roster.map(athlete => <div className="strategy-roster-row" key={athlete.id}>
-            <label><input type="checkbox" checked={calledUp.includes(athlete.id)} onChange={() => toggleCallup(athlete.id)} /> <strong>{athlete.jerseyNumber != null ? '#' + athlete.jerseyNumber + ' · ' : ''}{athlete.name}</strong></label>
+            <label><input type="checkbox" checked={calledUp.includes(athlete.id)} onChange={() => toggleCallup(athlete.id)} /> <strong>{athlete.jerseyNumber != null ? '#' + athlete.jerseyNumber + ' · ' : ''}{athlete.name}</strong>{athlete.memberships.find(item => item.teamId !== current?.teamId)?.team?.name && <small> · {athlete.memberships.find(item => item.teamId !== current?.teamId)?.team?.name} ({athlete.memberships.find(item => item.teamId !== current?.teamId)?.team?.season})</small>}</label>
             <label className="strategy-starter"><input type="checkbox" disabled={!calledUp.includes(athlete.id)} checked={starters.includes(athlete.id)} onChange={event => setStarters(current => event.target.checked ? [...current, athlete.id] : current.filter(id => id !== athlete.id))}/> Titular</label>
           </div>)}</div>
           {!roster.length && <p>Não existem atletas associados a esta equipa.</p>}

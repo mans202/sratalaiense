@@ -33,7 +33,7 @@ test.describe('v0.54 — dashboard de estatísticas', () => {
     });
 
     await page.goto('/estatisticas');
-    await expect(page.getByRole('heading', { name: 'Estatísticas' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Estatísticas', exact: true })).toBeVisible();
     await expect(page.getByText('Atleta E2E')).toBeVisible();
     await expect(page.getByText('75%')).toBeVisible();
     const competition = page.getByLabel('Competição');

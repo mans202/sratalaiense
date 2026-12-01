@@ -92,6 +92,11 @@ test.describe('v0.50.1 evaluation permissions and family visibility', () => {
     page.once('dialog', dialog => dialog.accept());
     await draft.getByRole('button', { name: 'Publicar avaliação' }).click();
     await expect(page.getByText('Avaliação publicada.')).toBeVisible();
+    const evaluationListResponse = await page.request.get('/api/evaluations?athleteId=athlete-a');
+    expect(evaluationListResponse.status()).toBe(200);
+    const evaluationList = await evaluationListResponse.json();
+    const publishedEvaluation = evaluationList.evaluations.find((item: { observation?: string }) => item.observation?.includes(marker));
+    expect(publishedEvaluation?.id).toBeTruthy();
 
     await page.goto('/__test__/session?role=GUARDIAN');
     await page.goto('/meus-atletas');
@@ -106,5 +111,21 @@ test.describe('v0.50.1 evaluation permissions and family visibility', () => {
     await expect(page.getByText('Estratégia de jogo')).toHaveCount(0);
     await expect(page.getByText('Atleta Sintético B')).toHaveCount(0);
     expect((await page.request.get('/api/evaluations?athleteId=athlete-a')).status()).toBe(403);
+
+    await page.goto('/__test__/session?role=COORDINATOR');
+    const reopened = await page.request.patch('/api/evaluations', { data: { id: publishedEvaluation.id, action: 'REOPEN' } });
+    expect(reopened.status(), await reopened.text()).toBe(200);
+
+    await page.goto('/__test__/session?role=GUARDIAN');
+    await page.goto('/meus-atletas');
+    await expect(page.getByText(marker)).toHaveCount(0);
+
+    await page.goto('/__test__/session?role=COORDINATOR');
+    const republished = await page.request.patch('/api/evaluations', { data: { id: publishedEvaluation.id, status: 'PUBLISHED' } });
+    expect(republished.status(), await republished.text()).toBe(200);
+
+    await page.goto('/__test__/session?role=GUARDIAN');
+    await page.goto('/meus-atletas');
+    await expect(page.getByText(marker)).toBeVisible();
   });
 });

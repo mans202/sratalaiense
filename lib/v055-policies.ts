@@ -1,0 +1,25 @@
+export type V055Role = 'SUPER_ADMIN' | 'CLUB_MANAGER' | 'ADMIN' | 'COORDINATOR' | 'ADMINISTRATIVE' | 'COACH' | 'GUARDIAN';
+
+export function canManageAthleteStatus(role: V055Role, isCoachAssignedToAthleteTeam: boolean): boolean {
+  return ['SUPER_ADMIN', 'CLUB_MANAGER', 'ADMIN', 'COORDINATOR'].includes(role) || (role === 'COACH' && isCoachAssignedToAthleteTeam);
+}
+
+export function canReopenEvaluation(actorId: string, authorId: string, role: V055Role): boolean {
+  return actorId === authorId || role === 'COORDINATOR';
+}
+
+export function canCallUpFromAnotherTeam(input: {
+  role: V055Role;
+  matchTeamId: string;
+  sourceTeamId: string;
+  matchClubId: string | null;
+  sourceTeamClubId: string | null;
+  athleteClubId: string | null;
+  athleteActive: boolean;
+  hasSourceMembership: boolean;
+}): boolean {
+  if (!input.hasSourceMembership || !input.athleteActive) return false;
+  if (input.matchClubId !== input.athleteClubId || input.matchClubId !== input.sourceTeamClubId) return false;
+  if (input.sourceTeamId === input.matchTeamId) return true;
+  return !!input.matchClubId && (input.role === 'COACH' || input.role === 'COORDINATOR');
+}

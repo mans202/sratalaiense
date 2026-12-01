@@ -39,7 +39,7 @@ export async function createTestDatabase() {
   await client.query(await readFile('prisma/migrations/20261026232000_multiclub_integrity/migration.sql', 'utf8'));
   await client.query(await readFile('prisma/migrations/20261026233000_multiclub_membership_update_guard/migration.sql', 'utf8'));
   await client.query(await readFile('prisma/migrations/20261027124500_club_profile/migration.sql', 'utf8'));
-  // Keep the disposable integration schema aligned with the v0.34 Prisma client. 
+  // Keep the disposable integration schema aligned with the v0.34 Prisma client.
   await client.query(await readFile('prisma/migrations/20261027193000_v034_club_roles_branding/migration.sql', 'utf8'));
   // v0.39 expand-only migration must precede any Prisma Team reads or writes.
   await client.query(await readFile('prisma/migrations/20261031130000_v039_sports_seasons_foundation/migration.sql', 'utf8'));
@@ -62,6 +62,8 @@ export async function createTestDatabase() {
   await client.query(await readFile('prisma/migrations/20261130141000_v054_competitions_venues/migration.sql', 'utf8'));
   // v0.54 match rules add competition format, inherited duration and separate own-goal fields.
   await client.query(await readFile('prisma/migrations/20261201180000_v054_match_rules/migration.sql', 'utf8'));
+  // v0.55 audit and call-up origin are applied to this isolated E2E database too.
+  await client.query(await readFile('prisma/migrations/20261201190000_v055_sports_audit_callup_origin/migration.sql', 'utf8'));
   const migrationSnapshot = await client.query(
     `SELECT a.title,a.body,a.status,a."publishedAt",n."readAt",to_char(a."publishedAt",'YYYY-MM-DD HH24:MI') AS published_civil,to_char(n."readAt",'YYYY-MM-DD HH24:MI') AS read_civil,(SELECT count(*) FROM "EmailDelivery") AS emails FROM "Announcement" a JOIN "Notification" n ON n."announcementId"=a.id WHERE a.id='legacy-notice'`,
   );

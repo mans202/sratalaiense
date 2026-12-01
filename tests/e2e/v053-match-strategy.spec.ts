@@ -21,11 +21,14 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
         team: { id: 'team-v053', name: 'Sub-15', season: '2026/2027' },
       }],
       teams: [{ id: 'team-v053', clubId: 'club-v053', name: 'Sub-15', season: '2026/2027', clubName: 'Clube E2E' }],
-      athletes: [{ id: 'athlete-v053', name: 'Atleta Teste', jerseyNumber: 7, memberships: [{ teamId: 'team-v053' }] }],
+      athletes: [
+        { id: 'athlete-v053', name: 'Atleta Teste', jerseyNumber: 7, isActive: true, memberships: [{ teamId: 'team-v053', team: { id: 'team-v053', name: 'Sub-15', season: '2026/2027', clubId: 'club-v053' } }] },
+        { id: 'athlete-juliao', name: 'Julião de outro escalão', jerseyNumber: 10, isActive: true, memberships: [{ teamId: 'team-iniciados', team: { id: 'team-iniciados', name: 'Iniciados A', season: '2026/2027', clubId: 'club-v053' } }] },
+      ],
     };
 
     await page.goto('/__test__/session?role=COORDINATOR');
-    await page.route('**/api/matches', async route => {
+    await page.route('**/api/matches*', async route => {
       if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(matchPayload) });
       const body = route.request().postDataJSON();
       if (body.action === 'strategy') savedStrategy = body.strategy;
@@ -45,6 +48,9 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     const row = page.locator('.strategy-roster-row').first();
     await row.getByRole('checkbox').nth(0).check();
     await row.getByRole('checkbox').nth(1).check();
+    const crossTeamRow = page.locator('.strategy-roster-row').filter({ hasText: 'Julião de outro escalão' });
+    await expect(crossTeamRow).toContainText('Iniciados A');
+    await crossTeamRow.getByRole('checkbox').first().check();
     await page.getByRole('button', { name: 'Aplicar aos titulares' }).click();
 
     await page.getByRole('button', { name: 'Adicionar seta tática' }).click();
@@ -58,13 +64,14 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     expect(savedStrategy).toMatchObject({
       tacticalGameModelId: 'model-v053',
       formation: '4-3-3',
-      calledUpAthleteIds: ['athlete-v053'],
+      calledUpAthleteIds: ['athlete-v053', 'athlete-juliao'],
       startingAthleteIds: ['athlete-v053'],
     });
     expect(savedStrategy.principles.offensiveOrganization).toContain('Criar largura');
     expect(savedStrategy.positions).toHaveLength(1);
     expect(savedStrategy.drawings).toHaveLength(1);
-    expect(playerUpdates).toHaveLength(1);
+    expect(playerUpdates).toHaveLength(2);
     expect(playerUpdates[0]).toMatchObject({ athleteId: 'athlete-v053', calledUp: true, starter: false });
+    expect(playerUpdates[1]).toMatchObject({ athleteId: 'athlete-juliao', sourceTeamId: 'team-iniciados', calledUp: true });
   });
 });
