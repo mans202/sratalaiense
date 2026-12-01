@@ -35,7 +35,12 @@ const expectedConstraints = [
   'Venue_coordinate_pair_check',
   'Venue_latitude_range_check',
   'Venue_longitude_range_check',
-  'Match_round_requires_competition_check'
+  'Match_round_requires_competition_check',
+  'Competition_gameFormat_check',
+  'Competition_durationMinutes_check',
+  'Match_durationMinutes_check',
+  'Match_ownGoalsFor_check',
+  'MatchPlayerStat_ownGoals_check'
 ];
 
 function runPrisma(args) {
