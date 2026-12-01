@@ -26,6 +26,8 @@ export function parseMatch(b:Record<string,unknown>){
  const ownGoalsFor=score(b.ownGoalsFor)??0;
  const goalsFor=score(b.goalsFor),goalsAgainst=score(b.goalsAgainst);
  if(status==='COMPLETED'&&(goalsFor===null||goalsAgainst===null))throw Error('Um jogo terminado exige resultado.');
+ if(status!=='COMPLETED'&&ownGoalsFor>0)throw Error('Os golos próprios do adversário só podem ser registados num jogo terminado.');
+ if(goalsFor!==null&&ownGoalsFor>goalsFor)throw Error('Os golos próprios do adversário não podem exceder os golos marcados.');
  if(status!=='COMPLETED'&&(goalsFor!==null||goalsAgainst!==null))throw Error('O resultado só é permitido para jogos terminados.');
  return {teamId,opponent,competition:competition||null,competitionId,round:round||null,roundId,venue:venue||null,venueId,notes:notes||null,kickoff,isHome:b.isHome!==false,status:status as MatchStatus,goalsFor,goalsAgainst,durationMinutes,ownGoalsFor};
 }
