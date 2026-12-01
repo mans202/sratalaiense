@@ -1,10 +1,6 @@
 name: Generate Prisma baseline SQL (review only)
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'prisma/schema.prisma'
-      - '.github/workflows/prisma-baseline-preview.yml'
 permissions:
   contents: read
 jobs:
