@@ -1,5 +1,5 @@
 name: SRA v0.54 protected production migration
-run-name: SRA v0.54 production migration — \${{ inputs.release_sha }}
+run-name: SRA v0.54 production migration — ${{ inputs.release_sha }}
 on:
   workflow_dispatch:
     inputs:
@@ -26,12 +26,13 @@ on:
 permissions:
   actions: read
   contents: read
+  pull-requests: read
 concurrency:
   group: sra-v054-production-migration
   cancel-in-progress: false
 jobs:
   migrate:
-    if: \${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V054_PRODUCTION' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V054_PRODUCTION' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: production-db
@@ -39,11 +40,11 @@ jobs:
       - name: Validate release, rehearsal and verified backup run
         shell: bash
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_SHA: \${{ inputs.release_sha }}
-          REHEARSAL_SHA: \${{ inputs.rehearsal_sha }}
-          BACKUP_RUN_ID: \${{ inputs.backup_run_id }}
-          BACKUP_HEAD_SHA: \${{ inputs.backup_head_sha }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          REHEARSAL_SHA: ${{ inputs.rehearsal_sha }}
+          BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+          BACKUP_HEAD_SHA: ${{ inputs.backup_head_sha }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
@@ -79,19 +80,19 @@ jobs:
       - name: Check out exact merged production release
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: \${{ inputs.release_sha }}
+          ref: ${{ inputs.release_sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Check out exact rehearsed source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: \${{ inputs.rehearsal_sha }}
+          ref: ${{ inputs.rehearsal_sha }}
           path: rehearsal-source
           persist-credentials: false
       - name: Confirm production and rehearsed migration SQL are byte-identical
         shell: bash
         env:
-          BACKUP_HEAD_SHA: \${{ inputs.backup_head_sha }}
+          BACKUP_HEAD_SHA: ${{ inputs.backup_head_sha }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
@@ -101,15 +102,15 @@ jobs:
       - name: Download encrypted recovery artifact from successful rehearsal
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: sra-pg-encrypted-\${{ inputs.backup_run_id }}
+          name: sra-pg-encrypted-${{ inputs.backup_run_id }}
           path: backup-evidence
-          repository: \${{ github.repository }}
-          run-id: \${{ inputs.backup_run_id }}
-          github-token: \${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.backup_run_id }}
+          github-token: ${{ github.token }}
       - name: Verify backup checksum, restore and exact v0.54 rehearsal marker
         shell: bash
         env:
-          REHEARSAL_SHA: \${{ inputs.rehearsal_sha }}
+          REHEARSAL_SHA: ${{ inputs.rehearsal_sha }}
         run: |
           set -euo pipefail
           test -s backup-evidence/sra.dump.gpg
@@ -128,7 +129,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Apply exact reviewed v0.54 migration and verify production data
         env:
-          DATABASE_URL: \${{ secrets.PRODUCTION_DATABASE_URL }}
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         shell: bash
         run: |
           set -euo pipefail

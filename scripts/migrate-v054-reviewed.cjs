@@ -74,7 +74,7 @@ async function main() {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
   const sqlPath = 'prisma/migrations/' + migration + '/migration.sql';
   const sql = fs.readFileSync(sqlPath, 'utf8');
-  if (/^\\s*(INSERT|UPDATE|DELETE|TRUNCATE|DROP)\\b/im.test(sql)) {
+  if (/^\s*(INSERT|UPDATE|DELETE|TRUNCATE|DROP)\b/im.test(sql)) {
     throw new Error('v0.54 migration must remain additive and must not mutate or delete existing data');
   }
   const sqlHash = createHash('sha256').update(sql).digest('hex');

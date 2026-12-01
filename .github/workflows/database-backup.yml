@@ -234,7 +234,7 @@ jobs:
           test "$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM \"_prisma_migrations\" WHERE migration_name='20261122120000_v052_tactical_game_models' AND finished_at IS NOT NULL AND rolled_back_at IS NULL;")" = "1"
           printf 'Exact v0.52 migration deployed successfully on isolated PostgreSQL 17 restore from backup. Table, index, Club FK and Prisma migration ledger verified.\\n' > backup/V052_MIGRATION_REHEARSAL_VERIFIED.txt
       - name: Rehearse exact v0.53 Prisma migration on isolated restored production copy
-        if: inputs.rehearse_v053 == true || inputs.rehearse_v054 == true
+        if: inputs.rehearse_v053 == true
         env:
           DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
           REVIEWED_SHA: ${{ inputs.release_sha }}
