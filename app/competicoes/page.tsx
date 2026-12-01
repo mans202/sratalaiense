@@ -1,0 +1,130 @@
+'use client';
+
+import { useEffect, useState, type FormEvent } from 'react';
+import './competitions.css';
+import OpenFreeMap from './openfree-map';
+
+type Round = { id: string; number: number; name: string; startsAt: string | null; endsAt: string | null };
+type Competition = { id: string; clubId: string; name: string; season: string; category: string | null; format: string | null; gameFormat: string | null; durationMinutes: number | null; startsAt: string | null; endsAt: string | null; isActive: boolean; rounds: Round[]; _count: { matches: number } };
+type Venue = { id: string; clubId: string; name: string; address: string | null; latitude: number | null; longitude: number | null; notes: string | null; _count: { matches: number } };
+type Club = { id: string; name: string };
+type Permissions = { create: boolean; update: boolean; delete: boolean };
+const emptyCompetition = { name: '', season: '2026/2027', category: '', format: '', gameFormat: 'F11', durationMinutes: '90', startsAt: '', endsAt: '', clubId: '' };
+const emptyRound = { number: '1', name: 'Jornada 1', startsAt: '', endsAt: '' };
+const emptyVenue = { name: '', address: '', latitude: '', longitude: '', notes: '', clubId: '' };
+async function json(response: Response) { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a operação.'); return data; }
+
+export default function CompetitionsPage() {
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [venues, setVenues] = useState<Venue[]>([]);
+  const [clubs, setClubs] = useState<Club[]>([]);
+  const [permissions, setPermissions] = useState<Permissions>({ create: false, update: false, delete: false });
+  const [competitionForm, setCompetitionForm] = useState(emptyCompetition);
+  const [competitionEditing, setCompetitionEditing] = useState<string | null>(null);
+  const [roundForm, setRoundForm] = useState(emptyRound);
+  const [roundEditing, setRoundEditing] = useState<string | null>(null);
+  const [roundCompetition, setRoundCompetition] = useState<string | null>(null);
+  const [venueForm, setVenueForm] = useState(emptyVenue);
+  const [venueEditing, setVenueEditing] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    try {
+      const data = await json(await fetch('/api/competitions', { cache: 'no-store' }));
+      setCompetitions(data.competitions || []);
+      setVenues(data.venues || []);
+      setClubs(data.clubs || []);
+      setPermissions(data.permissions || { create: false, update: false, delete: false });
+      setMessage('');
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Erro ao carregar competições.'); }
+  }
+  useEffect(() => { void load(); }, []);
+
+  async function send(url: string, method: string, body: unknown) {
+    setBusy(true); setMessage('');
+    try {
+      await json(await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
+      await load();
+      setMessage('Alterações guardadas.');
+      return true;
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Erro ao guardar.'); return false; }
+    finally { setBusy(false); }
+  }
+  async function saveCompetition(event: FormEvent) {
+    event.preventDefault();
+    const ok = await send('/api/competitions', competitionEditing ? 'PATCH' : 'POST', { ...competitionForm, ...(competitionEditing ? { id: competitionEditing } : {}) });
+    if (ok) { setCompetitionForm(emptyCompetition); setCompetitionEditing(null); }
+  }
+  function editCompetition(item: Competition) {
+    setCompetitionEditing(item.id);
+    setCompetitionForm({ name: item.name, season: item.season, category: item.category || '', format: item.format || '', gameFormat: item.gameFormat || '', durationMinutes: item.durationMinutes == null ? '' : String(item.durationMinutes), startsAt: item.startsAt?.slice(0, 10) || '', endsAt: item.endsAt?.slice(0, 10) || '', clubId: item.clubId });
+  }
+  async function saveRound(event: FormEvent) {
+    event.preventDefault();
+    if (!roundCompetition) return;
+    const ok = await send('/api/competitions', roundEditing ? 'PATCH' : 'POST', { action: roundEditing ? 'updateRound' : 'createRound', ...(roundEditing ? { id: roundEditing } : { competitionId: roundCompetition }), number: roundForm.number, name: roundForm.name, startsAt: roundForm.startsAt || null, endsAt: roundForm.endsAt || null });
+    if (ok) { setRoundForm(emptyRound); setRoundEditing(null); }
+  }
+  async function saveVenue(event: FormEvent) {
+    event.preventDefault();
+    const ok = await send('/api/venues', venueEditing ? 'PATCH' : 'POST', { ...venueForm, latitude: venueForm.latitude || null, longitude: venueForm.longitude || null, ...(venueEditing ? { id: venueEditing } : {}) });
+    if (ok) { setVenueForm(emptyVenue); setVenueEditing(null); }
+  }
+  const mapCoordinates = (venue: Venue | typeof emptyVenue) => {
+    const latitude = Number(venue.latitude), longitude = Number(venue.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || venue.latitude === null || venue.longitude === null || venue.latitude === '' || venue.longitude === '') return null;
+    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
+    return { latitude, longitude };
+  };
+
+  return <main className="competitions-page">
+    <header className="space-y-2"><p className="text-sm font-semibold tracking-wide text-slate-500">GESTÃO DESPORTIVA</p><h1 className="text-3xl font-bold">Competições, jornadas e locais</h1><p className="max-w-3xl text-slate-600">Organiza as competições da época, gere as jornadas e guarda os recintos com coordenadas e mapa para consulta rápida.</p></header>
+    {message && <p role="status" className="rounded-lg border p-3">{message}</p>}
+
+    <section className="space-y-4 rounded-xl border p-5">
+      <div><h2 className="text-xl font-semibold">{competitionEditing ? 'Editar competição' : 'Criar competição'}</h2><p className="text-sm text-slate-600">O registo pertence a um clube e a uma época.</p></div>
+      {permissions.create || competitionEditing ? <form onSubmit={saveCompetition} className="grid gap-3 md:grid-cols-2">
+        {clubs.length > 0 && <label className="grid gap-1 text-sm">Clube<select className="rounded border p-2" required value={competitionForm.clubId} onChange={e => setCompetitionForm({ ...competitionForm, clubId: e.target.value })}><option value="">Selecionar clube</option>{clubs.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+        <label className="grid gap-1 text-sm">Nome<input className="rounded border p-2" required maxLength={160} value={competitionForm.name} onChange={e => setCompetitionForm({ ...competitionForm, name: e.target.value })} /></label>
+        <label className="grid gap-1 text-sm">Época<input className="rounded border p-2" required pattern="[0-9]{4}/[0-9]{4}" value={competitionForm.season} onChange={e => setCompetitionForm({ ...competitionForm, season: e.target.value })} /></label>
+        <label className="grid gap-1 text-sm">Escalão / categoria<input className="rounded border p-2" maxLength={80} value={competitionForm.category} onChange={e => setCompetitionForm({ ...competitionForm, category: e.target.value })} /></label>
+        <label className="grid gap-1 text-sm">Tipo de competição<input className="rounded border p-2" placeholder="Liga, torneio, taça…" maxLength={40} value={competitionForm.format} onChange={e => setCompetitionForm({ ...competitionForm, format: e.target.value })} /></label>
+        <label className="grid gap-1 text-sm">Formato de jogo<select className="rounded border p-2" required value={competitionForm.gameFormat} onChange={e => setCompetitionForm({ ...competitionForm, gameFormat: e.target.value })}><option value="">Selecionar formato</option><option value="F11">F11 · 11 titulares</option><option value="F7">F7 · 7 titulares</option><option value="F5">F5 · 5 titulares</option></select></label>
+        <label className="grid gap-1 text-sm">Duração por defeito (minutos)<input className="rounded border p-2" required type="number" min="1" max="150" value={competitionForm.durationMinutes} onChange={e => setCompetitionForm({ ...competitionForm, durationMinutes: e.target.value })} /></label>
+        <label className="grid gap-1 text-sm">Data de início<input className="rounded border p-2" type="date" value={competitionForm.startsAt} onChange={e => setCompetitionForm({ ...competitionForm, startsAt: e.target.value })} /></label>
+        <label className="grid gap-1 text-sm">Data de fim<input className="rounded border p-2" type="date" value={competitionForm.endsAt} onChange={e => setCompetitionForm({ ...competitionForm, endsAt: e.target.value })} /></label>
+        <div className="flex flex-wrap gap-2 md:col-span-2"><button className="rounded bg-slate-900 px-4 py-2 text-white" disabled={busy}>{competitionEditing ? 'Guardar competição' : 'Criar competição'}</button>{competitionEditing && <button type="button" className="rounded border px-4 py-2" onClick={() => { setCompetitionEditing(null); setCompetitionForm(emptyCompetition); }}>Cancelar</button>}</div>
+      </form> : <p className="text-sm text-slate-600">Não tens permissão para criar ou editar competições.</p>}
+      <div className="divide-y">
+        {competitions.map(item => <article key={item.id} className="space-y-3 py-4">
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{item.name}</h3><p className="text-sm text-slate-600">{item.season}{item.category ? ' · ' + item.category : ''}{item.format ? ' · ' + item.format : ''}{item.gameFormat ? ' · ' + item.gameFormat : ''}{item.durationMinutes ? ' · ' + item.durationMinutes + ' min' : ''} · {item._count.matches} jogo(s) · {item.isActive ? 'Ativa' : 'Arquivada'}</p></div><div className="flex flex-wrap gap-2">{permissions.update && <><button type="button" className="rounded border px-3 py-1 text-sm" onClick={() => editCompetition(item)}>Editar</button><button type="button" className="rounded border px-3 py-1 text-sm" onClick={() => void send('/api/competitions', 'PATCH', { action: 'setActive', id: item.id, isActive: !item.isActive })}>{item.isActive ? 'Arquivar' : 'Reativar'}</button></>}{permissions.delete && item._count.matches === 0 && <button type="button" className="rounded border px-3 py-1 text-sm" onClick={() => { if (window.confirm('Eliminar esta competição e as suas jornadas? Só é possível sem jogos associados.')) void send('/api/competitions', 'DELETE', { id: item.id }); }}>Eliminar</button>}{permissions.create && item.isActive && <button className="rounded border px-3 py-1 text-sm" onClick={() => { setRoundCompetition(item.id); setRoundEditing(null); setRoundForm(emptyRound); }}>Adicionar jornada</button>}</div></div>
+          {item.rounds.length > 0 && <ol className="flex flex-wrap gap-2">{item.rounds.map(round => <li key={round.id} className="rounded bg-slate-100 px-3 py-2 text-sm"><strong>{round.name}</strong> <span className="text-slate-500">({round.number})</span>{permissions.update && <button className="ml-2 underline" onClick={() => { setRoundCompetition(item.id); setRoundEditing(round.id); setRoundForm({ number: String(round.number), name: round.name, startsAt: round.startsAt?.slice(0, 10) || '', endsAt: round.endsAt?.slice(0, 10) || '' }); }}>Editar</button>}{permissions.delete && <button className="ml-2 underline" onClick={() => { if (window.confirm('Eliminar esta jornada?')) void send('/api/competitions', 'DELETE', { action: 'deleteRound', id: round.id }); }}>Eliminar</button>}</li>)}</ol>}
+        </article>)}
+        {!competitions.length && <p className="py-4 text-sm text-slate-600">Ainda não existem competições registadas.</p>}
+      </div>
+      {roundCompetition && <form onSubmit={saveRound} className="grid gap-3 rounded-lg bg-slate-50 p-4 md:grid-cols-2"><h3 className="font-semibold md:col-span-2">{roundEditing ? 'Editar jornada' : 'Nova jornada'}</h3><label className="grid gap-1 text-sm">Número<input className="rounded border p-2" type="number" min="1" max="100" required value={roundForm.number} onChange={e => setRoundForm({ ...roundForm, number: e.target.value })} /></label><label className="grid gap-1 text-sm">Nome<input className="rounded border p-2" required maxLength={100} value={roundForm.name} onChange={e => setRoundForm({ ...roundForm, name: e.target.value })} /></label><label className="grid gap-1 text-sm">Data de início<input className="rounded border p-2" type="date" value={roundForm.startsAt} onChange={e => setRoundForm({ ...roundForm, startsAt: e.target.value })} /></label><label className="grid gap-1 text-sm">Data de fim<input className="rounded border p-2" type="date" value={roundForm.endsAt} onChange={e => setRoundForm({ ...roundForm, endsAt: e.target.value })} /></label><div className="flex gap-2 md:col-span-2"><button className="rounded bg-slate-900 px-4 py-2 text-white" disabled={busy}>Guardar jornada</button><button type="button" className="rounded border px-4 py-2" onClick={() => { setRoundCompetition(null); setRoundEditing(null); }}>Fechar</button></div></form>}
+    </section>
+
+    <section className="space-y-4 rounded-xl border p-5">
+      <div><h2 className="text-xl font-semibold">{venueEditing ? 'Editar local' : 'Locais e recintos'}</h2><p className="text-sm text-slate-600">Guarda moradas e coordenadas. O mapa usa OpenStreetMap, sem chave de API.</p></div>
+      {permissions.create || venueEditing ? <form onSubmit={saveVenue} className="grid gap-3 md:grid-cols-2">
+        {clubs.length > 0 && <label className="grid gap-1 text-sm">Clube<select className="rounded border p-2" required value={venueForm.clubId} onChange={e => setVenueForm({ ...venueForm, clubId: e.target.value })}><option value="">Selecionar clube</option>{clubs.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+        <label className="grid gap-1 text-sm">Nome do recinto<input className="rounded border p-2" required maxLength={160} value={venueForm.name} onChange={e => setVenueForm({ ...venueForm, name: e.target.value })} /></label>
+        <label className="grid gap-1 text-sm md:col-span-2">Morada<input className="rounded border p-2" maxLength={300} value={venueForm.address} onChange={e => setVenueForm({ ...venueForm, address: e.target.value })} /></label>
+        <label className="grid gap-1 text-sm">Latitude<input className="rounded border p-2" type="number" step="any" min="-90" max="90" value={venueForm.latitude} onChange={e => setVenueForm({ ...venueForm, latitude: e.target.value })} /></label>
+        <label className="grid gap-1 text-sm">Longitude<input className="rounded border p-2" type="number" step="any" min="-180" max="180" value={venueForm.longitude} onChange={e => setVenueForm({ ...venueForm, longitude: e.target.value })} /></label>
+        <label className="grid gap-1 text-sm md:col-span-2">Notas / instruções<textarea className="rounded border p-2" rows={2} maxLength={3000} value={venueForm.notes} onChange={e => setVenueForm({ ...venueForm, notes: e.target.value })} /></label>
+        {mapCoordinates(venueForm) && <div className="venue-map-preview md:col-span-2"><OpenFreeMap {...mapCoordinates(venueForm)!} title="Pré-visualização do recinto" /></div>}
+        <div className="flex flex-wrap gap-2 md:col-span-2"><button className="rounded bg-slate-900 px-4 py-2 text-white" disabled={busy}>{venueEditing ? 'Guardar local' : 'Criar local'}</button>{venueEditing && <button type="button" className="rounded border px-4 py-2" onClick={() => { setVenueEditing(null); setVenueForm(emptyVenue); }}>Cancelar</button>}</div>
+      </form> : null}
+      <div className="grid gap-3 md:grid-cols-2">{venues.map(venue => <article key={venue.id} className="space-y-2 rounded-lg border p-3"><div className="flex items-start justify-between gap-2"><div><h3 className="font-semibold">{venue.name}</h3><p className="text-sm text-slate-600">{venue.address || 'Sem morada'} · {venue._count.matches} jogo(s)</p></div><div className="flex gap-2">{permissions.update && <button className="text-sm underline" onClick={() => { setVenueEditing(venue.id); setVenueForm({ name: venue.name, address: venue.address || '', latitude: venue.latitude == null ? '' : String(venue.latitude), longitude: venue.longitude == null ? '' : String(venue.longitude), notes: venue.notes || '', clubId: venue.clubId }); }}>Editar</button>}{permissions.delete && <button className="text-sm underline" onClick={() => { if (window.confirm('Eliminar este local? Só é possível sem jogos associados.')) void send('/api/venues', 'DELETE', { id: venue.id }); }}>Eliminar</button>}</div></div>
+          {mapCoordinates(venue) && <OpenFreeMap {...mapCoordinates(venue)!} title={venue.name} />}
+          {venue.notes && <p className="text-sm">{venue.notes}</p>}
+          {venue.latitude != null && venue.longitude != null && <a className="text-sm underline" href={'https://www.openstreetmap.org/?mlat=' + venue.latitude + '&mlon=' + venue.longitude + '#map=16/' + venue.latitude + '/' + venue.longitude} target="_blank" rel="noreferrer">Abrir no OpenStreetMap</a>}
+        </article>)}</div>
+        {!venues.length && <p className="text-sm text-slate-600">Ainda não existem locais registados.</p>}
+      <p className="text-xs text-slate-500">Mapa OpenFreeMap + MapLibre. Dados © OpenStreetMap contributors e © OpenMapTiles. Não inclui pesquisa automática nem cálculo de rotas; introduz as coordenadas para colocar o marcador.</p>
+    </section>
+  </main>;
+}

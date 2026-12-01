@@ -1,0 +1,78 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import './statistics.css';
+
+type Team = { id: string; clubId: string | null; name: string; season: string };
+type Competition = { id: string; clubId: string; name: string; season: string };
+type AthleteStat = { id: string; name: string; jerseyNumber: number | null; games: number; starts: number; minutes: number; goals: number; assists: number; averageRating: number | null };
+type Summary = { games: number; wins: number; draws: number; losses: number; goalsFor: number; goalsAgainst: number; goalDifference: number; averageGoalsFor: number | null; winRate: number | null };
+async function readJson(response: Response) { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Não foi possível carregar as estatísticas.'); return data; }
+
+export default function StatisticsPage() {
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [teamId, setTeamId] = useState('');
+  const [competitionId, setCompetitionId] = useState('');
+  const [stats, setStats] = useState<AthleteStat[]>([]);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch('/api/matches', { cache: 'no-store' }).then(readJson),
+      fetch('/api/competitions', { cache: 'no-store' }).then(readJson).catch(() => ({ competitions: [] })),
+    ]).then(([matches, catalog]) => {
+      if (!active) return;
+      const availableTeams = Array.isArray(matches.teams) ? matches.teams : [];
+      setTeams(availableTeams);
+      setCompetitions(Array.isArray(catalog.competitions) ? catalog.competitions : []);
+      setTeamId(availableTeams[0]?.id || '');
+    }).catch(err => { if (active) setError(err instanceof Error ? err.message : 'Erro ao carregar equipas.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const selectedTeam = teams.find(team => team.id === teamId);
+  const availableCompetitions = useMemo(() => competitions.filter(item => selectedTeam && item.clubId === selectedTeam.clubId && item.season === selectedTeam.season), [competitions, selectedTeam]);
+
+  useEffect(() => {
+    let active = true;
+    if (!teamId) { setStats([]); setSummary(null); return; }
+    const query = new URLSearchParams({ teamId });
+    if (competitionId) query.set('competitionId', competitionId);
+    setLoading(true);
+    fetch('/api/match-stats?' + query.toString(), { cache: 'no-store' }).then(readJson)
+      .then(data => { if (active) { setStats(Array.isArray(data.stats) ? data.stats : []); setSummary(data.summary || null); setError(''); } })
+      .catch(err => { if (active) { setStats([]); setSummary(null); setError(err instanceof Error ? err.message : 'Erro ao carregar estatísticas.'); } })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [teamId, competitionId]);
+
+  return <main className="statistics-page">
+    <header><p>DESEMPENHO DESPORTIVO</p><h1>Estatísticas</h1><p>Resultados da equipa e participação individual ao longo da época.</p></header>
+    <section className="statistics-filters">
+      <label>Equipa / época<select value={teamId} onChange={event => { setTeamId(event.target.value); setCompetitionId(''); }}><option value="">Selecionar equipa</option>{teams.map(team => <option key={team.id} value={team.id}>{team.name} · {team.season}</option>)}</select></label>
+      <label>Competição<select value={competitionId} onChange={event => setCompetitionId(event.target.value)} disabled={!selectedTeam}><option value="">Todas as competições</option>{availableCompetitions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    </section>
+    {error && <p className="statistics-error" role="alert">{error}</p>}
+    {loading && <p role="status">A carregar estatísticas…</p>}
+    {!loading && !teamId && <p>Não existem equipas disponíveis para consultar.</p>}
+    {!loading && teamId && summary && <section className="statistics-summary" aria-label="Resumo de resultados">
+      <article><span>Jogos</span><strong>{summary.games}</strong></article>
+      <article><span>Vitórias</span><strong>{summary.wins}</strong></article>
+      <article><span>Empates</span><strong>{summary.draws}</strong></article>
+      <article><span>Derrotas</span><strong>{summary.losses}</strong></article>
+      <article><span>Golos marcados</span><strong>{summary.goalsFor}</strong></article>
+      <article><span>Golos sofridos</span><strong>{summary.goalsAgainst}</strong></article>
+      <article><span>Diferença</span><strong>{summary.goalDifference > 0 ? '+' : ''}{summary.goalDifference}</strong></article>
+      <article><span>Taxa de vitória</span><strong>{summary.winRate === null ? '—' : summary.winRate + '%'}</strong></article>
+    </section>}
+    {!loading && teamId && <section className="statistics-athletes"><h2>Estatísticas por atleta</h2><div className="statistics-table-wrap"><table><thead><tr><th>Atleta</th><th>Jogos</th><th>Titular</th><th>Minutos</th><th>Média min./jogo</th><th>Golos</th><th>Assist.</th><th>Nota média</th></tr></thead><tbody>
+      {stats.map(player => <tr key={player.id}><th scope="row">{player.jerseyNumber ? player.jerseyNumber + ' · ' : ''}{player.name}</th><td>{player.games}</td><td>{player.starts}</td><td>{player.minutes}</td><td>{player.games ? (player.minutes / player.games).toFixed(1) : '—'}</td><td>{player.goals}</td><td>{player.assists}</td><td>{player.averageRating === null ? '—' : player.averageRating.toFixed(1)}</td></tr>)}
+      {!stats.length && <tr><td colSpan={8}>Ainda não existem participações registadas para os filtros selecionados.</td></tr>}
+    </tbody></table></div></section>}
+  </main>;
+}

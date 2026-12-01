@@ -8,7 +8,8 @@ export async function GET(req: NextRequest) {
  const user=await currentUser();
  if(!user || !['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(user.role)) return NextResponse.json({error:'Acesso negado'},{status:403});
  const session=await sessionContext();
- const globalAdmin=user.role==='SUPER_ADMIN'&&!session?.impersonator;
+ if(!session||session.user.id!==user.id) return NextResponse.json({error:'Sessão inválida'},{status:403});
+ const globalAdmin=user.role==='SUPER_ADMIN'&&!session.impersonator;
  const scope=globalAdmin?null:await currentClubScope(user.id);
  if(!globalAdmin&&!scope)return NextResponse.json({error:'Clube não autorizado'},{status:403});
  const role=scope?.role??user.role;
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
   history:published.flatMap(e=>e.scores.filter(s=>s.criterion===criterion).map(s=>({date:e.createdAt,score:s.score}))),
  }));
  const matchStats=await prisma.matchPlayerStat.findMany({
-  where:{athleteId,played:true,match:{status:'COMPLETED',...(scope?{clubId:scope.clubId}:{})}},
+  where:{athleteId,played:true,match:{status:'COMPLETED',...(scope?{clubId:scope.clubId,team:{clubId:scope.clubId,...(role==='COACH'?{coaches:{some:{userId:user.id}}}:{})}}:{})}},
   select:{minutes:true,goals:true,assists:true,rating:true,starter:true,match:{select:{id:true,kickoff:true,opponent:true,team:{select:{name:true,season:true}}}}},
   orderBy:{match:{kickoff:'desc'}}
  });

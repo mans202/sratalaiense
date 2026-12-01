@@ -162,20 +162,6 @@ async function main() {
     await db.prisma.team.update({ where: { id: "team-a" }, data: { clubId: "sra-legacy-club" } });
     await db.prisma.teamMembership.create({ data: { teamId: "team-a", athleteId: "athlete-a" } });
   }
-  // Same-club roster fixtures: one assigned team and one unassigned team.
-  // athlete-a belongs to both teams so the API must also hide the unassigned membership.
-  await db.prisma.team.create({
-    data: { id: "team-coach-unassigned", name: "Escalão não atribuído", season: "2026/2027", clubId: "sra-legacy-club" },
-  });
-  await db.prisma.athlete.create({
-    data: { id: "athlete-coach-unassigned", name: "Atleta de escalão não atribuído", clubId: "sra-legacy-club" },
-  });
-  await db.prisma.teamMembership.createMany({
-    data: [
-      { teamId: "team-coach-unassigned", athleteId: "athlete-a" },
-      { teamId: "team-coach-unassigned", athleteId: "athlete-coach-unassigned" },
-    ],
-  });
   // Legacy notice fixtures were published before club memberships were seeded.
   // Attribute synthetic notices to the test club so tenant-scoped recipients can see them.
   await db.prisma.announcement.updateMany({

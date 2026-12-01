@@ -215,14 +215,22 @@ model Match {
   opponent String @db.VarChar(120)
   opponentClubId String?
   opponentClub OpponentClub? @relation(fields: [opponentClubId], references: [id], onDelete: SetNull)
+  competitionRecord Competition? @relation(fields: [competitionId, clubId], references: [id, clubId], onDelete: Restrict)
+  roundRecord CompetitionRound? @relation(fields: [roundId, competitionId, clubId], references: [id, competitionId, clubId], onDelete: Restrict)
+  venueRecord Venue? @relation(fields: [venueId, clubId], references: [id, clubId], onDelete: Restrict)
   competition String? @db.VarChar(120)
+  competitionId String?
   round String? @db.VarChar(80)
+  roundId String?
   venue String? @db.VarChar(160)
+  venueId String?
   kickoff DateTime
   isHome Boolean @default(true)
   status MatchStatus @default(SCHEDULED)
   goalsFor Int?
   goalsAgainst Int?
+  ownGoalsFor Int @default(0)
+  durationMinutes Int?
   notes String? @db.Text
   materialChecklist Json?
   collectiveReport Json?
@@ -233,6 +241,63 @@ model Match {
   @@index([teamId,kickoff])
   @@index([opponentClubId])
   @@index([clubId])
+  @@index([competitionId,roundId])
+  @@index([venueId])
+}
+
+model Competition {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields:[clubId],references:[id],onDelete:Restrict)
+  name String @db.VarChar(160)
+  season String @db.VarChar(9)
+  category String? @db.VarChar(80)
+  format String? @db.VarChar(40)
+  gameFormat String? @db.VarChar(3)
+  durationMinutes Int?
+  startsAt DateTime? @db.Date
+  endsAt DateTime? @db.Date
+  isActive Boolean @default(true)
+  rounds CompetitionRound[]
+  matches Match[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([id,clubId])
+  @@unique([clubId,name,season])
+  @@index([clubId,isActive,season])
+}
+
+model CompetitionRound {
+  id String @id @default(cuid())
+  competitionId String
+  clubId String
+  competition Competition @relation(fields:[competitionId,clubId],references:[id,clubId],onDelete:Restrict)
+  number Int
+  name String @db.VarChar(100)
+  startsAt DateTime? @db.Date
+  endsAt DateTime? @db.Date
+  matches Match[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([id,competitionId,clubId])
+  @@unique([competitionId,number])
+  @@index([clubId,startsAt])
+}
+
+model Venue {
+  id String @id @default(cuid())
+  clubId String
+  club Club @relation(fields:[clubId],references:[id],onDelete:Restrict)
+  name String @db.VarChar(160)
+  address String? @db.VarChar(300)
+  latitude Float?
+  longitude Float?
+  notes String? @db.Text
+  matches Match[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([id,clubId])
+  @@index([clubId,name])
 }
 
 model MatchPlayerStat {
@@ -245,6 +310,7 @@ model MatchPlayerStat {
   starter Boolean @default(false)
   minutes Int @default(0)
   goals Int @default(0)
+  ownGoals Int @default(0)
   assists Int @default(0)
   rating Float?
   notes String? @db.Text
@@ -716,6 +782,8 @@ model Club {
   exercises Exercise[]
   trainingMethodology ClubTrainingMethodology?
   tacticalGameModels TacticalGameModel[]
+  competitions Competition[]
+  venues Venue[]
   coordinationEvents TechnicalCalendarEvent[]
   staffPayments StaffPayment[]
   equipmentDeliveries EquipmentDelivery[]

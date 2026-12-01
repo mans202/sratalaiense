@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { defaultPermission } from '../lib/club-permissions';
 
 test('coordinator has the expected club-management and technical permissions', () => {
@@ -44,4 +45,29 @@ test('administrative can view evaluations without coordinator write or publish p
   assert.equal(defaultPermission('ADMINISTRATIVE', 'EVALUATIONS', 'CREATE'), false);
   assert.equal(defaultPermission('ADMINISTRATIVE', 'EVALUATIONS', 'UPDATE'), false);
   assert.equal(defaultPermission('ADMINISTRATIVE', 'EVALUATIONS', 'PUBLISH'), false);
+});
+
+test('competition management reuses match permissions and excludes guardians', () => {
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'VIEW'), true);
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'CREATE'), true);
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'UPDATE'), true);
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), false);
+  assert.equal(defaultPermission('GUARDIAN', 'MATCHES', 'VIEW'), false);
+  assert.equal(defaultPermission('GUARDIAN', 'MATCHES', 'CREATE'), false);
+});
+
+
+test('athlete match history requires a matching authenticated session and scopes coaches to assigned teams', () => {
+  const source = readFileSync('app/api/athlete-history/route.ts', 'utf8');
+  assert.match(source, /if\(!session\|\|session\.user\.id!==user\.id\)/);
+  assert.match(source, /role==='COACH'\?\{coaches:\{some:\{userId:user\.id\}\}\}/);
+});
+
+test('coach athlete administration list is restricted to assigned team memberships', () => {
+  const source = readFileSync('app/api/admin/athletes/route.ts', 'utf8');
+  assert.match(source, /scope\.role==='COACH'\?\{memberships:\{some:\{team:\{coaches:\{some:\{userId:scope\.userId!\}\}\}\}\}\}/);
+  assert.match(source, /const scopedInclude=scope\.role==='COACH'/);
+  assert.match(source, /include:scopedInclude/);
+  assert.match(source, /const updateInclude=scope\.role==='COACH'/);
+  assert.match(source, /include:updateInclude/);
 });
