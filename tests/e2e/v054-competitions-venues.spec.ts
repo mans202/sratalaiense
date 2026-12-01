@@ -40,6 +40,8 @@ test.describe('v0.54 — competições, jornadas e recintos', () => {
     await expect(page.getByRole('heading', { name: 'Competições, jornadas e locais' })).toBeVisible();
     await page.getByLabel('Nome', { exact: true }).fill('Liga Distrital E2E');
     await page.getByLabel('Época').fill('2026/2027');
+    await page.getByLabel('Formato de jogo').selectOption('F7');
+    await page.getByLabel('Duração por defeito (minutos)').fill('60');
     await page.getByRole('button', { name: 'Criar competição' }).click();
     await expect(page.getByText('Liga Distrital E2E')).toBeVisible();
 
