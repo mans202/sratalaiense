@@ -58,6 +58,17 @@ jobs:
           if (pr.state !== 'open' || pr.merged) {
             throw new Error('PR #190 must remain open until the production migration is complete');
           }
+          const ciResponse = await fetch(base + '/actions/runs?branch=feat/v054-post-game-statistics&per_page=100', { headers });
+          if (!ciResponse.ok) throw new Error('Cannot verify CI for the exact release branch');
+          const ciData = await ciResponse.json();
+          const ciRun = (ciData.workflow_runs || []).find(run =>
+            run.name === 'CI — build, integration and responsive E2E' &&
+            run.event === 'workflow_dispatch' &&
+            run.head_sha === pr.head.sha
+          );
+          if (!ciRun || ciRun.status !== 'completed' || ciRun.conclusion !== 'success') {
+            throw new Error('Run the full CI workflow manually on the exact PR #190 head and require success before production migration');
+          }
           const baseCompareResponse = await fetch(base + '/compare/' + pr.base.sha + '...' + process.env.BACKUP_HEAD_SHA, { headers });
           if (!baseCompareResponse.ok) throw new Error('Cannot verify main changes since the production backup');
           const baseCompare = await baseCompareResponse.json();
