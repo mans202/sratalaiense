@@ -103,3 +103,35 @@ export function summarizeDashboardEvaluations(rows: readonly DashboardEvaluation
     average: scores.length ? Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 100) / 100 : null,
   };
 }
+
+
+export type DashboardPlayerStatLine = {
+  teamId: string;
+  athleteId: string;
+  name: string;
+  jerseyNumber: number | null;
+  minutes: number;
+  goals: number;
+  assists: number;
+};
+
+export function summarizeDashboardPlayerStats(rows: readonly DashboardPlayerStatLine[]) {
+  const grouped = new Map<string, {
+    teamId: string; athleteId: string; name: string; jerseyNumber: number | null;
+    minutes: number; goals: number; assists: number;
+  }>();
+  for (const row of rows) {
+    const key = `${row.teamId}:${row.athleteId}`;
+    const current = grouped.get(key) ?? {
+      teamId: row.teamId, athleteId: row.athleteId, name: row.name,
+      jerseyNumber: row.jerseyNumber, minutes: 0, goals: 0, assists: 0,
+    };
+    current.minutes += Math.max(0, row.minutes);
+    current.goals += Math.max(0, row.goals);
+    current.assists += Math.max(0, row.assists);
+    grouped.set(key, current);
+  }
+  return [...grouped.values()].sort((a, b) =>
+    b.goals - a.goals || b.assists - a.assists || b.minutes - a.minutes || a.name.localeCompare(b.name, 'pt-PT'),
+  );
+}
