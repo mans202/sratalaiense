@@ -14,6 +14,7 @@ type TeamDashboard = {
   trainings: { sessions: number; planned: number; completed: number; cancelled: number; recorded: number; attended: number; rate: number | null } | null;
   matches: { total: number; scheduled: number; completed: number; wins: number; draws: number; losses: number; goalsFor: number; goalsAgainst: number; goalDifference: number; winRate: number | null } | null;
   evaluations: { total: number; published: number; drafts: number; average: number | null } | null;
+  playerLeaders: { teamId: string; athleteId: string; name: string; jerseyNumber: number | null; minutes: number; goals: number; assists: number }[];
 };
 type Dashboard = {
   version: '0.56';
@@ -27,6 +28,7 @@ type Dashboard = {
   training: TeamDashboard['trainings'];
   attendanceTrend: { month: string; recorded: number; attended: number; rate: number | null }[];
   matches: TeamDashboard['matches'];
+  playerLeaders: TeamDashboard['playerLeaders'];
   teams: TeamDashboard[];
   recent: { id: string; athleteId: string; status: string; date: string }[];
 };
@@ -159,6 +161,16 @@ export default function DashboardPage() {
           </section>}
         </div>
 
+        {data.permissions.matches && <section className="dashboard-panel">
+          <div className="dashboard-panel-heading"><h2>Contribuição individual</h2><span className="dashboard-panel-meta">Minutos · golos · assistências</span></div>
+          {data.playerLeaders.length ? <div className="dashboard-table-scroll"><table className="dashboard-table">
+            <thead><tr><th>Atleta</th><th>Minutos</th><th>Golos</th><th>Assistências</th></tr></thead>
+            <tbody>{data.playerLeaders.map((item) => <tr key={item.teamId + ':' + item.athleteId}>
+              <td>{item.jerseyNumber ? '#' + item.jerseyNumber + ' ' : ''}{item.name}</td><td>{item.minutes}</td><td>{item.goals}</td><td>{item.assists}</td>
+            </tr>)}</tbody>
+          </table></div> : <p className="muted dashboard-empty">Ainda não existem estatísticas individuais de jogos concluídos.</p>}
+        </section>}
+
         {data.permissions.teams && <section className="dashboard-panel dashboard-team-panel">
           <div className="dashboard-panel-heading"><h2>Comparativo por escalão</h2><span className="dashboard-panel-meta">{data.teams.length} equipa(s)</span></div>
           {data.teams.length ? <div className="dashboard-team-list">
@@ -168,7 +180,7 @@ export default function DashboardPage() {
               {data.permissions.training && <div><strong>{rate(team.trainings?.rate)}</strong><span>Assiduidade</span></div>}
               {data.permissions.matches && <div><strong>{metric(team.matches?.completed)}</strong><span>Jogos</span></div>}
               {data.permissions.evaluations && <div><strong>{metric(team.evaluations?.published)}</strong><span>Avaliações</span></div>}
-              <Link href={'/admin/desporto?teamId=' + encodeURIComponent(team.id)} aria-label={'Abrir equipa ' + team.name}>Abrir equipa <span aria-hidden="true">↗</span></Link>
+              <Link href="/admin/desporto" aria-label={'Abrir gestão desportiva para ' + team.name}>Abrir gestão <span aria-hidden="true">↗</span></Link>
             </article>)}
           </div> : <p className="muted dashboard-empty">Não existem equipas neste âmbito.</p>}
         </section>}
