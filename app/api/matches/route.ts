@@ -36,11 +36,11 @@ async function resolveMatchReferences(data:any,team:{id:string;clubId:string|nul
  if(roundId&&!competitionId)throw Error('Uma jornada tem de pertencer a uma competição.');
  if((competitionId||roundId||venueId)&&!team.clubId)throw Error('A equipa tem de estar associada a um clube para usar competições e locais.');
  let competitionName=data.competition===undefined?(existing?.competition??null):data.competition,roundName=data.round===undefined?(existing?.round??null):data.round,venueName=data.venue===undefined?(existing?.venue??null):data.venue;
- let competitionDuration:number|null=null;
- if(competitionId){const item=await prisma.competition.findFirst({where:{id:competitionId,clubId:team.clubId!},select:{id:true,name:true,season:true,isActive:true,durationMinutes:true,gameFormat:true}});if(!item)throw Error('Competição não pertence ao clube da equipa.');if(!item.isActive&&competitionId!==existing?.competitionId)throw Error('A competição está arquivada e não pode receber novos jogos.');if(item.season!==team.season)throw Error('A competição tem de pertencer à época da equipa.');competitionName=item.name;competitionDuration=item.durationMinutes;}
+
+ if(competitionId){const item=await prisma.competition.findFirst({where:{id:competitionId,clubId:team.clubId!},select:{id:true,name:true,season:true,isActive:true}});if(!item)throw Error('Competição não pertence ao clube da equipa.');if(!item.isActive&&competitionId!==existing?.competitionId)throw Error('A competição está arquivada e não pode receber novos jogos.');if(item.season!==team.season)throw Error('A competição tem de pertencer à época da equipa.');competitionName=item.name;}
  if(roundId){const item=await prisma.competitionRound.findFirst({where:{id:roundId,competitionId,clubId:team.clubId!},select:{id:true,name:true}});if(!item)throw Error('Jornada não pertence à competição selecionada.');roundName=item.name;}
  if(venueId){const item=await prisma.venue.findFirst({where:{id:venueId,clubId:team.clubId!},select:{id:true,name:true}});if(!item)throw Error('Local não pertence ao clube da equipa.');venueName=item.name;}
- return {...data,competitionId,roundId,venueId,competition:competitionName,round:roundName,venue:venueName,durationMinutes:data.durationMinutes??existing?.durationMinutes??competitionDuration,ownGoalsFor:data.ownGoalsFor??existing?.ownGoalsFor??0,clubId:team.clubId};
+ return {...data,competitionId,roundId,venueId,competition:competitionName,round:roundName,venue:venueName,durationMinutes:data.durationMinutes??existing?.durationMinutes??null,ownGoalsFor:data.ownGoalsFor??existing?.ownGoalsFor??0,clubId:team.clubId};
 }
 export async function GET(req:NextRequest){
  const user=await currentUser();if(!user)return NextResponse.json({error:'Acesso negado'},{status:403});
