@@ -97,7 +97,8 @@ export async function PATCH(req:NextRequest){
   if(!old)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
   const p=parseProfile(b,true);const ids=p.guardianIds;
   if(ids&&(!old.clubId || !await guardianValid(ids,old.clubId)))return NextResponse.json({error:'Encarregado de educação não encontrado ou sem perfil GUARDIAN.'},{status:400});
-  const athlete=await prisma.athlete.update({where:{id},data:{name:p.name,birthDate:p.birthDate,licenseNumber:p.licenseNumber,biography:p.biography,jerseyNumber:p.jerseyNumber,photoDataUrl:p.photoDataUrl,...(ids?{guardians:{deleteMany:{},create:ids.map(userId=>({user:{connect:{id:userId}}}))}}:{})},include});
+  const updateInclude=scope.role==='COACH'?{...include,memberships:{where:{team:{coaches:{some:{userId:scope.userId!}}}},include:{team:true}}}:include;
+  const athlete=await prisma.athlete.update({where:{id},data:{name:p.name,birthDate:p.birthDate,licenseNumber:p.licenseNumber,biography:p.biography,jerseyNumber:p.jerseyNumber,photoDataUrl:p.photoDataUrl,...(ids?{guardians:{deleteMany:{},create:ids.map(userId=>({user:{connect:{id:userId}}}))}}:{})},include:updateInclude});
   return NextResponse.json({athlete});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400});}
 }
