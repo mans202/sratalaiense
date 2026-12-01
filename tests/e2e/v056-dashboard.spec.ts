@@ -13,6 +13,7 @@ test.describe('v0.56 — dashboard por escalão', () => {
           version: '0.56',
           filters: { selectedSeason: '', selectedTeamId: '', from: null, to: null },
           availableSeasons: ['2026/2027', '2025/2026'],
+          seasons: [{ season: '2026/2027', teams: 2, athletes: 24 }],
           availableTeams: [
             { id: 'team-a', name: 'Benjamins A', season: '2026/2027' },
             { id: 'team-b', name: 'Infantis A', season: '2026/2027' },
@@ -64,6 +65,7 @@ test.describe('v0.56 — dashboard por escalão', () => {
         version: '0.56',
         filters: { selectedSeason: '', selectedTeamId: '', from: null, to: null },
         availableSeasons: ['2026/2027'],
+        seasons: [{ season: '2026/2027', teams: 1, athletes: 12 }],
         availableTeams: [{ id: 'assigned-team', name: 'Infantis B', season: '2026/2027' }],
         scope: 'ASSIGNED_TEAMS',
         permissions: { teams: true, athletes: true, evaluations: true, training: true, matches: true, playerStats: true },
