@@ -48,6 +48,7 @@ jobs:
           [[ "$MIGRATION_HASH" =~ ^[0-9a-f]{64}$ ]]
           echo "rehearsal_sha=$REHEARSAL_SHA" >> "$GITHUB_OUTPUT"
           echo "migration_hash=$MIGRATION_HASH" >> "$GITHUB_OUTPUT"
+          export REHEARSAL_SHA BACKUP_HEAD_SHA
           node --input-type=module <<'JS'
           const headers = { authorization: 'Bearer ' + process.env.GH_TOKEN, accept: 'application/vnd.github+json' };
           const base = 'https://api.github.com/repos/mans202/sratalaiense';
