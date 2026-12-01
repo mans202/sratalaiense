@@ -81,7 +81,7 @@ jobs:
           if (backup.name !== 'SRA — encrypted PostgreSQL backups' ||
               backup.head_branch !== 'main' ||
               backup.event !== 'workflow_dispatch' || backup.status !== 'completed' || backup.conclusion !== 'success') {
-            throw new Error('Backup run must be a successful manual run from the exact v0.55 release branch');
+            throw new Error('Backup run must be a successful manual run from main with the exact rehearsed release recorded in its evidence');
           }
           const artifactData = await get('/actions/runs/' + process.env.BACKUP_RUN_ID + '/artifacts');
           const artifactName = 'sra-pg-encrypted-' + process.env.BACKUP_RUN_ID;
