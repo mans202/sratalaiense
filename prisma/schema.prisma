@@ -229,6 +229,8 @@ model Match {
   status MatchStatus @default(SCHEDULED)
   goalsFor Int?
   goalsAgainst Int?
+  ownGoalsFor Int @default(0)
+  durationMinutes Int?
   notes String? @db.Text
   materialChecklist Json?
   collectiveReport Json?
@@ -251,6 +253,8 @@ model Competition {
   season String @db.VarChar(9)
   category String? @db.VarChar(80)
   format String? @db.VarChar(40)
+  gameFormat String? @db.VarChar(3)
+  durationMinutes Int?
   startsAt DateTime? @db.Date
   endsAt DateTime? @db.Date
   isActive Boolean @default(true)
@@ -306,6 +310,7 @@ model MatchPlayerStat {
   starter Boolean @default(false)
   minutes Int @default(0)
   goals Int @default(0)
+  ownGoals Int @default(0)
   assists Int @default(0)
   rating Float?
   notes String? @db.Text
