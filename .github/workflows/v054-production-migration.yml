@@ -1,0 +1,136 @@
+name: SRA v0.54 protected production migration
+run-name: SRA v0.54 production migration — \${{ inputs.release_sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: "Exact merged main SHA for v0.54"
+        required: true
+        type: string
+      rehearsal_sha:
+        description: "Exact PR source SHA used for the successful isolated v0.54 rehearsal"
+        required: true
+        type: string
+      backup_run_id:
+        description: "Successful encrypted backup and isolated v0.54 rehearsal run ID"
+        required: true
+        type: string
+      backup_head_sha:
+        description: "Exact main SHA that produced the backup/rehearsal run"
+        required: true
+        type: string
+      confirmation:
+        description: "Type APPLY_V054_PRODUCTION"
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: sra-v054-production-migration
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: \${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V054_PRODUCTION' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: production-db
+    steps:
+      - name: Validate release, rehearsal and verified backup run
+        shell: bash
+        env:
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_SHA: \${{ inputs.release_sha }}
+          REHEARSAL_SHA: \${{ inputs.rehearsal_sha }}
+          BACKUP_RUN_ID: \${{ inputs.backup_run_id }}
+          BACKUP_HEAD_SHA: \${{ inputs.backup_head_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$REHEARSAL_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$BACKUP_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$BACKUP_RUN_ID" =~ ^[0-9]+$ ]]
+          test "$RELEASE_SHA" = "$GITHUB_SHA"
+          node --input-type=module <<'JS'
+          const headers = { authorization: 'Bearer ' + process.env.GH_TOKEN, accept: 'application/vnd.github+json' };
+          const base = 'https://api.github.com/repos/mans202/sratalaiense';
+          const releaseResponse = await fetch(base + '/pulls/190', { headers });
+          if (!releaseResponse.ok) throw new Error('PR #190 metadata unavailable');
+          const release = await releaseResponse.json();
+          if (!release.merged || release.merge_commit_sha !== process.env.RELEASE_SHA) {
+            throw new Error('The exact v0.54 release PR must be merged to this main SHA');
+          }
+          const runResponse = await fetch(base + '/actions/runs/' + process.env.BACKUP_RUN_ID, { headers });
+          if (!runResponse.ok) throw new Error('Verified v0.54 backup/rehearsal run unavailable');
+          const run = await runResponse.json();
+          if (run.event !== 'workflow_dispatch' || run.head_branch !== 'main' ||
+              run.head_sha !== process.env.BACKUP_HEAD_SHA || run.conclusion !== 'success' ||
+              run.path !== '.github/workflows/database-backup.yml') {
+            throw new Error('A matching successful main-branch backup/rehearsal run is required');
+          }
+          const artifactResponse = await fetch(base + '/actions/runs/' + process.env.BACKUP_RUN_ID + '/artifacts', { headers });
+          if (!artifactResponse.ok) throw new Error('Backup artifacts unavailable');
+          const artifacts = (await artifactResponse.json()).artifacts || [];
+          const artifactName = 'sra-pg-encrypted-' + process.env.BACKUP_RUN_ID;
+          if (!artifacts.some(item => item.name === artifactName && !item.expired && item.size_in_bytes > 0)) {
+            throw new Error('Required encrypted PostgreSQL recovery artifact missing or expired');
+          }
+          JS
+      - name: Check out exact merged production release
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: \${{ inputs.release_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out exact rehearsed source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: \${{ inputs.rehearsal_sha }}
+          path: rehearsal-source
+          persist-credentials: false
+      - name: Confirm production and rehearsed migration SQL are byte-identical
+        shell: bash
+        env:
+          BACKUP_HEAD_SHA: \${{ inputs.backup_head_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$BACKUP_HEAD_SHA" "$GITHUB_SHA"
+          cmp rehearsal-source/prisma/migrations/20261130141000_v054_competitions_venues/migration.sql prisma/migrations/20261130141000_v054_competitions_venues/migration.sql
+          sha256sum prisma/migrations/20261130141000_v054_competitions_venues/migration.sql
+      - name: Download encrypted recovery artifact from successful rehearsal
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: sra-pg-encrypted-\${{ inputs.backup_run_id }}
+          path: backup-evidence
+          repository: \${{ github.repository }}
+          run-id: \${{ inputs.backup_run_id }}
+          github-token: \${{ github.token }}
+      - name: Verify backup checksum, restore and exact v0.54 rehearsal marker
+        shell: bash
+        env:
+          REHEARSAL_SHA: \${{ inputs.rehearsal_sha }}
+        run: |
+          set -euo pipefail
+          test -s backup-evidence/sra.dump.gpg
+          test -s backup-evidence/RESTORE_VERIFIED.txt
+          (cd backup-evidence && sha256sum --check SHA256SUMS)
+          expected_hash="$(sha256sum prisma/migrations/20261130141000_v054_competitions_venues/migration.sql | awk '{print $1}')"
+          grep -Fx "reviewed_sha=$REHEARSAL_SHA" backup-evidence/V054_MIGRATION_REHEARSAL_VERIFIED.txt
+          grep -Fx "migration_sha256=$expected_hash" backup-evidence/V054_MIGRATION_REHEARSAL_VERIFIED.txt
+          grep -Fx "status=PASS" backup-evidence/V054_MIGRATION_REHEARSAL_VERIFIED.txt
+      - name: Install reviewed dependencies
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Apply exact reviewed v0.54 migration and verify production data
+        env:
+          DATABASE_URL: \${{ secrets.PRODUCTION_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" || { echo "::error::PRODUCTION_DATABASE_URL is missing in production-db"; exit 1; }
+          node scripts/migrate-v054-reviewed.cjs

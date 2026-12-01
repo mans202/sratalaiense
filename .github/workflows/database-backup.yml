@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       release_sha:
-        description: 'Exact reviewed 40-character release commit for isolated v0.39 rehearsal'
+        description: 'Exact reviewed 40-character release commit for the selected isolated migration rehearsal'
         type: string
         default: 'bd87378b9ed97e6e2df05db1ee77ef169c9bfb0e'
       rehearse_v039:
@@ -20,6 +20,10 @@ on:
         default: false
       rehearse_v053:
         description: 'Rehearse exact reviewed v0.53 Prisma migration on the isolated production restore only'
+        type: boolean
+        default: false
+      rehearse_v054:
+        description: 'Rehearse exact reviewed v0.54 Prisma migration on the isolated production restore only'
         type: boolean
         default: false
   schedule:
@@ -50,25 +54,25 @@ jobs:
           --health-retries 12
     steps:
       - name: Validate immutable rehearsal SHA
-        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true
+        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true
         shell: bash
         env:
           REVIEWED_SHA: ${{ inputs.release_sha }}
         run: '[[ "$REVIEWED_SHA" =~ ^[0-9a-f]{40}$ ]]'
       - id: reviewed_source
         name: Checkout immutable reviewed rehearsal source
-        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true
+        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ inputs.release_sha }}
           persist-credentials: false
       - name: Set up reviewed Node runtime without production credentials
-        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true
+        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - name: Install reviewed dependencies without production credentials
-        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true
+        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true
         env:
           DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
         run: npm ci --no-audit --no-fund
@@ -230,7 +234,7 @@ jobs:
           test "$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM \"_prisma_migrations\" WHERE migration_name='20261122120000_v052_tactical_game_models' AND finished_at IS NOT NULL AND rolled_back_at IS NULL;")" = "1"
           printf 'Exact v0.52 migration deployed successfully on isolated PostgreSQL 17 restore from backup. Table, index, Club FK and Prisma migration ledger verified.\\n' > backup/V052_MIGRATION_REHEARSAL_VERIFIED.txt
       - name: Rehearse exact v0.53 Prisma migration on isolated restored production copy
-        if: inputs.rehearse_v053 == true
+        if: inputs.rehearse_v053 == true || inputs.rehearse_v054 == true
         env:
           DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
           REVIEWED_SHA: ${{ inputs.release_sha }}
@@ -272,6 +276,17 @@ jobs:
           SRA_V053_VERIFY
           test "$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM \"_prisma_migrations\" WHERE migration_name='20261123130000_v053_match_strategy' AND finished_at IS NOT NULL AND rolled_back_at IS NULL;")" = "1"
           printf 'Exact v0.53 migration deployed successfully on isolated PostgreSQL 17 restore. Match.strategy exists as JSONB and Prisma migration ledger is verified.\\n' > backup/V053_MIGRATION_REHEARSAL_VERIFIED.txt
+      - name: Rehearse exact v0.54 Prisma migration on isolated restored production copy
+        if: inputs.rehearse_v054 == true
+        env:
+          DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
+          REVIEWED_SHA: ${{ inputs.release_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${#REVIEWED_SHA}" -eq 40
+          node scripts/migrate-v054-reviewed.cjs | tee backup/V054_MIGRATION_REHEARSAL_VERIFIED.txt
+          printf 'reviewed_sha=%s\\n' "$REVIEWED_SHA" >> backup/V054_MIGRATION_REHEARSAL_VERIFIED.txt
       - name: Upload encrypted recovery artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
