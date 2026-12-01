@@ -9,12 +9,17 @@ import {
   summarizeDashboardAttendance,
   summarizeDashboardEvaluations,
   summarizeDashboardMatches,
+  summarizeDashboardPlayerStats,
 } from '../../../lib/dashboard-analytics';
 
 function dateRange(req: NextRequest) {
   const fromValue = req.nextUrl.searchParams.get('from') || '';
   const toValue = req.nextUrl.searchParams.get('to') || '';
-  const valid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`));
+  const valid = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  };
   if ((fromValue && !valid(fromValue)) || (toValue && !valid(toValue))) return { error: 'Intervalo de datas inválido.' } as const;
   const from = fromValue ? new Date(`${fromValue}T00:00:00.000Z`) : null;
   const to = toValue ? new Date(`${toValue}T00:00:00.000Z`) : null;
@@ -73,7 +78,8 @@ export async function GET(req: NextRequest) {
     orderBy: [{ season: 'desc' }, { name: 'asc' }],
   }),
   ]);
-  if (teamId && !canViewTeams) return NextResponse.json({ error: 'Sem permissão para filtrar por equipa.' }, { status: 403 });\n  if (teamId && teams.length === 0)
+  if (teamId && !canViewTeams) return NextResponse.json({ error: 'Sem permissão para filtrar por equipa.' }, { status: 403 });
+  if (teamId && teams.length === 0)
     return NextResponse.json({ error: 'Equipa não autorizada.' }, { status: 403 });
 
   const availableSeasons = await prisma.team.findMany({
@@ -119,11 +125,26 @@ export async function GET(req: NextRequest) {
         take: 3000,
       })
       : Promise.resolve([]),
+    canViewMatches && canViewAthletes && teamIds.length
+      ? prisma.matchPlayerStat.findMany({
+        where: {
+          played: true,
+          ...(scope ? { athlete: { clubId: scope.clubId } } : {}),
+          match: { teamId: { in: teamIds }, status: 'COMPLETED', ...(scope ? { clubId: scope.clubId } : {}), ...(dateFilter ? { kickoff: dateFilter } : {}) },
+        },
+        select: { minutes: true, goals: true, assists: true, athleteId: true, match: { select: { teamId: true } }, athlete: { select: { name: true, jerseyNumber: true } } },
+        take: 6000,
+      })
+      : Promise.resolve([]),
   ]);
 
   const evaluationSummary = summarizeDashboardEvaluations(evaluations);
   const trainingSummary = summarizeDashboardAttendance(trainingSessions);
-  const matchSummary = summarizeDashboardMatches(matches);\n  const playerStats = summarizeDashboardPlayerStats(playerStatRows.map((row) => ({\n    teamId: row.match.teamId, athleteId: row.athleteId, name: row.athlete.name,\n    jerseyNumber: row.athlete.jerseyNumber, minutes: row.minutes, goals: row.goals, assists: row.assists,\n  })));
+  const matchSummary = summarizeDashboardMatches(matches);
+  const playerStats = summarizeDashboardPlayerStats(playerStatRows.map((row) => ({
+    teamId: row.match.teamId, athleteId: row.athleteId, name: row.athlete.name,
+    jerseyNumber: row.athlete.jerseyNumber, minutes: row.minutes, goals: row.goals, assists: row.assists,
+  })));
   const visibleTeams = canViewTeams ? teams : [];
   const coachCount = canViewTeams ? new Set(teams.flatMap((team) => team.coaches.map((coach) => coach.userId))).size : 0;
   const seasons = [...new Set(visibleTeams.map((team) => team.season))].sort().reverse().map((value) => ({
@@ -142,7 +163,8 @@ export async function GET(req: NextRequest) {
       athletes: canViewAthletes ? new Set(team.members.filter((member) => member.athlete.isActive).map((member) => member.athleteId)).size : null,
       trainings: canViewTraining ? summarizeDashboardAttendance(teamTraining) : null,
       matches: canViewMatches ? summarizeDashboardMatches(teamMatches) : null,
-      evaluations: canViewEvaluations ? summarizeDashboardEvaluations(teamEvaluations) : null,\n      playerLeaders: canViewMatches && canViewAthletes ? playerStats.filter((item) => item.teamId === team.id).slice(0, 5) : [],
+      evaluations: canViewEvaluations ? summarizeDashboardEvaluations(teamEvaluations) : null,
+      playerLeaders: canViewMatches && canViewAthletes ? playerStats.filter((item) => item.teamId === team.id).slice(0, 5) : [],
     };
   });
   const recent = evaluations.slice(0, 8).map((evaluation) => ({
@@ -168,6 +190,7 @@ export async function GET(req: NextRequest) {
     training: canViewTraining ? trainingSummary : null,
     attendanceTrend: canViewTraining ? monthlyDashboardAttendance(trainingSessions) : [],
     matches: canViewMatches ? matchSummary : null,
+    playerLeaders: canViewMatches && canViewAthletes ? playerStats.slice(0, 8) : [],
     teams: teamSummaries,
     recent: canViewEvaluations ? recent : [],
   });
