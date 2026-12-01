@@ -176,6 +176,7 @@ export async function GET(req: NextRequest) {
     version: '0.56',
     filters: { selectedSeason: season, selectedTeamId: teamId, from: dates.from, to: dates.to },
     availableSeasons: availableSeasons.map((item) => item.season),
+    seasons,
     availableTeams: canViewTeams ? availableTeams.map(({ id, name, season: teamSeason }) => ({ id, name, season: teamSeason })) : [],
     scope: globalAdmin ? 'GLOBAL' : isAdmin ? 'CLUB' : 'ASSIGNED_TEAMS',
     permissions: { teams: canViewTeams, athletes: canViewAthletes, evaluations: canViewEvaluations, training: canViewTraining, matches: canViewMatches, playerStats: canViewMatches && canViewAthletes },
