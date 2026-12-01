@@ -142,7 +142,7 @@ export async function GET(req: NextRequest) {
       athletes: canViewAthletes ? new Set(team.members.filter((member) => member.athlete.isActive).map((member) => member.athleteId)).size : null,
       trainings: canViewTraining ? summarizeDashboardAttendance(teamTraining) : null,
       matches: canViewMatches ? summarizeDashboardMatches(teamMatches) : null,
-      evaluations: canViewEvaluations ? summarizeDashboardEvaluations(teamEvaluations) : null,\n      playerLeaders: canViewMatches ? playerStats.filter((item) => item.teamId === team.id).slice(0, 5) : [],
+      evaluations: canViewEvaluations ? summarizeDashboardEvaluations(teamEvaluations) : null,\n      playerLeaders: canViewMatches && canViewAthletes ? playerStats.filter((item) => item.teamId === team.id).slice(0, 5) : [],
     };
   });
   const recent = evaluations.slice(0, 8).map((evaluation) => ({
@@ -155,7 +155,7 @@ export async function GET(req: NextRequest) {
     availableSeasons: availableSeasons.map((item) => item.season),
     availableTeams: canViewTeams ? availableTeams.map(({ id, name, season: teamSeason }) => ({ id, name, season: teamSeason })) : [],
     scope: globalAdmin ? 'GLOBAL' : isAdmin ? 'CLUB' : 'ASSIGNED_TEAMS',
-    permissions: { teams: canViewTeams, athletes: canViewAthletes, evaluations: canViewEvaluations, training: canViewTraining, matches: canViewMatches },
+    permissions: { teams: canViewTeams, athletes: canViewAthletes, evaluations: canViewEvaluations, training: canViewTraining, matches: canViewMatches, playerStats: canViewMatches && canViewAthletes },
     counts: {
       teams: canViewTeams ? visibleTeams.length : null,
       athletes: canViewAthletes ? activeAthletes : null,
