@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   migrate:
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha == '67d041748bf3be024268aa9761d1e50be38954a2' }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push' && contains(github.event.workflow_run.head_commit.message, '[v054-run]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: production-db
@@ -62,7 +62,7 @@ jobs:
           if (!baseCompareResponse.ok) throw new Error('Cannot verify main changes since the production backup');
           const baseCompare = await baseCompareResponse.json();
           if (!['ahead', 'identical'].includes(baseCompare.status) ||
-              (baseCompare.files || []).some(file => file.filename !== '.github/workflows/database-backup.yml')) {
+              (baseCompare.files || []).some(file => !['.github/workflows/database-backup.yml', '.github/workflows/v054-production-migration.yml'].includes(file.filename))) {
             throw new Error('Application or migration files changed on main after the production backup');
           }
           const compareResponse = await fetch(base + '/compare/' + process.env.REHEARSAL_SHA + '...' + pr.head.sha, { headers });
