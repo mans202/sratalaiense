@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   migrate:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/v055-athletes-callups-evaluations'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: production-db
@@ -79,8 +79,7 @@ jobs:
           }
           const backup = await get('/actions/runs/' + process.env.BACKUP_RUN_ID);
           if (backup.name !== 'SRA — encrypted PostgreSQL backups' ||
-              backup.head_branch !== 'feat/v055-athletes-callups-evaluations' ||
-              backup.head_sha !== process.env.RELEASE_SHA ||
+              backup.head_branch !== 'main' ||
               backup.event !== 'workflow_dispatch' || backup.status !== 'completed' || backup.conclusion !== 'success') {
             throw new Error('Backup run must be a successful manual run from the exact v0.55 release branch');
           }
@@ -93,7 +92,7 @@ jobs:
           const baseSha = (restoreText.match(/^Base SHA: ([0-9a-f]{40})$/m) || [])[1];
           const releaseSha = (restoreText.match(/^Release SHA: ([0-9a-f]{40})$/m) || [])[1];
           if (!restoreText.includes('Source commit: ' + backup.head_sha + '\n') ||
-              releaseSha !== process.env.RELEASE_SHA || !baseSha) {
+              releaseSha !== process.env.RELEASE_SHA || !baseSha || backup.head_sha !== baseSha) {
             throw new Error('Backup restore evidence does not match the exact release/base SHAs');
           }
           const main = await get('/branches/main');
