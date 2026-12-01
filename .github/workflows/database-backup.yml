@@ -6,7 +6,7 @@ on:
       release_sha:
         description: 'Exact reviewed 40-character release commit for the selected isolated migration rehearsal'
         type: string
-        default: 'd802d3ee6a41106b40d50f7771a89cab0e75a5f3'
+        default: '3b04722981dae853a0e4217a7c0933329f1f3a47'
       rehearse_v039:
         description: 'Rehearse reviewed v0.39 bd87378 on an isolated production restore only'
         type: boolean
@@ -66,14 +66,14 @@ jobs:
         if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true || github.event_name == 'push'
         shell: bash
         env:
-          REVIEWED_SHA: ${{ inputs.release_sha || 'd802d3ee6a41106b40d50f7771a89cab0e75a5f3' }}
+          REVIEWED_SHA: ${{ inputs.release_sha || '3b04722981dae853a0e4217a7c0933329f1f3a47' }}
         run: '[[ "$REVIEWED_SHA" =~ ^[0-9a-f]{40}$ ]]'
       - id: reviewed_source
         name: Checkout immutable reviewed rehearsal source
         if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true || github.event_name == 'push'
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.release_sha || 'd802d3ee6a41106b40d50f7771a89cab0e75a5f3' }}
+          ref: ${{ inputs.release_sha || '3b04722981dae853a0e4217a7c0933329f1f3a47' }}
           persist-credentials: false
       - name: Set up reviewed Node runtime without production credentials
         if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true || github.event_name == 'push'
@@ -137,7 +137,7 @@ jobs:
       - name: Rehearse v0.39 on isolated restored production copy
         if: inputs.rehearse_v039 == true
         env:
-          REVIEWED_SHA: ${{ inputs.release_sha || 'd802d3ee6a41106b40d50f7771a89cab0e75a5f3' }}
+          REVIEWED_SHA: ${{ inputs.release_sha || '3b04722981dae853a0e4217a7c0933329f1f3a47' }}
         shell: bash
         run: |
           export GITHUB_SHA="$REVIEWED_SHA"
@@ -206,7 +206,7 @@ jobs:
         if: inputs.rehearse_v052 == true
         env:
           DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
-          REVIEWED_SHA: ${{ inputs.release_sha || 'd802d3ee6a41106b40d50f7771a89cab0e75a5f3' }}
+          REVIEWED_SHA: ${{ inputs.release_sha || '3b04722981dae853a0e4217a7c0933329f1f3a47' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -246,7 +246,7 @@ jobs:
         if: inputs.rehearse_v053 == true
         env:
           DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
-          REVIEWED_SHA: ${{ inputs.release_sha || 'd802d3ee6a41106b40d50f7771a89cab0e75a5f3' }}
+          REVIEWED_SHA: ${{ inputs.release_sha || '3b04722981dae853a0e4217a7c0933329f1f3a47' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -289,7 +289,7 @@ jobs:
         if: inputs.rehearse_v054 == true || github.event_name == 'push'
         env:
           DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
-          REVIEWED_SHA: ${{ inputs.release_sha || 'd802d3ee6a41106b40d50f7771a89cab0e75a5f3' }}
+          REVIEWED_SHA: ${{ inputs.release_sha || '3b04722981dae853a0e4217a7c0933329f1f3a47' }}
         shell: bash
         run: |
           set -euo pipefail
