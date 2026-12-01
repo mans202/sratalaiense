@@ -11,6 +11,13 @@ const statisticsPage = readFileSync('app/estatisticas/page.tsx', 'utf8');
 const page = readFileSync('app/competicoes/page.tsx', 'utf8');
 const matchesPage = readFileSync('app/jogos/page.tsx', 'utf8');
 
+test('competition records persist canonical game format and default duration', () => {
+  assert.match(schema, /gameFormat String\? @db\.VarChar\(3\)/);
+  assert.match(schema, /durationMinutes Int\?/);
+  assert.match(competitionsApi, /Formato de jogo obrigatório/);
+  assert.match(competitionsApi, /A duração por defeito deve estar entre 1 e 150 minutos/);
+});
+
 test('competition, round and venue records are club-owned and match references are tenant-scoped', () => {
   assert.match(schema, /model Competition \{/);
   assert.match(schema, /@@unique\(\[clubId,name,season\]\)/);
@@ -59,6 +66,15 @@ test('competition administration provides rounds, coordinate map preview and att
   assert.match(page, /© OpenStreetMap contributors/);
   assert.match(matchesPage, /Competição registada/);
   assert.match(matchesPage, /Recinto registado/);
+});
+
+test('match rules enforce duration, starter limits and separate own goals', () => {
+  assert.match(matchesApi, /maxStartersForGameFormat/);
+  assert.match(matchesApi, /durationMinutes:effectiveDuration/);
+  assert.match(matchesApi, /Os golos próprios dos atletas não podem exceder os golos sofridos/);
+  assert.match(matchesApi, /matchData\.ownGoalsFor/);
+  assert.match(schema, /ownGoals Int @default\(0\)/);
+  assert.match(schema, /ownGoalsFor Int @default\(0\)/);
 });
 
 test('match participation reads and writes remain constrained to the active club', () => {
