@@ -39,9 +39,13 @@ function parseCompetition(body: any) {
   const category = typeof body.category === 'string' ? body.category.trim() : '';
   const format = typeof body.format === 'string' ? body.format.trim() : '';
   if (category.length > 80 || format.length > 40) throw new Error('Categoria ou formato demasiado longo.');
+  const gameFormat = typeof body.gameFormat === 'string' ? body.gameFormat : '';
+  if (gameFormat && !['F11', 'F7', 'F5'].includes(gameFormat)) throw new Error('Formato de jogo inválido. Escolhe F11, F7 ou F5.');
+  const durationMinutes = body.durationMinutes === null || body.durationMinutes === undefined || body.durationMinutes === '' ? null : Number(body.durationMinutes);
+  if (durationMinutes !== null && (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 150)) throw new Error('A duração deve estar entre 1 e 150 minutos.');
   const startsAt = parseDate(body.startsAt), endsAt = parseDate(body.endsAt);
   if (startsAt && endsAt && startsAt > endsAt) throw new Error('A data de início não pode ser posterior à data de fim.');
-  return { name, season, category: category || null, format: format || null, startsAt, endsAt };
+  return { name, season, category: category || null, format: format || null, gameFormat: gameFormat || null, durationMinutes, startsAt, endsAt };
 }
 async function authorizedWrite(req: NextRequest) {
   if (!financeOriginAllowed(req)) return NextResponse.json({ error: 'Origem não autorizada' }, { status: 403 });
