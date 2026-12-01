@@ -60,6 +60,8 @@ export async function createTestDatabase() {
   await client.query(await readFile('prisma/migrations/20261123130000_v053_match_strategy/migration.sql', 'utf8'));
   // v0.54 competition and venue relations must exist before Match reads in E2E.
   await client.query(await readFile('prisma/migrations/20261130141000_v054_competitions_venues/migration.sql', 'utf8'));
+  // v0.54 match rules add competition format, inherited duration and separate own-goal fields.
+  await client.query(await readFile('prisma/migrations/20261201180000_v054_match_rules/migration.sql', 'utf8'));
   const migrationSnapshot = await client.query(
     `SELECT a.title,a.body,a.status,a."publishedAt",n."readAt",to_char(a."publishedAt",'YYYY-MM-DD HH24:MI') AS published_civil,to_char(n."readAt",'YYYY-MM-DD HH24:MI') AS read_civil,(SELECT count(*) FROM "EmailDelivery") AS emails FROM "Announcement" a JOIN "Notification" n ON n."announcementId"=a.id WHERE a.id='legacy-notice'`,
   );
