@@ -135,3 +135,25 @@ export function summarizeDashboardPlayerStats(rows: readonly DashboardPlayerStat
     b.goals - a.goals || b.assists - a.assists || b.minutes - a.minutes || a.name.localeCompare(b.name, 'pt-PT'),
   );
 }
+
+
+export function monthlyDashboardEvaluations(rows: readonly DashboardEvaluationRow[]) {
+  const months = new Map<string, { evaluations: number; scores: number[] }>();
+  for (const row of rows) {
+    if (row.status !== 'PUBLISHED') continue;
+    const month = row.createdAt.toISOString().slice(0, 7);
+    const current = months.get(month) ?? { evaluations: 0, scores: [] };
+    current.evaluations += 1;
+    for (const item of row.scores) {
+      if (Number.isFinite(item.score) && item.score >= 0 && item.score <= 5) current.scores.push(item.score);
+    }
+    months.set(month, current);
+  }
+  return [...months.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, value]) => ({
+    month,
+    evaluations: value.evaluations,
+    average: value.scores.length
+      ? Math.round((value.scores.reduce((sum, score) => sum + score, 0) / value.scores.length) * 100) / 100
+      : null,
+  }));
+}
