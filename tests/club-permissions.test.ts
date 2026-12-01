@@ -68,4 +68,6 @@ test('coach athlete administration list is restricted to assigned team membershi
   assert.match(source, /scope\.role==='COACH'\?\{memberships:\{some:\{team:\{coaches:\{some:\{userId:scope\.userId!\}\}\}\}\}\}/);
   assert.match(source, /const scopedInclude=scope\.role==='COACH'/);
   assert.match(source, /include:scopedInclude/);
+  assert.match(source, /const updateInclude=scope\.role==='COACH'/);
+  assert.match(source, /include:updateInclude/);
 });
