@@ -62,6 +62,11 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     steps:
+      - name: Set up reviewed Node runtime without production credentials
+        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true || inputs.rehearse_v055 == true
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
       - name: Validate immutable rehearsal SHA
         if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true || inputs.rehearse_v055 == true
         shell: bash
@@ -85,11 +90,6 @@ jobs:
         with:
           ref: ${{ inputs.release_sha || '84a8b8cc60ac65504b7bd3a8d5dea745490d60a7' }}
           persist-credentials: false
-      - name: Set up reviewed Node runtime without production credentials
-        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true || inputs.rehearse_v055 == true
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24'
       - name: Install reviewed dependencies without production credentials
         if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true || inputs.rehearse_v055 == true
         env:
