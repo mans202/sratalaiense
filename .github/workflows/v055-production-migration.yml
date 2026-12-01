@@ -1,0 +1,155 @@
+name: SRA v0.55 protected production migration
+run-name: SRA v0.55 production migration after verified isolated rehearsal
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: 'Exact PR #196 head SHA that passed focused CI and isolated rehearsal'
+        type: string
+        required: true
+      backup_run_id:
+        description: 'Successful database-backup.yml workflow run ID containing the v0.55 restore/rehearsal evidence'
+        type: string
+        required: true
+      confirmation:
+        description: 'Type APPLY_V055_PRODUCTION to authorize the protected migration job'
+        type: string
+        required: true
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+concurrency:
+  group: sra-v055-production-migration
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/v055-athletes-callups-evaluations'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production-db
+    steps:
+      - name: Validate explicit release confirmation
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$BACKUP_RUN_ID" =~ ^[0-9]+$ ]]
+          test "$CONFIRMATION" = "APPLY_V055_PRODUCTION"
+      - name: Download encrypted backup and isolated rehearsal evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: sra-pg-encrypted-${{ inputs.backup_run_id }}
+          path: backup-evidence
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.backup_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify backup, exact rehearsal, PR head and focused CI
+        id: evidence
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
+        run: |
+          set -euo pipefail
+          test -s backup-evidence/sra.dump.gpg
+          test -s backup-evidence/RESTORE_VERIFIED.txt
+          test -s backup-evidence/V055_MIGRATION_REHEARSAL_VERIFIED.txt
+          (cd backup-evidence && sha256sum --check SHA256SUMS)
+          grep -Fx "Run: $BACKUP_RUN_ID" backup-evidence/RESTORE_VERIFIED.txt
+          grep -Fx "status=PASS" backup-evidence/V055_MIGRATION_REHEARSAL_VERIFIED.txt
+          REHEARSAL_SHA="$(sed -n 's/^reviewed_sha=//p' backup-evidence/V055_MIGRATION_REHEARSAL_VERIFIED.txt | tail -n 1)"
+          MIGRATION_HASH="$(sed -n 's/^migration_sha256=//p' backup-evidence/V055_MIGRATION_REHEARSAL_VERIFIED.txt | tail -n 1)"
+          [[ "$REHEARSAL_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$MIGRATION_HASH" =~ ^[0-9a-f]{64}$ ]]
+          test "$REHEARSAL_SHA" = "$RELEASE_SHA"
+          export REHEARSAL_SHA BACKUP_RUN_ID RELEASE_SHA MIGRATION_HASH
+          node --input-type=module <<'JS'
+          const headers = { authorization: 'Bearer ' + process.env.GH_TOKEN, accept: 'application/vnd.github+json' };
+          const base = 'https://api.github.com/repos/mans202/sratalaiense';
+          async function get(path) {
+            const response = await fetch(base + path, { headers });
+            if (!response.ok) throw new Error('GitHub API verification failed for ' + path + ': ' + response.status);
+            return response.json();
+          }
+          const backup = await get('/actions/runs/' + process.env.BACKUP_RUN_ID);
+          if (backup.name !== 'SRA — encrypted PostgreSQL backups' ||
+              backup.head_branch !== 'feat/v055-athletes-callups-evaluations' ||
+              backup.head_sha !== process.env.RELEASE_SHA ||
+              backup.event !== 'workflow_dispatch' || backup.status !== 'completed' || backup.conclusion !== 'success') {
+            throw new Error('Backup run must be a successful manual run from the exact v0.55 release branch');
+          }
+          const artifactData = await get('/actions/runs/' + process.env.BACKUP_RUN_ID + '/artifacts');
+          const artifactName = 'sra-pg-encrypted-' + process.env.BACKUP_RUN_ID;
+          if (!(artifactData.artifacts || []).some(a => a.name === artifactName && !a.expired)) {
+            throw new Error('Verified encrypted backup artifact is missing or expired');
+          }
+          const restoreText = await (await import('node:fs/promises')).readFile('backup-evidence/RESTORE_VERIFIED.txt', 'utf8');
+          const baseSha = (restoreText.match(/^Base SHA: ([0-9a-f]{40})$/m) || [])[1];
+          const releaseSha = (restoreText.match(/^Release SHA: ([0-9a-f]{40})$/m) || [])[1];
+          if (!restoreText.includes('Source commit: ' + backup.head_sha + '\n') ||
+              releaseSha !== process.env.RELEASE_SHA || !baseSha) {
+            throw new Error('Backup restore evidence does not match the exact release/base SHAs');
+          }
+          const main = await get('/branches/main');
+          if (main.commit.sha !== baseSha) {
+            throw new Error('main changed after the backup/rehearsal; create a fresh backup and rehearsal');
+          }
+          const pr = await get('/pulls/196');
+          if (pr.state !== 'open' || pr.merged || pr.head.ref !== 'feat/v055-athletes-callups-evaluations' ||
+              pr.head.sha !== process.env.RELEASE_SHA || pr.base.sha !== baseSha) {
+            throw new Error('PR #196 must remain open on the exact rehearsed head SHA and base SHA');
+          }
+          const runs = await get('/actions/runs?head_sha=' + process.env.RELEASE_SHA + '&per_page=100');
+          const ci = (runs.workflow_runs || []).find(r =>
+            r.name === 'CI — focused release verification' && r.event === 'pull_request' &&
+            r.head_sha === process.env.RELEASE_SHA && r.status === 'completed' && r.conclusion === 'success'
+          );
+          if (!ci) throw new Error('Focused CI has not passed on the exact rehearsed PR head SHA');
+          const fs = await import('node:fs/promises');
+          await fs.appendFile(process.env.GITHUB_OUTPUT,
+            'release_sha=' + process.env.RELEASE_SHA + '\n' +
+            'migration_hash=' + process.env.MIGRATION_HASH + '\n' +
+            'backup_head_sha=' + backup.head_sha + '\n');
+          JS
+      - name: Check out the exact rehearsed release source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ steps.evidence.outputs.release_sha }}
+          path: release-source
+          persist-credentials: false
+      - name: Confirm migration checksum matches the isolated rehearsal
+        working-directory: release-source
+        shell: bash
+        env:
+          EXPECTED_HASH: ${{ steps.evidence.outputs.migration_hash }}
+        run: |
+          set -euo pipefail
+          ACTUAL_HASH="$(sha256sum prisma/migrations/20261201190000_v055_sports_audit_callup_origin/migration.sql | awk '{print $1}')"
+          test "$ACTUAL_HASH" = "$EXPECTED_HASH"
+      - name: Set up reviewed Node runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: release-source/package-lock.json
+      - name: Install reviewed dependencies
+        working-directory: release-source
+        run: npm ci --no-audit --no-fund
+      - name: Apply exact reviewed v0.55 migration and verify production data
+        working-directory: release-source
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          REVIEWED_SHA: ${{ steps.evidence.outputs.release_sha }}
+          MODE: apply
+          PGOPTIONS: "-c lock_timeout=10000 -c statement_timeout=120000"
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" || { echo "::error::PRODUCTION_DATABASE_URL is missing in production-db"; exit 1; }
+          node scripts/migrate-v055-reviewed.cjs
