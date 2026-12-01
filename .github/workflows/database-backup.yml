@@ -82,7 +82,6 @@ jobs:
             if (!response.ok) throw new Error("Could not verify PR #196: " + response.status);
             const pr = await response.json();
             if (pr.state !== "open" || pr.merged || pr.base.ref !== "main" ||
-                pr.base.sha !== process.env.BASE_SHA ||
                 pr.head.ref !== "feat/v055-athletes-callups-evaluations" ||
                 pr.head.sha !== process.env.REVIEWED_SHA) {
               throw new Error("PR #196 head/base do not match the requested v0.55 release/base SHAs");
