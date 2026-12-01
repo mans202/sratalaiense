@@ -27,6 +27,7 @@ type Dashboard = {
   average: number | null;
   training: TeamDashboard['trainings'];
   attendanceTrend: { month: string; recorded: number; attended: number; rate: number | null }[];
+  evaluationTrend: { month: string; evaluations: number; average: number | null }[];
   matches: TeamDashboard['matches'];
   playerLeaders: TeamDashboard['playerLeaders'];
   teams: TeamDashboard[];
@@ -161,6 +162,17 @@ export default function DashboardPage() {
           </section>}
         </div>
 
+        {data.permissions.evaluations && <section className="dashboard-panel" aria-labelledby="evaluation-trend-title">
+          <div className="dashboard-panel-heading"><h2 id="evaluation-trend-title">Evolução das avaliações</h2><span className="dashboard-panel-meta">Média dos critérios publicados · escala 0–5</span></div>
+          {data.evaluationTrend.length ? <div className="dashboard-bars" role="img" aria-label={'Média mensal das avaliações: ' + data.evaluationTrend.map((item) => `${formatMonth(item.month)} ${item.average === null ? 'sem dados' : item.average.toLocaleString('pt-PT') + ' em 5'}`).join(', ')}>
+            {data.evaluationTrend.map((item) => <div className="dashboard-bar-item" key={item.month}>
+              <span className="dashboard-bar-value">{item.average === null ? '—' : item.average.toLocaleString('pt-PT', { maximumFractionDigits: 1 })}</span>
+              <div className="dashboard-bar-track"><span style={{ height: `${Math.max(0, Math.min(100, (item.average ?? 0) / 5 * 100))}%` }} /></div>
+              <span className="dashboard-bar-label">{formatMonth(item.month)}</span>
+            </div>)}
+          </div> : <p className="muted dashboard-empty">Ainda não existem avaliações publicadas neste período.</p>}
+        </section>}
+
         {data.permissions.playerStats && <section className="dashboard-panel">
           <div className="dashboard-panel-heading"><h2>Contribuição individual</h2><span className="dashboard-panel-meta">Minutos · golos · assistências</span></div>
           {data.playerLeaders.length ? <div className="dashboard-table-scroll"><table className="dashboard-table">
@@ -185,7 +197,7 @@ export default function DashboardPage() {
           </div> : <p className="muted dashboard-empty">Não existem equipas neste âmbito.</p>}
         </section>}
 
-        {data.permissions.evaluations && <section className="dashboard-panel">
+        {data.permissions.evaluations && data.permissions.athletes && <section className="dashboard-panel">
           <div className="dashboard-panel-heading"><h2>Avaliações recentes</h2><Link href="/avaliacoes">Ver avaliações <span aria-hidden="true">↗</span></Link></div>
           {data.recent.length ? <div className="dashboard-table-scroll"><table className="dashboard-table">
             <thead><tr><th>Data</th><th>Estado</th><th>Ação</th></tr></thead>
