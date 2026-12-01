@@ -15,7 +15,7 @@ async function evaluationPrincipal() {
   const session = await sessionContext();
   if (!session) return null;
   const { user, impersonator } = session;
-  if (user.role === 'SUPER_ADMIN' && !impersonator) return { user, role: 'ADMIN', clubId: null };
+  if (user.role === 'SUPER_ADMIN' && !impersonator) return { user, role: 'SUPER_ADMIN', clubId: null };
   const scope = await currentClubScope(user.id);
   if (!scope) return null;
   return { user, role: scope.role, clubId: scope.clubId };
@@ -51,7 +51,7 @@ export async function GET(req:NextRequest) {
   const clubIds=[...new Set(evaluations.map(e=>e.team?.clubId||e.athlete.clubId).filter((id):id is string=>Boolean(id)))];
   const clubs=clubIds.length?await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true,logoUrl:true}}):[];
   const clubById=new Map(clubs.map(club=>[club.id,{name:club.name,logoUrl:club.logoUrl}]));
-  const evaluationsWithClub=evaluations.map(({athlete,...evaluation})=>({...evaluation,athlete:{id:athlete.id,name:athlete.name},athletePhotoDataUrl:athlete.photoDataUrl,club:clubById.get(evaluation.team?.clubId||athlete.clubId||'')||null,canReopen:evaluation.status==='PUBLISHED'&&(evaluation.authorId===user.id||principal!.role==='COORDINATOR'),auditHistory:(auditsByEvaluation.get(evaluation.id)||[]).map(row=>({id:row.id,action:row.action,createdAt:row.createdAt,actor:row.actor}))}));
+  const evaluationsWithClub=evaluations.map(({athlete,...evaluation})=>({...evaluation,athlete:{id:athlete.id,name:athlete.name},athletePhotoDataUrl:athlete.photoDataUrl,club:clubById.get(evaluation.team?.clubId||athlete.clubId||'')||null,canReopen:evaluation.status==='PUBLISHED'&&(evaluation.authorId===user.id||['COORDINATOR','SUPER_ADMIN'].includes(principal!.role)),auditHistory:(auditsByEvaluation.get(evaluation.id)||[]).map(row=>({id:row.id,action:row.action,createdAt:row.createdAt,actor:row.actor}))}));
   return NextResponse.json({evaluations:evaluationsWithClub,canManage:['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role),canDeletePermanently:['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR'].includes(principal!.role)});
 }
 export async function POST(req:NextRequest) {
@@ -96,7 +96,7 @@ export async function PATCH(req:NextRequest) {
     const isAuthor=evaluation.authorId===user.id;
     const isCoordinator=principal.role==='COORDINATOR';
     if(evaluation.status!=='PUBLISHED')return NextResponse.json({error:'Só é possível reabrir avaliações publicadas.'},{status:409});
-    if(!canReopenEvaluation(user.id,evaluation.authorId,principal.role as import('../../../lib/v055-policies').V055Role))return NextResponse.json({error:'Só o autor ou o coordenador autorizado pode reabrir esta avaliação.'},{status:403});
+    if(!canReopenEvaluation(user.id,evaluation.authorId,principal.role as import('../../../lib/v055-policies').V055Role))return NextResponse.json({error:'Só o autor, o Coordenador ou o SUPER_ADMIN pode reabrir esta avaliação.'},{status:403});
     if(!await hasEvaluationPermission(principal,'UPDATE',evaluation.teamId??undefined))return NextResponse.json({error:'Sem permissão para reabrir avaliações.'},{status:403});
     if(isCoordinator&&evaluation.teamId){
       const team=await prisma.team.findFirst({where:{id:evaluation.teamId,...(principal.clubId?{clubId:principal.clubId}:{})},select:{id:true}});

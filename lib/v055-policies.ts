@@ -5,7 +5,7 @@ export function canManageAthleteStatus(role: V055Role, isCoachAssignedToAthleteT
 }
 
 export function canReopenEvaluation(actorId: string, authorId: string, role: V055Role): boolean {
-  return actorId === authorId || role === 'COORDINATOR';
+  return actorId === authorId || role === 'COORDINATOR' || role === 'SUPER_ADMIN';
 }
 
 export function canCallUpFromAnotherTeam(input: {
