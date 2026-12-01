@@ -286,7 +286,7 @@ jobs:
           set -euo pipefail
           test "${#REVIEWED_SHA}" -eq 40
           node scripts/migrate-v054-reviewed.cjs | tee backup/V054_MIGRATION_REHEARSAL_VERIFIED.txt
-          printf 'reviewed_sha=%s\\n' "$REVIEWED_SHA" >> backup/V054_MIGRATION_REHEARSAL_VERIFIED.txt
+          printf 'reviewed_sha=%s\n' "$REVIEWED_SHA" >> backup/V054_MIGRATION_REHEARSAL_VERIFIED.txt
       - name: Upload encrypted recovery artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
