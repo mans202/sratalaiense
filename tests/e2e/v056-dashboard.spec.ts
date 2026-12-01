@@ -23,6 +23,7 @@ test.describe('v0.56 — dashboard por escalão', () => {
           average: 3.8,
           training: { sessions: 18, planned: 2, completed: 16, cancelled: 0, recorded: 180, attended: 153, rate: 85 },
           attendanceTrend: [{ month: '2026-09', recorded: 80, attended: 68, rate: 85 }, { month: '2026-10', recorded: 100, attended: 85, rate: 85 }],
+          evaluationTrend: [{ month: '2026-09', evaluations: 4, average: 3.8 }],
           matches: { total: 8, scheduled: 2, completed: 6, wins: 4, draws: 1, losses: 1, goalsFor: 14, goalsAgainst: 7, goalDifference: 7, winRate: 66.7 },
           playerLeaders: [{ teamId: 'team-a', athleteId: 'athlete-a', name: 'Atleta Dashboard', jerseyNumber: 9, minutes: 420, goals: 6, assists: 3 }],
           teams: [
@@ -70,6 +71,7 @@ test.describe('v0.56 — dashboard por escalão', () => {
         average: 3.5,
         training: { sessions: 4, planned: 1, completed: 3, cancelled: 0, recorded: 36, attended: 30, rate: 83.3 },
         attendanceTrend: [],
+        evaluationTrend: [{ month: '2026-09', evaluations: 2, average: 3.5 }],
         matches: { total: 2, scheduled: 1, completed: 1, wins: 1, draws: 0, losses: 0, goalsFor: 2, goalsAgainst: 0, goalDifference: 2, winRate: 100 },
         playerLeaders: [],
         teams: [{ id: 'assigned-team', name: 'Infantis B', season: '2026/2027', athletes: 12, trainings: { sessions: 4, planned: 1, completed: 3, cancelled: 0, recorded: 36, attended: 30, rate: 83.3 }, matches: { total: 2, scheduled: 1, completed: 1, wins: 1, draws: 0, losses: 0, goalsFor: 2, goalsAgainst: 0, goalDifference: 2, winRate: 100 }, evaluations: { total: 4, published: 3, drafts: 1, average: 3.5 }, playerLeaders: [] }],
