@@ -9,6 +9,15 @@ test('non-global roles cannot access another club by switching the active-club c
   }
 });
 
+test('coach athlete list and nested memberships are limited to assigned teams',async({page})=>{
+  await page.goto('/__test__/session?role=COACH');
+  const response=await page.request.get('/api/admin/athletes');
+  expect(response.status()).toBe(200);
+  const payload=await response.json();
+  expect(payload.athletes.map((athlete:{id:string})=>athlete.id)).toEqual(['athlete-a']);
+  expect(payload.athletes[0].memberships.map((membership:{team:{id:string}})=>membership.team.id)).toEqual(['team-a']);
+});
+
 test('guardian cannot access another club financial records or evaluations',async({page})=>{
   await page.goto('/__test__/session?role=GUARDIAN');
   expect((await page.request.get('/api/finance?athleteId=athlete-b')).status()).toBe(403);
