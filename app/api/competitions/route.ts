@@ -40,9 +40,9 @@ function parseCompetition(body: any) {
   const format = typeof body.format === 'string' ? body.format.trim() : '';
   if (category.length > 80 || format.length > 40) throw new Error('Categoria ou formato demasiado longo.');
   const gameFormat = typeof body.gameFormat === 'string' ? body.gameFormat : '';
-  if (gameFormat && !['F11', 'F7', 'F5'].includes(gameFormat)) throw new Error('Formato de jogo inválido. Escolhe F11, F7 ou F5.');
+  if (!['F11', 'F7', 'F5'].includes(gameFormat)) throw new Error('Formato de jogo obrigatório. Escolhe F11, F7 ou F5.');
   const durationMinutes = body.durationMinutes === null || body.durationMinutes === undefined || body.durationMinutes === '' ? null : Number(body.durationMinutes);
-  if (durationMinutes !== null && (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 150)) throw new Error('A duração deve estar entre 1 e 150 minutos.');
+  if (durationMinutes === null || !Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 150) throw new Error('A duração por defeito deve estar entre 1 e 150 minutos.');
   const startsAt = parseDate(body.startsAt), endsAt = parseDate(body.endsAt);
   if (startsAt && endsAt && startsAt > endsAt) throw new Error('A data de início não pode ser posterior à data de fim.');
   return { name, season, category: category || null, format: format || null, gameFormat: gameFormat || null, durationMinutes, startsAt, endsAt };
@@ -138,6 +138,11 @@ export async function PATCH(req: NextRequest) {
     if (!old) return NextResponse.json({ error: 'Competição não encontrada' }, { status: 404 });
     const data = parseCompetition(body);
     if (data.season !== old.season && await prisma.match.count({ where: { competitionId: id } })) return NextResponse.json({ error: 'Não é possível alterar a época de uma competição que já tem jogos associados.' }, { status: 409 });
+    const matches = await prisma.match.findMany({ where: { competitionId: id }, select: { id: true, durationMinutes: true, players: { where: { starter: true }, select: { athleteId: true } } } });
+    const maxStarters = data.gameFormat === 'F11' ? 11 : data.gameFormat === 'F7' ? 7 : 5;
+    if (matches.some(match => match.players.length > maxStarters)) return NextResponse.json({ error: 'O novo formato não é compatível com titulares já registados em jogos desta competição.' }, { status: 409 });
+    const overDuration = await prisma.match.findFirst({ where: { competitionId: id, durationMinutes: null, players: { some: { minutes: { gt: data.durationMinutes } } } }, select: { id: true } });
+    if (overDuration) return NextResponse.json({ error: 'A duração por defeito não pode ser inferior aos minutos já registados num jogo sem duração própria.' }, { status: 409 });
     const competition = await prisma.competition.update({ where: { id }, data });
     return NextResponse.json({ competition });
   } catch (error) {
