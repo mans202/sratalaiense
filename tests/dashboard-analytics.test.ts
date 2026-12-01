@@ -4,7 +4,8 @@ import {
   summarizeDashboardMatches,
   summarizeDashboardAttendance,
   monthlyDashboardAttendance,
-  summarizeDashboardEvaluations,\n  summarizeDashboardPlayerStats,
+  summarizeDashboardEvaluations,
+  summarizeDashboardPlayerStats,
 } from '../lib/dashboard-analytics';
 
 test('dashboard match summary excludes incomplete and cancelled results', () => {
