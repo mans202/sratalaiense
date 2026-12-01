@@ -45,8 +45,8 @@ test.describe('v0.56 — dashboard por escalão', () => {
 
     await page.getByLabel('Época desportiva').selectOption('2026/2027');
     await page.getByLabel('Escalão / equipa').selectOption('team-a');
-    await page.getByLabel('De').fill('2026-09-01');
-    await page.getByLabel('Até').fill('2026-10-31');
+    await page.getByLabel('De', { exact: true }).fill('2026-09-01');
+    await page.getByLabel('Até', { exact: true }).fill('2026-10-31');
 
     await expect.poll(() => requests.some((query) =>
       query.includes('season=2026%2F2027') &&
@@ -82,7 +82,7 @@ test.describe('v0.56 — dashboard por escalão', () => {
     }));
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: 'Dashboard por escalão' })).toBeVisible();
-    await expect(page.getByText('Infantis B')).toBeVisible();
+    await expect(page.locator('.dashboard-team-row').getByText('Infantis B', { exact: true })).toBeVisible();
     const dimensions = await page.evaluate(() => ({ width: window.innerWidth, scroll: document.documentElement.scrollWidth }));
     expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width + 1);
   });
