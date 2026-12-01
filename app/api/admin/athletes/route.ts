@@ -36,15 +36,17 @@ export async function GET(){
  const athleteWhere:Prisma.AthleteWhereInput=scope.global?{}:{
   clubId:scope.clubId!,
 
-  ...(scope.role==='GUARDIAN'?{guardians:{some:{userId:scope.userId!}}}:{})
+  ...(scope.role==='GUARDIAN'?{guardians:{some:{userId:scope.userId!}}}:{}),
+  ...(scope.role==='COACH'?{memberships:{some:{team:{coaches:{some:{userId:scope.userId!}}}}}}:{})
  };
+ const scopedInclude=scope.role==='COACH'?{...include,memberships:{where:{team:{coaches:{some:{userId:scope.userId!}}}},include:{team:true}}}:include;
  const guardianWhere:Prisma.UserWhereInput={
   role:'GUARDIAN',
   ...(scope.global?{}:{clubMemberships:{some:{clubId:scope.clubId!,isActive:true}}}),
   ...(scope.role==='COACH'?{guardians:{some:{athlete:{memberships:{some:{team:{coaches:{some:{userId:scope.userId!}}}}}}}}}:{})
  };
  const [athletes,guardians]=await Promise.all([
-  prisma.athlete.findMany({where:athleteWhere,include,orderBy:{name:'asc'}}),
+  prisma.athlete.findMany({where:athleteWhere,include:scopedInclude,orderBy:{name:'asc'}}),
   scope.role==='GUARDIAN'?Promise.resolve([]):prisma.user.findMany({where:guardianWhere,select:{id:true,name:true,email:true},orderBy:{email:'asc'}})
  ]);
  const teamClubIds = [...new Set(athletes.flatMap(athlete => athlete.memberships.map(membership => membership.team.clubId).filter((id): id is string => Boolean(id))))];
