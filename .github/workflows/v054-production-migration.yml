@@ -94,7 +94,7 @@ jobs:
           EXPECTED_HASH: ${{ steps.evidence.outputs.migration_hash }}
         run: |
           set -euo pipefail
-          ACTUAL_HASH="$(sha256sum prisma/migrations/20261130141000_v054_competitions_venues/migration.sql | awk '{print $1}')"
+          ACTUAL_HASH="$({ cat prisma/migrations/20261130141000_v054_competitions_venues/migration.sql; printf '\n'; cat prisma/migrations/20261201180000_v054_match_rules/migration.sql; } | sha256sum | awk '{print $1}')"
           test "$ACTUAL_HASH" = "$EXPECTED_HASH"
       - name: Install reviewed dependencies
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
