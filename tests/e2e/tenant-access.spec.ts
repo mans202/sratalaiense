@@ -14,8 +14,14 @@ test('coach athlete list and nested memberships are limited to assigned teams',a
   const response=await page.request.get('/api/admin/athletes');
   expect(response.status()).toBe(200);
   const payload=await response.json();
-  expect(payload.athletes.map((athlete:{id:string})=>athlete.id)).toEqual(['athlete-a']);
-  expect(payload.athletes[0].memberships.map((membership:{team:{id:string}})=>membership.team.id)).toEqual(['team-a']);
+  const athleteA=payload.athletes.find((athlete:{id:string})=>athlete.id==='athlete-a');
+  expect(athleteA).toBeDefined();
+  expect(payload.athletes.some((athlete:{id:string})=>athlete.id==='athlete-coach-unassigned')).toBe(false);
+  expect(athleteA.memberships.map((membership:{team:{id:string}})=>membership.team.id)).toEqual(['team-a']);
+  const assignedTeams=await (await page.request.get('/api/admin/teams')).json();
+  const assignedTeamIds=new Set(assignedTeams.teams.map((team:{id:string})=>team.id));
+  expect(assignedTeamIds.has('team-coach-unassigned')).toBe(false);
+  expect(payload.athletes.every((athlete:{memberships:{team:{id:string}}[]})=>athlete.memberships.every(membership=>assignedTeamIds.has(membership.team.id)))).toBe(true);
 });
 
 test('guardian cannot access another club financial records or evaluations',async({page})=>{

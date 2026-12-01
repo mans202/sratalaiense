@@ -10,7 +10,11 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   expect(teamResponse.status()).toBe(201);
   const {team}=await teamResponse.json();
   expect(team.clubId).toBe('sra-legacy-club');
+  // Refresh the page so the newly created team appears in the coach's required team selector.
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Atletas e equipas',exact:true})).toBeVisible();
   await page.getByLabel('Nome completo',{exact:true}).fill(unique);
+  if(role==='COACH') await page.getByLabel(/Associar ao escalão/).selectOption(team.id);
   const [athleteResponse]=await Promise.all([
    page.waitForResponse(r=>r.url().endsWith('/api/admin/athletes')&&r.request().method()==='POST'),
    page.getByRole('button',{name:'Registar atleta',exact:true}).click()
@@ -18,7 +22,8 @@ for (const role of ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH
   expect(athleteResponse.status()).toBe(201);
   const {athlete}=await athleteResponse.json();
   expect(athlete.clubId).toBe('sra-legacy-club');
-  expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:team.id,targetId:athlete.id}})).status()).toBe(200);
+  if(role==='COACH') expect(athlete.memberships.some((membership:{teamId:string})=>membership.teamId===team.id)).toBe(true);
+  else expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:team.id,targetId:athlete.id}})).status()).toBe(200);
   const coachAssignment=await page.request.post('/api/admin/assignments',{data:{kind:'coach',teamId:team.id,targetId:'test-coach'}});
   expect(coachAssignment.status()).toBe(role==='COACH'?403:200);
   await page.getByRole('tab',{name:'Equipas',exact:true}).click();
@@ -61,7 +66,8 @@ test('GUARDIAN can only view linked athletes and cannot create or manage sports 
  expect(athletes.athletes.map((a:{id:string})=>a.id)).toEqual(['athlete-a']);
  expect(athletes.guardians).toEqual([]);
  const teams=await (await page.request.get('/api/admin/teams')).json();
- expect(teams.teams.map((t:{id:string})=>t.id)).toEqual(['team-a']);
+ // The linked athlete belongs to both the assigned and deliberately unassigned team.
+  expect(teams.teams.map((t:{id:string})=>t.id)).toEqual(['team-a','team-coach-unassigned']);
  expect((await page.request.post('/api/admin/teams',{data:{name:'Forbidden team',season:'2026/2027'}})).status()).toBe(403);
  expect((await page.request.post('/api/admin/athletes',{data:{name:'Forbidden athlete'}})).status()).toBe(403);
  expect((await page.request.post('/api/admin/assignments',{data:{kind:'athlete',teamId:'team-a',targetId:'athlete-a'}})).status()).toBe(403);

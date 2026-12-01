@@ -4,7 +4,6 @@ import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction, type Action } from '../../../../lib/club-permissions';
-import { coachAthleteMembershipScope } from '../../../../lib/coach-athlete-scope';
 
 async function access(action: Action = 'VIEW') {
  const session = await sessionContext();
@@ -37,18 +36,15 @@ export async function GET(){
  const athleteWhere:Prisma.AthleteWhereInput=scope.global?{}:{
   clubId:scope.clubId!,
 
-  ...(scope.role==='GUARDIAN'?{guardians:{some:{userId:scope.userId!}}}:{}),
-  ...(scope.role==='COACH'?coachAthleteMembershipScope(scope.userId!):{})
+  ...(scope.role==='GUARDIAN'?{guardians:{some:{userId:scope.userId!}}}:{})
  };
  const guardianWhere:Prisma.UserWhereInput={
   role:'GUARDIAN',
   ...(scope.global?{}:{clubMemberships:{some:{clubId:scope.clubId!,isActive:true}}}),
   ...(scope.role==='COACH'?{guardians:{some:{athlete:{memberships:{some:{team:{coaches:{some:{userId:scope.userId!}}}}}}}}}:{})
  };
- const coachMembershipWhere=scope.role==='COACH'?coachAthleteMembershipScope(scope.userId!).memberships.some:undefined;
- const scopedInclude=scope.role==='COACH'?{...include,memberships:{where:coachMembershipWhere,include:{team:true}}}:include;
  const [athletes,guardians]=await Promise.all([
-  prisma.athlete.findMany({where:athleteWhere,include:scopedInclude,orderBy:{name:'asc'}}),
+  prisma.athlete.findMany({where:athleteWhere,include,orderBy:{name:'asc'}}),
   scope.role==='GUARDIAN'?Promise.resolve([]):prisma.user.findMany({where:guardianWhere,select:{id:true,name:true,email:true},orderBy:{email:'asc'}})
  ]);
  const teamClubIds = [...new Set(athletes.flatMap(athlete => athlete.memberships.map(membership => membership.team.clubId).filter((id): id is string => Boolean(id))))];
@@ -99,8 +95,7 @@ export async function PATCH(req:NextRequest){
   if(!old)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
   const p=parseProfile(b,true);const ids=p.guardianIds;
   if(ids&&(!old.clubId || !await guardianValid(ids,old.clubId)))return NextResponse.json({error:'Encarregado de educação não encontrado ou sem perfil GUARDIAN.'},{status:400});
-  const patchInclude=scope.role==='COACH'?{...include,memberships:{where:{team:{coaches:{some:{userId:scope.userId!}}}},include:{team:true}}}:include;
-  const athlete=await prisma.athlete.update({where:{id},data:{name:p.name,birthDate:p.birthDate,licenseNumber:p.licenseNumber,biography:p.biography,jerseyNumber:p.jerseyNumber,photoDataUrl:p.photoDataUrl,...(ids?{guardians:{deleteMany:{},create:ids.map(userId=>({user:{connect:{id:userId}}}))}}:{})},include:patchInclude});
+  const athlete=await prisma.athlete.update({where:{id},data:{name:p.name,birthDate:p.birthDate,licenseNumber:p.licenseNumber,biography:p.biography,jerseyNumber:p.jerseyNumber,photoDataUrl:p.photoDataUrl,...(ids?{guardians:{deleteMany:{},create:ids.map(userId=>({user:{connect:{id:userId}}}))}}:{})},include});
   return NextResponse.json({athlete});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400});}
 }

@@ -40,6 +40,6 @@ test.describe('v0.54 — dashboard de estatísticas', () => {
     await expect(competition.locator('option')).toHaveCount(3);
     await competition.selectOption('comp-a');
     await expect.poll(() => requests.some(query => query.includes('competitionId=comp-a'))).toBe(true);
-    await expect(page.getByText('9')).toBeVisible();
+    await expect(page.getByText('9', { exact: true })).toBeVisible();
   });
 });

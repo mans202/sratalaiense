@@ -44,7 +44,7 @@ test.describe('v0.54 — competições, jornadas e recintos', () => {
     await expect(page.getByText('Liga Distrital E2E')).toBeVisible();
 
     await page.getByRole('button', { name: 'Adicionar jornada' }).click();
-    const roundForm = page.locator('form').nth(1);
+    const roundForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Nova jornada' }) });
     await roundForm.getByLabel('Número').fill('1');
     await roundForm.getByLabel('Nome').fill('Jornada 1');
     await roundForm.getByRole('button', { name: 'Guardar jornada' }).click();
