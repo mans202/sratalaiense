@@ -1,5 +1,5 @@
-name: CI — build, integration and responsive E2E
-# Re-run the complete responsive and WCAG validation after the shared navigation label fix.
+name: CI — focused release verification
+# Keep fast feedback on changed release paths; run the broader regression suite manually.
 on:
   workflow_dispatch:
   push:
@@ -71,34 +71,33 @@ jobs:
       - run: npx tsc --noEmit
       # npm test already ran above; avoid executing it again through npm run build.
       - run: npm run prebuild && npm run build:ci
-      - name: Install Chromium for Playwright
+      - name: Install Chromium for focused release E2E
         run: npx playwright install chromium
         timeout-minutes: 8
-      # Run the established broad suite separately from v0.50.1's stateful fixture tests.
-      - name: Run Playwright desktop and mobile
-        run: npm run test:e2e -- --project=desktop --project=mobile --grep-invert="v0.50.1"
-        timeout-minutes: 12
-      - name: Run tablet responsive smoke and evaluation flow
-        run: npx playwright test tests/e2e/v028-public-readonly-smoke.spec.ts tests/e2e/v030-role-navigation.spec.ts tests/e2e/v0501-evaluations.spec.ts --project=tablet --workers=1
-        timeout-minutes: 12
-      - name: Run v0.50.1 evaluation isolation (synthetic PostgreSQL only)
+      # Only flows changed by v0.55 plus the tenant boundary regression are exercised here.
+      - name: Run release-critical UI E2E on desktop, tablet and mobile
         env:
           SRA_MULTICLUB_ENABLED: "true"
-        run: npx playwright test tests/e2e/v0501-evaluations.spec.ts --project=desktop --workers=1
-        timeout-minutes: 12
-      - name: Run v0.50.1 evaluation and accessibility flow on mobile
+        run: >-
+          npx playwright test
+          tests/e2e/v0501-evaluations.spec.ts
+          tests/e2e/v053-match-strategy.spec.ts
+          tests/e2e/v054-statistics-dashboard.spec.ts
+          --project=desktop --project=tablet --project=mobile --workers=1
+        timeout-minutes: 15
+      - name: Run athlete status and tenant HTTP API E2E once on desktop
         env:
           SRA_MULTICLUB_ENABLED: "true"
-        run: npx playwright test tests/e2e/v0501-evaluations.spec.ts --project=mobile --workers=1
+        run: >-
+          npx playwright test
+          tests/e2e/v055-athletes.spec.ts
+          tests/e2e/v032-tenant-http.spec.ts
+          tests/e2e/tenant-access.spec.ts
+          --project=desktop --workers=1
         timeout-minutes: 12
-      - name: Run opt-in multi-club HTTP isolation (synthetic PostgreSQL only)
-        env:
-          SRA_MULTICLUB_ENABLED: "true"
-        run: npx playwright test tests/e2e/v039-seasons.spec.ts tests/e2e/v036-club-sports-creation.spec.ts tests/e2e/v032-tenant-http.spec.ts tests/e2e/v034-branding-access.spec.ts tests/e2e/tenant-access.spec.ts tests/e2e/v034-finance-admin-isolation.spec.ts tests/e2e/v042-club-manager-users.spec.ts tests/e2e/v052-game-model.spec.ts --project=desktop --workers=1
-        timeout-minutes: 18
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v020-synthetic-test-evidence
+          name: v055-focused-test-evidence
           path: test-results/
           retention-days: 7

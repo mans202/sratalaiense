@@ -66,6 +66,7 @@ model User {
   clubMemberships ClubMembership[]
   permissionAuditLogs ClubPermissionAudit[] @relation("ClubPermissionActor")
   coachMonthlyPlans CoachMonthlyPlan[] @relation("MonthlyPlanCoach")
+  sportsAuditLogs SportsAuditLog[]
 }
 
 model Athlete {
@@ -113,6 +114,7 @@ model Team {
   trainings TrainingSession[]
   planningCycles PlanningCycle[]
   coachMonthlyPlans CoachMonthlyPlan[]
+  matchCallupsAsSource MatchPlayerStat[] @relation("MatchPlayerSourceTeam")
   announcements Announcement[]
   @@index([clubId])
   @@unique([id, clubId])
@@ -305,6 +307,8 @@ model MatchPlayerStat {
   athleteId String
   match Match @relation(fields:[matchId],references:[id],onDelete:Cascade)
   athlete Athlete @relation(fields:[athleteId],references:[id],onDelete:Cascade)
+  sourceTeamId String?
+  sourceTeam Team? @relation("MatchPlayerSourceTeam",fields:[sourceTeamId],references:[id],onDelete:SetNull)
   calledUp Boolean @default(true)
   played Boolean @default(false)
   starter Boolean @default(false)
@@ -316,6 +320,7 @@ model MatchPlayerStat {
   notes String? @db.Text
   @@id([matchId,athleteId])
   @@index([athleteId])
+  @@index([sourceTeamId])
 }
 
 
@@ -776,6 +781,7 @@ model Club {
   memberships ClubMembership[]
   permissionRules ClubPermission[]
   permissionAuditLogs ClubPermissionAudit[]
+  sportsAuditLogs SportsAuditLog[]
   sportsSeasons SportsSeason[]
   planningCycles PlanningCycle[]
   coachMonthlyPlans CoachMonthlyPlan[]
@@ -898,6 +904,25 @@ model ClubPermissionAudit {
   actor User @relation("ClubPermissionActor", fields: [actorId], references: [id], onDelete: Restrict)
   @@index([clubId, createdAt])
   @@index([actorId, createdAt])
+}
+
+
+model SportsAuditLog {
+  id String @id @default(cuid())
+  clubId String?
+  club Club? @relation(fields:[clubId],references:[id],onDelete:SetNull)
+  actorId String
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict)
+  entityType String @db.VarChar(40)
+  entityId String @db.VarChar(100)
+  action String @db.VarChar(40)
+  before Json?
+  after Json?
+  metadata Json?
+  createdAt DateTime @default(now())
+  @@index([clubId,createdAt])
+  @@index([actorId,createdAt])
+  @@index([entityType,entityId,createdAt])
 }
 
 
