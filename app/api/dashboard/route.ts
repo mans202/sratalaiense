@@ -85,7 +85,7 @@ export async function GET(req: NextRequest) {
   const teamIds = teams.map((team) => team.id);
   const athleteIds = [...new Set(teams.flatMap((team) => team.members.filter((member) => member.athlete.isActive).map((member) => member.athleteId)))];
   const dateFilter = dates.range;
-  const [activeAthletes, evaluations, trainingSessions, matches] = await Promise.all([
+  const [activeAthletes, evaluations, trainingSessions, matches, playerStatRows] = await Promise.all([
     canViewAthletes && athleteIds.length
       ? prisma.athlete.count({ where: { id: { in: athleteIds }, isActive: true, ...(scope ? { clubId: scope.clubId } : {}) } })
       : Promise.resolve(0),
@@ -123,7 +123,7 @@ export async function GET(req: NextRequest) {
 
   const evaluationSummary = summarizeDashboardEvaluations(evaluations);
   const trainingSummary = summarizeDashboardAttendance(trainingSessions);
-  const matchSummary = summarizeDashboardMatches(matches);
+  const matchSummary = summarizeDashboardMatches(matches);\n  const playerStats = summarizeDashboardPlayerStats(playerStatRows.map((row) => ({\n    teamId: row.match.teamId, athleteId: row.athleteId, name: row.athlete.name,\n    jerseyNumber: row.athlete.jerseyNumber, minutes: row.minutes, goals: row.goals, assists: row.assists,\n  })));
   const visibleTeams = canViewTeams ? teams : [];
   const coachCount = canViewTeams ? new Set(teams.flatMap((team) => team.coaches.map((coach) => coach.userId))).size : 0;
   const seasons = [...new Set(visibleTeams.map((team) => team.season))].sort().reverse().map((value) => ({
@@ -142,7 +142,7 @@ export async function GET(req: NextRequest) {
       athletes: canViewAthletes ? new Set(team.members.filter((member) => member.athlete.isActive).map((member) => member.athleteId)).size : null,
       trainings: canViewTraining ? summarizeDashboardAttendance(teamTraining) : null,
       matches: canViewMatches ? summarizeDashboardMatches(teamMatches) : null,
-      evaluations: canViewEvaluations ? summarizeDashboardEvaluations(teamEvaluations) : null,
+      evaluations: canViewEvaluations ? summarizeDashboardEvaluations(teamEvaluations) : null,\n      playerLeaders: canViewMatches ? playerStats.filter((item) => item.teamId === team.id).slice(0, 5) : [],
     };
   });
   const recent = evaluations.slice(0, 8).map((evaluation) => ({
