@@ -41,10 +41,12 @@ test('same-team call-up keeps existing role behavior but still requires active a
   assert.equal(canCallUpFromAnotherTeam({ ...base, sourceTeamId: 'infantis', hasSourceMembership: false }), false);
 });
 
-test('only the author or a coordinator may reopen a published evaluation', () => {
+test('author, coordinator or SUPER_ADMIN may reopen a published evaluation', () => {
   assert.equal(canReopenEvaluation('coach-a', 'coach-a', 'COACH'), true);
   assert.equal(canReopenEvaluation('coord-a', 'coach-a', 'COORDINATOR'), true);
+  assert.equal(canReopenEvaluation('global-admin', 'coach-a', 'SUPER_ADMIN'), true);
   assert.equal(canReopenEvaluation('admin-a', 'coach-a', 'ADMIN'), false);
+  assert.equal(canReopenEvaluation('manager-a', 'coach-a', 'CLUB_MANAGER'), false);
   assert.equal(canReopenEvaluation('coach-b', 'coach-a', 'COACH'), false);
 });
 
