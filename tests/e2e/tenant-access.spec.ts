@@ -24,6 +24,15 @@ test('coach athlete list and nested memberships are limited to assigned teams',a
   expect(payload.athletes.every((athlete:{memberships:{team:{id:string}}[]})=>athlete.memberships.every(membership=>assignedTeamIds.has(membership.team.id)))).toBe(true);
 });
 
+test('coach authorship does not grant access to evaluations from an unassigned team',async({page})=>{
+  test.skip(process.env.SRA_EVALUATION_SCOPE_E2E!=='true','Requires the isolated same-club cross-team evaluation fixture');
+  await page.goto('/__test__/session?role=COACH&club=A');
+  const response=await page.request.get('/api/evaluations?athleteId=athlete-a');
+  expect(response.status()).toBe(200);
+  const payload=await response.json();
+  expect(payload.evaluations.some((evaluation:{id:string})=>evaluation.id==='evaluation-unassigned-team-authored')).toBe(false);
+});
+
 test('guardian cannot access another club financial records or evaluations',async({page})=>{
   await page.goto('/__test__/session?role=GUARDIAN');
   expect((await page.request.get('/api/finance?athleteId=athlete-b')).status()).toBe(403);
