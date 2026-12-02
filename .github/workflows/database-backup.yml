@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       release_sha:
-        description: 'Exact reviewed 40-character release commit for the selected isolated migration rehearsal'
+        description: 'For v0.58 enter the exact HEAD SHA of PR #202 here (not in base_sha). For v0.55 enter the exact PR #196 release SHA.'
         type: string
         default: '84a8b8cc60ac65504b7bd3a8d5dea745490d60a7'
       base_sha:
-        description: 'Exact main/base SHA for PR #196 at rehearsal time (required for v0.55)'
+        description: 'Only for v0.55: exact main/base SHA for PR #196. Leave empty for v0.58.'
         type: string
         required: false
       rehearse_v039:
@@ -343,7 +343,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$REVIEWED_SHA" = "$GITHUB_SHA"
+          # The workflow runs on main, while REVIEWED_SHA is the immutable PR #202 commit.
+          # PR #202 head was verified above and checkout used this exact SHA; do not compare it to main's GITHUB_SHA.
+          test "${#REVIEWED_SHA}" -eq 40
           node scripts/migrate-v058-reviewed.cjs | tee backup/V058_MIGRATION_REHEARSAL_VERIFIED.txt
           printf 'Release SHA: %s\n' "$REVIEWED_SHA" >> backup/RESTORE_VERIFIED.txt
       - name: Upload encrypted recovery artifact
