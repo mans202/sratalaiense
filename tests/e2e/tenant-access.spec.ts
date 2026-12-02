@@ -39,6 +39,22 @@ test('coach authorship does not grant access to evaluations from an unassigned t
   expect(history.evaluations.some((evaluation:{id:string})=>evaluation.id==='evaluation-unassigned-team-authored')).toBe(false);
 });
 
+test('generic match update cannot reopen a completed match even without player rows',async({page})=>{
+  test.skip(process.env.SRA_EVALUATION_SCOPE_E2E!=='true','Requires the isolated completed-match fixture');
+  await page.goto('/__test__/session?role=COORDINATOR&club=A');
+  const response=await page.request.patch('/api/matches',{
+    data:{
+      id:'completed-match-no-player-stats',
+      opponent:'Jogo concluído sintético',
+      kickoff:'2026-11-02T15:00:00.000Z',
+      status:'SCHEDULED',
+      isHome:true,
+    },
+  });
+  expect(response.status()).toBe(409);
+  expect((await response.json()).error).toMatch(/concluído/i);
+});
+
 test('guardian cannot access another club financial records or evaluations',async({page})=>{
   await page.goto('/__test__/session?role=GUARDIAN');
   expect((await page.request.get('/api/finance?athleteId=athlete-b')).status()).toBe(403);
