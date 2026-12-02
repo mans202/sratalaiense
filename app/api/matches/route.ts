@@ -7,7 +7,7 @@ import {canPerformClubAction} from '../../../lib/club-permissions';
 import {parseMatch,parseMatchPlayer,maxStartersForGameFormat} from '../../../lib/match-validation';
 import {financeOriginAllowed} from '../../../lib/finance-origin';
 import {writeSportsAudit} from '../../../lib/sports-audit';
-import {canCallUpFromAnotherTeam} from '../../../lib/v055-policies';
+import {canCallUpFromAnotherTeam,canCoachAccessSourceTeam} from '../../../lib/v055-policies';
 
 /** Authorization never depends on the multi-club rollout flag. */
 async function secureClubScope(userId:string){
@@ -181,7 +181,10 @@ export async function PATCH(req:NextRequest){
    const sourceTeam=await prisma.team.findFirst({where:{id:sourceTeamId,clubId:teamRecord.clubId??undefined},select:{id:true,name:true,clubId:true}});
    if(!sourceMembership||!sourceTeam)return NextResponse.json({error:'A equipa de origem não está associada a este atleta ou não pertence ao clube do jogo.'},{status:400});
    const actorRole=(scope?.role??user.role) as import('../../../lib/v055-policies').V055Role;
-   if(actorRole==='COACH'&&sourceTeamId!==old.teamId&&!await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId:sourceTeamId,userId:user.id}},select:{teamId:true}}))
+   const assignedSourceTeams=actorRole==='COACH'
+    ? (await prisma.coachAssignment.findMany({where:{userId:user.id},select:{teamId:true}})).map(item=>item.teamId)
+    : [];
+   if(!canCoachAccessSourceTeam(actorRole,old.teamId,sourceTeamId,assignedSourceTeams))
     return NextResponse.json({error:'Só podes convocar atletas dos escalões que te estão atribuídos.'},{status:403});
    if(!canCallUpFromAnotherTeam({role:actorRole,matchTeamId:old.teamId,sourceTeamId,matchClubId:teamRecord.clubId,sourceTeamClubId:sourceTeam.clubId,athleteClubId:athleteRecord.clubId,athleteActive:athleteRecord.isActive||!!previous?.calledUp,hasSourceMembership:!!sourceMembership}))return NextResponse.json({error:!athleteRecord.isActive&&!previous?.calledUp?'O atleta está desativado. É necessário reativá-lo antes da convocatória.':'Atleta, equipa de origem ou permissões inválidas para esta convocatória.'},{status:403});
    const {athleteId,...stats}=data;
