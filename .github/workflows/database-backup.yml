@@ -49,7 +49,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   backup:
-    if: (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.rehearse_v055 == true || inputs.rehearse_v058 == true)))) || (github.ref == 'refs/heads/feat/v058-competition-opponents-venues' && github.event_name == 'workflow_dispatch' && inputs.rehearse_v058 == true)
+    if: (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.rehearse_v055 == true))) || (github.ref == 'refs/heads/feat/v058-competition-opponents-venues' && github.event_name == 'workflow_dispatch' && inputs.rehearse_v058 == true)
     runs-on: ubuntu-latest
     container: postgres:17-bookworm
     timeout-minutes: 30
@@ -73,7 +73,7 @@ jobs:
         with:
           node-version: '24'
       - name: Validate immutable rehearsal SHA
-        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true || inputs.rehearse_v055 == true
+        if: inputs.rehearse_v039 == true || inputs.rehearse_v052 == true || inputs.rehearse_v053 == true || inputs.rehearse_v054 == true || inputs.rehearse_v055 == true || inputs.rehearse_v058 == true
         shell: bash
         env:
           REVIEWED_SHA: ${{ inputs.release_sha || '84a8b8cc60ac65504b7bd3a8d5dea745490d60a7' }}
