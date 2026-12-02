@@ -31,7 +31,7 @@ async function access(teamId:string,write:boolean){
  if(['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role))return true;
  return !!(await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId,userId:user.id}}}));
 }
-async function strategyRoleForAssignments(role:string){return role;}\nfunction resolveMatchReferences(data:any,team:{id:string;clubId:string|null;season:string},existing?:{competitionId:string|null;roundId:string|null;venueId:string|null;competition:string|null;round:string|null;venue:string|null;durationMinutes:number|null;ownGoalsFor:number}) {
+async function resolveMatchReferences(data:any,team:{id:string;clubId:string|null;season:string},existing?:{competitionId:string|null;roundId:string|null;venueId:string|null;competition:string|null;round:string|null;venue:string|null;durationMinutes:number|null;ownGoalsFor:number}) {
  const competitionId=data.competitionId===undefined?(existing?.competitionId??null):data.competitionId;
  let roundId=data.roundId===undefined?(existing?.roundId??null):data.roundId;
  const venueId=data.venueId===undefined?(existing?.venueId??null):data.venueId;
@@ -148,13 +148,14 @@ export async function PATCH(req:NextRequest){
    const requestedCallups=new Set<string>(b.strategy.calledUpAthleteIds as string[]);
    const requestedStarters=new Set<string>(b.strategy.startingAthleteIds as string[]);
    const sourceTeamIds=(b.sourceTeamIds&&typeof b.sourceTeamIds==='object'&&!Array.isArray(b.sourceTeamIds)?b.sourceTeamIds:{}) as Record<string,string>;
-   const [existingPlayers,sourceMemberships,assignedTeamRows]=await Promise.all([
+   const [existingPlayers,sourceMemberships,assignedTeamRows,callupAthletes]=await Promise.all([
     prisma.matchPlayerStat.findMany({where:{matchId:id}}),
     requestedCallups.size?prisma.teamMembership.findMany({where:{athleteId:{in:[...requestedCallups]},team:{clubId:team.clubId??undefined}},select:{athleteId:true,teamId:true,team:{select:{id:true,name:true,clubId:true}}}}):Promise.resolve([]),
-    strategyRoleForAssignments(scope?.role??user.role)==='COACH'?prisma.coachAssignment.findMany({where:{userId:user.id},select:{teamId:true}}):Promise.resolve([]),
+    (scope?.role??user.role)==='COACH'?prisma.coachAssignment.findMany({where:{userId:user.id},select:{teamId:true}}):Promise.resolve([]),
+    requestedCallups.size?prisma.athlete.findMany({where:{id:{in:[...requestedCallups]},...(team.clubId?{clubId:team.clubId}:{clubId:null}),isActive:true},select:{id:true,name:true,isActive:true}}):Promise.resolve([]),
    ]);
    const assignedSourceTeamIds=new Set(assignedTeamRows.map(row=>row.teamId));
-   const athleteById=new Map(athletesInClub.map(athlete=>[athlete.id,athlete]));
+   const athleteById=new Map(callupAthletes.map(athlete=>[athlete.id,athlete]));
    const previousByAthlete=new Map(existingPlayers.map(player=>[player.athleteId,player]));
    const sourceByAthlete=new Map<string,{id:string;name:string;clubId:string|null}>();
    for(const athleteId of requestedCallups){
