@@ -13,7 +13,8 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
   test('importa o modelo, monta titulares, desenha uma seta e guarda estratégia e convocatória', async ({ page }) => {
     test.setTimeout(90000);
     let savedStrategy: any = null;
-    const playerUpdates: any[] = [];
+    let strategyCalls = 0;
+    let sourceTeamIds: Record<string, string> = {};
     const matchPayload = {
       matches: [{
         id: 'match-v053', teamId: 'team-v053', opponent: 'Adversário E2E',
@@ -31,8 +32,7 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     await page.route('**/api/matches*', async route => {
       if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(matchPayload) });
       const body = route.request().postDataJSON();
-      if (body.action === 'strategy') savedStrategy = body.strategy;
-      if (body.action === 'player') playerUpdates.push(body);
+      if (body.action === 'strategy') { savedStrategy = body.strategy; sourceTeamIds = body.sourceTeamIds; strategyCalls += 1; }
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ match: { id: 'match-v053' }, player: body }) });
     });
     await page.route('**/api/admin/game-models', route => route.fulfill({
@@ -72,8 +72,7 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     expect(savedStrategy.principles.offensiveOrganization).toContain('Criar largura');
     expect(savedStrategy.positions).toHaveLength(1);
     expect(savedStrategy.drawings).toHaveLength(2);
-    expect(playerUpdates).toHaveLength(2);
-    expect(playerUpdates[0]).toMatchObject({ athleteId: 'athlete-v053', calledUp: true, starter: true });
-    expect(playerUpdates[1]).toMatchObject({ athleteId: 'athlete-juliao', sourceTeamId: 'team-iniciados', calledUp: true, starter: false });
+    expect(strategyCalls).toBe(1);
+    expect(sourceTeamIds).toMatchObject({ 'athlete-v053': 'team-v053', 'athlete-juliao': 'team-iniciados' });
   });
 });
