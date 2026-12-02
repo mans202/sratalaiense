@@ -19,7 +19,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     select: { id: true, name: true, photoDataUrl: true, memberships: { select: { teamId: true, team: { select: { id: true, name: true, season: true, clubId: true } } } }, guardians: { select: { userId: true } } },
   });
   if (!athlete) return NextResponse.json({ error: 'Atleta não encontrado' }, { status: 404 });
-  const athleteTeamIds = athlete.memberships.map(membership => membership.teamId);
+  const athleteTeamIds = athlete.memberships
+    .filter(membership => !scope || membership.team.clubId === scope.clubId)
+    .map(membership => membership.teamId);
   const isGuardian = role === 'GUARDIAN';
   const guardianAllowed = isGuardian && guardianCanAccessAthlete(user.id, athlete.guardians);
   // A coach may only see teams explicitly assigned to them, even when the
