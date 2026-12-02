@@ -80,3 +80,15 @@
 - Não executar testes mutáveis em produção.
 - Não apagar nem reescrever histórico de jogos, avaliações, convocatórias ou estatísticas.
 - Minimizar consumo de GitHub Actions.
+
+## Implementação v0.57 — atualização de 02/12/2026
+
+- Importação explícita dos desenhos compatíveis da biblioteca de modelos para o quadro tático, sem alterar o modelo original nem apagar desenhos existentes.
+- Limites de titulares validados no servidor de acordo com o formato da competição (F11/F7/F5).
+- Gravação da estratégia e sincronização de convocados/titulares com `MatchPlayerStat` numa única transação; os campos de participação e estatística já existentes são preservados.
+- Notificações aos encarregados mantêm chaves idempotentes e são criadas após a transação quando surge uma nova convocatória.
+- API e interface de treinadores limitadas aos escalões atribuídos; a origem de atletas convocados de outro escalão é validada também no servidor.
+- Relatório pós-jogo passa a permitir avaliar cada um dos seis princípios (executado, parcial, não executado ou por avaliar), com pontos fortes, desvios e correções para o treino seguinte. O texto histórico do relatório mantém-se.
+- Testes unitários para a política de escalões e E2E para a gravação integrada atualizados.
+
+Estado desta atualização: CI focado em execução; Preview da última revisão em build. Ainda não autorizado/realizado merge, migração ou deploy de produção.
