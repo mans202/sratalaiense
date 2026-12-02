@@ -11,7 +11,8 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     expect(coordinatorResponse.status(), await coordinatorResponse.text()).toBe(200);
     const coordinator = await coordinatorResponse.json();
     expect(coordinator.scope).toBe('CLUB');
-    // team-c is added by the v0.59 same-club isolation fixture; coordinators can see every club team.\n    expect(coordinator.availableTeams.map((team: { id: string }) => team.id)).toEqual(['team-a', 'team-c']);
+    // team-c is added by the v0.59 same-club isolation fixture; coordinators can see every club team.
+    expect(coordinator.availableTeams.map((team: { id: string }) => team.id)).toEqual(['team-a', 'team-c']);
     expect(coordinator.availableSeasons).toEqual(['2026/2027']);
     expect(coordinator.teams.map((team: { id: string }) => team.id)).toEqual(['team-a', 'team-c']);
     expect(coordinator.counts).toMatchObject({ teams: 2, athletes: 1, evaluations: 4, published: 1, drafts: 3 });
