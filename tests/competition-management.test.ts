@@ -11,9 +11,10 @@ const statisticsPage = readFileSync('app/estatisticas/page.tsx', 'utf8');
 const page = readFileSync('app/competicoes/page.tsx', 'utf8');
 const matchesPage = readFileSync('app/jogos/page.tsx', 'utf8');
 
-test('synthetic integration database applies the match rules migration', () => {
+test('synthetic integration database applies the v0.58 opponent venue migration', () => {
   const helper = readFileSync('tests/helpers/test-database.ts', 'utf8');
   assert.match(helper, /20261201180000_v054_match_rules/);
+  assert.match(helper, /20261202120000_v058_opponent_venues/);
 });
 
 test('competition records persist canonical game format and default duration', () => {
@@ -29,6 +30,9 @@ test('competition, round and venue records are club-owned and match references a
   assert.match(schema, /model CompetitionRound \{/);
   assert.match(schema, /@@unique\(\[competitionId,number\]\)/);
   assert.match(schema, /model Venue \{/);
+  assert.match(schema, /opponentClubId String\?/);
+  assert.match(schema, /isDefault Boolean @default\(false\)/);
+  assert.match(schema, /opponentClub OpponentClub\?/);
   assert.match(schema, /@@unique\(\[id,clubId\]\)/);
   assert.match(schema, /roundRecord CompetitionRound\? @relation\(fields: \[roundId, competitionId, clubId\]/);
   assert.match(schema, /venueRecord Venue\? @relation\(fields: \[venueId, clubId\]/);
@@ -51,6 +55,7 @@ test('linked competition rounds and venues are checked against the team club', (
   assert.match(matchesApi, /competition\.findFirst\(\{where:\{id:competitionId,clubId:team\.clubId/);
   assert.match(matchesApi, /competitionRound\.findFirst\(\{where:\{id:roundId,competitionId,clubId:team\.clubId/);
   assert.match(matchesApi, /venue\.findFirst\(\{where:\{id:venueId,clubId:team\.clubId/);
+  assert.match(matchesApi, /item\.opponentClubId&&item\.opponentClubId!==data\.opponentClubId/);
 });
 
 test('competition and venue deletion is blocked while match history references the record', () => {
@@ -59,18 +64,17 @@ test('competition and venue deletion is blocked while match history references t
   assert.match(venuesApi, /venue\.\_count\.matches/);
 });
 
-test('competition administration provides rounds, coordinate map preview and attribution', () => {
+test('competition administration provides rounds, opponent venues and Google Maps navigation', () => {
   assert.match(page, /Adicionar jornada/);
-  assert.match(page, /latitude/);
-  assert.match(page, /longitude/);
-  assert.match(page, /OpenFreeMap/);
-  assert.match(page, /mapCoordinates/);
-  const mapComponent = readFileSync('app/competicoes/openfree-map.tsx', 'utf8');
-  assert.match(mapComponent, /tiles\.openfreemap\.org\/styles\/liberty/);
-  assert.match(mapComponent, /maplibre-gl@6\.20\.0/);
-  assert.match(page, /© OpenStreetMap contributors/);
+  assert.match(page, /opponentClubId/);
+  assert.match(page, /Recinto predefinido/);
+  assert.match(page, /google\.com\/maps\?q=/);
+  assert.match(page, /google\.com\/maps\/dir/);
+  assert.doesNotMatch(page, /OpenFreeMap/);
   assert.match(matchesPage, /Competição registada/);
   assert.match(matchesPage, /Recinto registado/);
+  assert.match(matchesPage, /v\.opponentClubId===selectedClubId/);
+  assert.match(matchesPage, /v\.opponentClubId===form\.opponentClubId/);
 });
 
 test('match rules enforce duration, starter limits and separate own goals', () => {
