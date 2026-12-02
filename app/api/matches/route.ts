@@ -110,7 +110,9 @@ export async function PATCH(req:NextRequest){
    const role=scope?.role??user.role;
    if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH'].includes(role))return NextResponse.json({error:'Sem permissão para editar a estratégia deste jogo'},{status:403});
    const {validateMatchStrategy}=await import('../../../lib/match-strategy');
-   const validation=validateMatchStrategy(b.strategy);
+   const competitionRules=old.competitionId?await prisma.competition.findFirst({where:{id:old.competitionId,clubId:old.clubId??undefined},select:{gameFormat:true}}):null;
+   const maxStarters=maxStartersForGameFormat(competitionRules?.gameFormat)??11;
+   const validation=validateMatchStrategy(b.strategy,maxStarters);
    if(validation)return NextResponse.json({error:validation},{status:400});
    const team=await prisma.team.findFirst({where:{id:old.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true}});
    if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
