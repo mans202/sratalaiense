@@ -73,13 +73,6 @@ export default function CompetitionsPage() {
     const ok = await send('/api/venues', venueEditing ? 'PATCH' : 'POST', { ...venueForm, latitude: venueForm.latitude || null, longitude: venueForm.longitude || null, opponentClubId: venueForm.opponentClubId || null, ...(venueEditing ? { id: venueEditing } : {}) });
     if (ok) { setVenueForm(emptyVenue); setVenueEditing(null); }
   }
-  const mapCoordinates = (venue: Venue | typeof emptyVenue) => {
-    const latitude = Number(venue.latitude), longitude = Number(venue.longitude);
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || venue.latitude === null || venue.longitude === null || venue.latitude === '' || venue.longitude === '') return null;
-    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
-    return { latitude, longitude };
-  };
-
   return <main className="competitions-page">
     <header className="space-y-2"><p className="text-sm font-semibold tracking-wide text-slate-500">GESTÃO DESPORTIVA</p><h1 className="text-3xl font-bold">Competições, jornadas e locais</h1><p className="max-w-3xl text-slate-600">Organiza as competições da época, gere as jornadas e guarda os recintos com coordenadas e mapa para consulta rápida.</p></header>
     {message && <p role="status" className="rounded-lg border p-3">{message}</p>}
