@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import './strategy.css';
+import { extractTacticalStrategyDrawings } from '../../../lib/tactical-drawing';
 
 type Team = { id: string; name: string; season: string; clubId: string | null; clubName: string };
 type Athlete = { id: string; name: string; jerseyNumber: number | null; isActive?: boolean; memberships: { teamId: string; team?: { id: string; name: string; season: string; clubId: string | null } }[]; historical?: boolean };
-type Player = { athleteId: string; calledUp: boolean; starter: boolean; played: boolean; minutes: number; goals: number; assists: number; rating: number | null; notes: string | null; sourceTeamId?: string | null; sourceTeam?: { id: string; name: string; season: string; clubId: string | null } | null; athlete?: { id: string; name: string; jerseyNumber: number | null } };
+type Player = { athleteId: string; calledUp: boolean; starter: boolean; played: boolean; minutes: number; goals: number; ownGoals: number; assists: number; rating: number | null; notes: string | null; sourceTeamId?: string | null; sourceTeam?: { id: string; name: string; season: string; clubId: string | null } | null; athlete?: { id: string; name: string; jerseyNumber: number | null } };
 type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensiveOrganization' | 'offensiveTransition' | 'offensiveSetPieces' | 'defensiveSetPieces';
 type Principle = { description: string; coachingPoints: string; drawing?: Record<string, unknown> };
 type Model = { id: string; clubId: string; name: string; season: string | null; principles: Record<PrincipleKey, Principle> };
@@ -61,6 +62,24 @@ export default function MatchStrategyPage() {
   }, [athletes, current?.teamId, current?.players, currentTeam?.clubId]);
   const selectedModel = models.find(model => model.id === strategy.tacticalGameModelId) || null;
   const availableModels = models.filter(model => !!currentTeam?.clubId && model.clubId === currentTeam.clubId);
+
+  function importModelDrawings() {
+    if (!selectedModel) return;
+    const imported = definitions.flatMap(({ key }) =>
+      extractTacticalStrategyDrawings(selectedModel.principles[key]?.drawing),
+    );
+    if (!imported.length) {
+      setMessage('Este modelo ainda não tem desenhos táticos compatíveis para importar.');
+      return;
+    }
+    if (strategy.drawings.length + imported.length > 40) {
+      setError('A estratégia já tem desenhos suficientes. Remove alguns antes de importar os do modelo.');
+      return;
+    }
+    setStrategy(current => ({ ...current, drawings: [...current.drawings, ...imported] }));
+    setError('');
+    setMessage(imported.length + ' desenho(s) importado(s). Os desenhos existentes foram preservados; guarda a estratégia para manter as alterações.');
+  }
 
   useEffect(() => {
     let active = true;
@@ -193,28 +212,21 @@ export default function MatchStrategyPage() {
     if (starters.some(id => !calledUp.includes(id))) { setError('Todos os titulares têm de estar convocados.'); return; }
     if (calledUp.length > 30) { setError('A convocatória não pode exceder 30 atletas.'); return; }
     const strategyToSave = { ...strategy, calledUpAthleteIds: calledUp, startingAthleteIds: starters };
+    const sourceTeamIds = Object.fromEntries(roster.map(athlete => {
+      const previous = current.players.find(player => player.athleteId === athlete.id);
+      return [athlete.id, previous?.sourceTeamId || athlete.memberships.find(item => item.teamId === current.teamId)?.teamId || athlete.memberships[0]?.teamId || current.teamId];
+    }));
     setBusy(true); setError(''); setMessage('');
     try {
-      const strategyResponse = await fetch('/api/matches', {
+      const response = await fetch('/api/matches', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: current.id, action: 'strategy', strategy: strategyToSave }),
+        body: JSON.stringify({ id: current.id, action: 'strategy', strategy: strategyToSave, sourceTeamIds }),
       });
-      const strategyData = await readJson(strategyResponse);
-      if (!strategyResponse.ok) throw new Error(errorText(strategyData, 'Não foi possível guardar a estratégia.'));
-      for (const athlete of roster) {
-        const previous = current.players.find(player => player.athleteId === athlete.id);
-        const isCalled = calledUp.includes(athlete.id);
-        if ((previous?.calledUp || false) === isCalled) continue;
-        const playerResponse = await fetch('/api/matches', {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: current.id, action: 'player', athleteId: athlete.id, sourceTeamId: previous?.sourceTeamId || athlete.memberships.find(item => item.teamId !== current.teamId)?.teamId || current.teamId, calledUp: isCalled, played: false, starter: false, minutes: 0, goals: 0, assists: 0, rating: null, notes: previous?.notes || '' }),
-        });
-        const playerData = await readJson(playerResponse);
-        if (!playerResponse.ok) throw new Error(errorText(playerData, 'A estratégia foi guardada, mas houve um erro ao atualizar a convocatória.'));
-      }
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(errorText(data, 'Não foi possível guardar a estratégia e a convocatória.'));
       setMatches(currentRows => currentRows.map(item => item.id === current.id ? { ...item, strategy: strategyToSave, players: roster.map(athlete => {
         const previous = current.players.find(player => player.athleteId === athlete.id);
-        return { athleteId: athlete.id, calledUp: calledUp.includes(athlete.id), starter: previous?.starter || false, played: previous?.played || false, minutes: previous?.minutes || 0, goals: previous?.goals || 0, assists: previous?.assists || 0, rating: previous?.rating ?? null, notes: previous?.notes || null, sourceTeamId: previous?.sourceTeamId || athlete.memberships.find(item => item.teamId !== current.teamId)?.teamId || current.teamId, athlete: { id: athlete.id, name: athlete.name, jerseyNumber: athlete.jerseyNumber } };
+        return { athleteId: athlete.id, calledUp: calledUp.includes(athlete.id), starter: starters.includes(athlete.id), played: previous?.played || false, minutes: previous?.minutes || 0, goals: previous?.goals || 0, ownGoals: previous?.ownGoals || 0, assists: previous?.assists || 0, rating: previous?.rating ?? null, notes: previous?.notes || null, sourceTeamId: sourceTeamIds[athlete.id], athlete: { id: athlete.id, name: athlete.name, jerseyNumber: athlete.jerseyNumber } };
       }) } : item));
       setMessage('Estratégia, posicionamentos e convocatória guardados.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Erro ao guardar.'); }
@@ -231,6 +243,7 @@ export default function MatchStrategyPage() {
       <section className="strategy-panel strategy-toolbar">
         <label>Jogo<select value={matchId} onChange={event => chooseMatch(event.target.value)}>{matches.map(match => <option key={match.id} value={match.id}>{match.team.name} · {match.opponent} · {new Date(match.kickoff).toLocaleDateString('pt-PT')}</option>)}</select></label>
         <label>Modelo de Jogo<select value={strategy.tacticalGameModelId || ''} onChange={event => chooseModel(event.target.value)}><option value="">Sem modelo associado</option>{availableModels.map(model => <option key={model.id} value={model.id}>{model.name}{model.season ? ' · ' + model.season : ''}</option>)}</select></label>
+        <button type="button" className="strategy-apply-formation" disabled={!selectedModel} onClick={importModelDrawings}>Importar desenhos do modelo</button>
         <label>Sistema tático<select value={strategy.formation} onChange={event => setStrategy(current => ({ ...current, formation: event.target.value }))}>{['4-3-3','4-4-2','4-2-3-1','3-5-2','3-4-3','4-1-4-1','5-3-2'].map(value => <option key={value}>{value}</option>)}</select></label>
         <button type="button" className="strategy-apply-formation" onClick={() => applyFormation(strategy.formation)}>Aplicar aos titulares</button>
       </section>

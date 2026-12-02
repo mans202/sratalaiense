@@ -163,7 +163,7 @@ export default function GameModelPage() {
         <details className="game-model-drawing">
           <summary>Dados do desenho tático (JSON)</summary>
           <textarea disabled={!canEdit} rows={4} value={drawingText[key] ?? JSON.stringify(draft.principles[key].drawing, null, 2)} onChange={event => setDrawingText(current => ({ ...current, [key]: event.target.value }))} aria-label={'Dados do desenho tático: ' + label} />
-          <small>Estrutura preparada para guardar posicionamentos, linhas, setas e zonas do quadro tático. A edição visual será integrada na fase de estratégia pré-jogo.</small>
+          <small>Para importar no quadro tático, guarda um objeto com a propriedade drawings, contendo elementos arrow ou line com x1, y1, x2, y2 e label. As coordenadas usam uma escala de 0 a 100.</small>
         </details>
       </article>)}
     </section>

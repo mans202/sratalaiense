@@ -23,7 +23,7 @@ export type MatchStrategy = {
 
 const formations = new Set(['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '4-1-4-1', '5-3-2']);
 
-export function validateMatchStrategy(input: unknown): string | null {
+export function validateMatchStrategy(input: unknown, maxStarters = 11): string | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return 'Estratégia inválida';
   const value = input as Record<string, unknown>;
   if (value.tacticalGameModelId !== null && value.tacticalGameModelId !== undefined &&
@@ -38,7 +38,7 @@ export function validateMatchStrategy(input: unknown): string | null {
   for (const field of ['calledUpAthleteIds', 'startingAthleteIds'] as const) {
     if (!Array.isArray(value[field]) || value[field].length > 30 || value[field].some(id => typeof id !== 'string' || !id || id.length > 64) || new Set(value[field]).size !== value[field].length) return 'Convocatória ou titulares inválidos';
   }
-  if ((value.startingAthleteIds as string[]).length > 11) return 'A equipa titular não pode exceder 11 atletas';
+  if ((value.startingAthleteIds as string[]).length > maxStarters) return 'A equipa titular não pode exceder ' + maxStarters + ' atletas';
   if (!(value.startingAthleteIds as string[]).every(id => (value.calledUpAthleteIds as string[]).includes(id))) return 'Todos os titulares têm de estar convocados';
   if (!Array.isArray(value.positions) || value.positions.length > 30) return 'Posicionamentos inválidos';
   const ids = new Set<string>();
