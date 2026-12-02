@@ -22,6 +22,7 @@ Consolidar as entregas v0.53–v0.58 sem duplicar modelos ou fontes de verdade; 
 - Em `GET /api/athlete-history`, a validação inicial do treinador estava limitada a pelo menos uma equipa atribuída, mas a resposta podia incluir avaliações e nomes de outros escalões do mesmo clube. O histórico de jogos também tem de ficar limitado às equipas atribuídas.
 - Correção: o treinador só pode consultar atletas atualmente associados a uma equipa que lhe esteja atribuída; as avaliações devolvidas têm também de pertencer a uma equipa atribuída. Mantém-se a regra de ver rascunhos próprios e avaliações publicadas da equipa autorizada.
 - Teste E2E de regressão: atleta sintético com associação a duas equipas do mesmo clube, treinador atribuído apenas à primeira e rascunho criado por esse treinador na segunda. Os endpoints de avaliações e histórico não podem devolver esse rascunho nem revelar a equipa não atribuída.
+- Também foi identificado que o endpoint genérico permitia reabrir um jogo concluído sem registos individuais. A transição foi bloqueada; a reabertura exige um fluxo específico e auditável. O teste usa um jogo sintético concluído sem linhas de participação.
 - O fixture é executado apenas na base de dados E2E isolada e nunca altera dados reais.
 
 ## Itens de auditoria ainda em curso
@@ -29,9 +30,10 @@ Consolidar as entregas v0.53–v0.58 sem duplicar modelos ou fontes de verdade; 
 2. Rever consistência entre estratégia planeada, convocados, titulares, suplentes e estatísticas efetivas.
 3. Confirmar que jogos não concluídos não contaminam estatísticas e dashboards.
 4. Validar ligação competição → jornada → jogo → recinto e isolamento por clube/adversário.
-5. Rever permissões configuráveis e negações explícitas (deny overrides).
-6. Rever fluxos mobile/tablet/desktop e acessibilidade nos percursos principais.
-7. Inspecionar PRs antigas em Draft da v0.54 (#185 e #189) e confirmar se são trabalho já integrado ou alterações ainda pendentes; não integrar branches antigas sem comparação com a main.
+5. Impedir que jogos concluídos regressem a estados não concluídos por atualização genérica; correções de resultado mantêm o estado concluído.
+6. Rever permissões configuráveis e negações explícitas (deny overrides).
+7. Rever fluxos mobile/tablet/desktop e acessibilidade nos percursos principais.
+8. Inspecionar PRs antigas em Draft da v0.54 (#185 e #189) e confirmar se são trabalho já integrado ou alterações ainda pendentes; não integrar branches antigas sem comparação com a main.
 
 ## Critérios de saída
 - Testes unitários e de integração verdes.
