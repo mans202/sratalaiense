@@ -6,7 +6,7 @@ import { extractTacticalStrategyDrawings } from '../../../lib/tactical-drawing';
 
 type Team = { id: string; name: string; season: string; clubId: string | null; clubName: string };
 type Athlete = { id: string; name: string; jerseyNumber: number | null; isActive?: boolean; memberships: { teamId: string; team?: { id: string; name: string; season: string; clubId: string | null } }[]; historical?: boolean };
-type Player = { athleteId: string; calledUp: boolean; starter: boolean; played: boolean; minutes: number; goals: number; assists: number; rating: number | null; notes: string | null; sourceTeamId?: string | null; sourceTeam?: { id: string; name: string; season: string; clubId: string | null } | null; athlete?: { id: string; name: string; jerseyNumber: number | null } };
+type Player = { athleteId: string; calledUp: boolean; starter: boolean; played: boolean; minutes: number; goals: number; ownGoals: number; assists: number; rating: number | null; notes: string | null; sourceTeamId?: string | null; sourceTeam?: { id: string; name: string; season: string; clubId: string | null } | null; athlete?: { id: string; name: string; jerseyNumber: number | null } };
 type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensiveOrganization' | 'offensiveTransition' | 'offensiveSetPieces' | 'defensiveSetPieces';
 type Principle = { description: string; coachingPoints: string; drawing?: Record<string, unknown> };
 type Model = { id: string; clubId: string; name: string; season: string | null; principles: Record<PrincipleKey, Principle> };
@@ -234,7 +234,7 @@ export default function MatchStrategyPage() {
       }
       setMatches(currentRows => currentRows.map(item => item.id === current.id ? { ...item, strategy: strategyToSave, players: roster.map(athlete => {
         const previous = current.players.find(player => player.athleteId === athlete.id);
-        return { athleteId: athlete.id, calledUp: calledUp.includes(athlete.id), starter: previous?.starter || false, played: previous?.played || false, minutes: previous?.minutes || 0, goals: previous?.goals || 0, assists: previous?.assists || 0, rating: previous?.rating ?? null, notes: previous?.notes || null, sourceTeamId: previous?.sourceTeamId || athlete.memberships.find(item => item.teamId !== current.teamId)?.teamId || current.teamId, athlete: { id: athlete.id, name: athlete.name, jerseyNumber: athlete.jerseyNumber } };
+        return { athleteId: athlete.id, calledUp: calledUp.includes(athlete.id), starter: previous?.starter || false, played: previous?.played || false, minutes: previous?.minutes || 0, goals: previous?.goals || 0, ownGoals: previous?.ownGoals || 0, assists: previous?.assists || 0, rating: previous?.rating ?? null, notes: previous?.notes || null, sourceTeamId: previous?.sourceTeamId || athlete.memberships.find(item => item.teamId !== current.teamId)?.teamId || current.teamId, athlete: { id: athlete.id, name: athlete.name, jerseyNumber: athlete.jerseyNumber } };
       }) } : item));
       setMessage('Estratégia, posicionamentos e convocatória guardados.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Erro ao guardar.'); }
