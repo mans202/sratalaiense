@@ -194,8 +194,8 @@ export async function PATCH(req:NextRequest){
     }
     return updatedMatch;
    });
-   const newlyCalled=[...requestedCallups].filter(athleteId=>!previousByAthlete.get(athleteId)?.calledUp);
-   for(const athleteId of newlyCalled){
+   // Reconcile notifications for every current call-up; unique request keys make retries idempotent.
+   for(const athleteId of requestedCallups){
     const athlete=athleteById.get(athleteId);
     const [matchTeam,guardians]=await Promise.all([
      prisma.team.findUnique({where:{id:old.teamId},select:{name:true}}),
