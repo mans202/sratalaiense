@@ -223,10 +223,11 @@ export default function MatchStrategyPage() {
       for (const athlete of roster) {
         const previous = current.players.find(player => player.athleteId === athlete.id);
         const isCalled = calledUp.includes(athlete.id);
-        if ((previous?.calledUp || false) === isCalled) continue;
+        const isStarter = starters.includes(athlete.id);
+        if ((previous?.calledUp || false) === isCalled && (previous?.starter || false) === isStarter) continue;
         const playerResponse = await fetch('/api/matches', {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: current.id, action: 'player', athleteId: athlete.id, sourceTeamId: previous?.sourceTeamId || athlete.memberships.find(item => item.teamId !== current.teamId)?.teamId || current.teamId, calledUp: isCalled, played: false, starter: false, minutes: 0, goals: 0, assists: 0, rating: null, notes: previous?.notes || '' }),
+          body: JSON.stringify({ id: current.id, action: 'player', athleteId: athlete.id, sourceTeamId: previous?.sourceTeamId || athlete.memberships.find(item => item.teamId !== current.teamId)?.teamId || current.teamId, calledUp: isCalled, played: previous?.played || false, starter: isStarter, minutes: previous?.minutes || 0, goals: previous?.goals || 0, ownGoals: previous?.ownGoals || 0, assists: previous?.assists || 0, rating: previous?.rating ?? null, notes: previous?.notes || '' }),
         });
         const playerData = await readJson(playerResponse);
         if (!playerResponse.ok) throw new Error(errorText(playerData, 'A estratégia foi guardada, mas houve um erro ao atualizar a convocatória.'));
