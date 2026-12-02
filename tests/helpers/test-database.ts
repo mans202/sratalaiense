@@ -64,6 +64,8 @@ export async function createTestDatabase() {
   await client.query(await readFile('prisma/migrations/20261201180000_v054_match_rules/migration.sql', 'utf8'));
   // v0.55 audit and call-up origin are applied to this isolated E2E database too.
   await client.query(await readFile('prisma/migrations/20261201190000_v055_sports_audit_callup_origin/migration.sql', 'utf8'));
+  // v0.58 opponent venue links are required by competition and match integration tests.
+  await client.query(await readFile('prisma/migrations/20261202120000_v058_opponent_venues/migration.sql', 'utf8'));
   const migrationSnapshot = await client.query(
     `SELECT a.title,a.body,a.status,a."publishedAt",n."readAt",to_char(a."publishedAt",'YYYY-MM-DD HH24:MI') AS published_civil,to_char(n."readAt",'YYYY-MM-DD HH24:MI') AS read_civil,(SELECT count(*) FROM "EmailDelivery") AS emails FROM "Announcement" a JOIN "Notification" n ON n."announcementId"=a.id WHERE a.id='legacy-notice'`,
   );
