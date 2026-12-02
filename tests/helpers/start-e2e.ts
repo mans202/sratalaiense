@@ -172,6 +172,19 @@ async function main() {
       },
     });
   }
+    await db.prisma.match.create({
+      data: {
+        id: "completed-match-no-player-stats",
+        teamId: "team-a",
+        clubId: "sra-legacy-club",
+        opponent: "Jogo concluído sintético",
+        kickoff: new Date("2026-11-02T15:00:00Z"),
+        status: "COMPLETED",
+        goalsFor: 1,
+        goalsAgainst: 0,
+        collectiveReport: { statistics: "Relatório sintético preservado" },
+      },
+    });
   if (process.env.SRA_DASHBOARD_TENANT_E2E === "true") {
     if (process.env.SRA_MULTICLUB_ENABLED !== "true")
       throw new Error("Dashboard tenant E2E requires the isolated multi-club fixture.");
