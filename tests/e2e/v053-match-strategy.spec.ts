@@ -73,7 +73,7 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     expect(savedStrategy.positions).toHaveLength(1);
     expect(savedStrategy.drawings).toHaveLength(2);
     expect(playerUpdates).toHaveLength(2);
-    expect(playerUpdates[0]).toMatchObject({ athleteId: 'athlete-v053', calledUp: true, starter: false });
-    expect(playerUpdates[1]).toMatchObject({ athleteId: 'athlete-juliao', sourceTeamId: 'team-iniciados', calledUp: true });
+    expect(playerUpdates[0]).toMatchObject({ athleteId: 'athlete-v053', calledUp: true, starter: true });
+    expect(playerUpdates[1]).toMatchObject({ athleteId: 'athlete-juliao', sourceTeamId: 'team-iniciados', calledUp: true, starter: false });
   });
 });
