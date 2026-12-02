@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import './strategy.css';
+import { extractTacticalStrategyDrawings } from '../../../lib/tactical-drawing';
 
 type Team = { id: string; name: string; season: string; clubId: string | null; clubName: string };
 type Athlete = { id: string; name: string; jerseyNumber: number | null; isActive?: boolean; memberships: { teamId: string; team?: { id: string; name: string; season: string; clubId: string | null } }[]; historical?: boolean };
@@ -61,6 +62,24 @@ export default function MatchStrategyPage() {
   }, [athletes, current?.teamId, current?.players, currentTeam?.clubId]);
   const selectedModel = models.find(model => model.id === strategy.tacticalGameModelId) || null;
   const availableModels = models.filter(model => !!currentTeam?.clubId && model.clubId === currentTeam.clubId);
+
+  function importModelDrawings() {
+    if (!selectedModel) return;
+    const imported = definitions.flatMap(({ key }) =>
+      extractTacticalStrategyDrawings(selectedModel.principles[key]?.drawing),
+    );
+    if (!imported.length) {
+      setMessage('Este modelo ainda não tem desenhos táticos compatíveis para importar.');
+      return;
+    }
+    if (strategy.drawings.length + imported.length > 40) {
+      setError('A estratégia já tem desenhos suficientes. Remove alguns antes de importar os do modelo.');
+      return;
+    }
+    setStrategy(current => ({ ...current, drawings: [...current.drawings, ...imported] }));
+    setError('');
+    setMessage(imported.length + ' desenho(s) importado(s). Os desenhos existentes foram preservados; guarda a estratégia para manter as alterações.');
+  }
 
   useEffect(() => {
     let active = true;
@@ -231,6 +250,7 @@ export default function MatchStrategyPage() {
       <section className="strategy-panel strategy-toolbar">
         <label>Jogo<select value={matchId} onChange={event => chooseMatch(event.target.value)}>{matches.map(match => <option key={match.id} value={match.id}>{match.team.name} · {match.opponent} · {new Date(match.kickoff).toLocaleDateString('pt-PT')}</option>)}</select></label>
         <label>Modelo de Jogo<select value={strategy.tacticalGameModelId || ''} onChange={event => chooseModel(event.target.value)}><option value="">Sem modelo associado</option>{availableModels.map(model => <option key={model.id} value={model.id}>{model.name}{model.season ? ' · ' + model.season : ''}</option>)}</select></label>
+        <button type="button" className="strategy-apply-formation" disabled={!selectedModel} onClick={importModelDrawings}>Importar desenhos do modelo</button>
         <label>Sistema tático<select value={strategy.formation} onChange={event => setStrategy(current => ({ ...current, formation: event.target.value }))}>{['4-3-3','4-4-2','4-2-3-1','3-5-2','3-4-3','4-1-4-1','5-3-2'].map(value => <option key={value}>{value}</option>)}</select></label>
         <button type="button" className="strategy-apply-formation" onClick={() => applyFormation(strategy.formation)}>Aplicar aos titulares</button>
       </section>
