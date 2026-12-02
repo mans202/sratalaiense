@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { canCallUpFromAnotherTeam, canManageAthleteStatus, canReopenEvaluation } from '../lib/v055-policies';
+import { canCallUpFromAnotherTeam, canCoachAccessSourceTeam, canManageAthleteStatus, canReopenEvaluation } from '../lib/v055-policies';
 
 const base = {
   role: 'COACH' as const,
@@ -61,3 +61,10 @@ test('SUPER_ADMIN, CLUB_MANAGER, ADMIN and COORDINATOR can change athlete status
 });
 
 // CLUB_MANAGER is intentionally included by the approved v0.55 option B.
+
+test('coach cross-team call-up is limited to teams assigned to that coach', () => {
+  assert.equal(canCoachAccessSourceTeam('COACH', 'infantis', 'iniciados', ['iniciados']), true);
+  assert.equal(canCoachAccessSourceTeam('COACH', 'infantis', 'tranquinas', ['iniciados']), false);
+  assert.equal(canCoachAccessSourceTeam('COACH', 'infantis', 'infantis', []), true);
+  assert.equal(canCoachAccessSourceTeam('COORDINATOR', 'infantis', 'tranquinas', []), true);
+});
