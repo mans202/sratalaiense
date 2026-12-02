@@ -157,7 +157,14 @@ export async function PATCH(req:NextRequest){
    const keys=['offensiveOrganization','defensiveTransition','defensiveOrganization','offensiveTransition','defensiveSetPieces','offensiveSetPieces','statistics'];
    if(!Array.isArray(checklist)||checklist.length>40||checklist.some((item:any)=>typeof item!=='string'||item.trim().length>120))return NextResponse.json({error:'Lista de material inválida'},{status:400});
    if(!report||typeof report!=='object'||Array.isArray(report)||keys.some(key=>typeof report[key]!=='string'||report[key].length>3000))return NextResponse.json({error:'Relatório coletivo inválido'},{status:400});
-   const match=await prisma.match.update({where:{id},data:{materialChecklist:checklist.map((item:string)=>item.trim()).filter(Boolean),collectiveReport:Object.fromEntries(keys.map(key=>[key,report[key].trim()]))}});
+   const principleKeys=['offensiveOrganization','defensiveTransition','defensiveOrganization','offensiveTransition','offensiveSetPieces','defensiveSetPieces'];
+   const existingReviews=(old.collectiveReport&&typeof old.collectiveReport==='object'&&!Array.isArray(old.collectiveReport)?(old.collectiveReport as Record<string,unknown>).principleReviews:undefined);
+   const principleReviews=report.principleReviews===undefined?existingReviews:report.principleReviews;
+   if(principleReviews!==undefined&&(!principleReviews||typeof principleReviews!=='object'||Array.isArray(principleReviews)||principleKeys.some(key=>{
+    const review=(principleReviews as Record<string,any>)[key];
+    return !review||typeof review!=='object'||!['NOT_REVIEWED','EXECUTED','PARTIAL','NOT_EXECUTED'].includes(review.status)||['strengths','deviations','correctiveAction'].some(field=>typeof review[field]!=='string'||review[field].length>1500);
+   })))return NextResponse.json({error:'A avaliação dos seis princípios táticos é inválida.'},{status:400});
+   const match=await prisma.match.update({where:{id},data:{materialChecklist:checklist.map((item:string)=>item.trim()).filter(Boolean),collectiveReport:{...Object.fromEntries(keys.map(key=>[key,report[key].trim()])),...(principleReviews!==undefined?{principleReviews}: {})}}});
    return NextResponse.json({match});
   }
   if(b.action==='player'){
