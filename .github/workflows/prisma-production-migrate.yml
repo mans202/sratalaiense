@@ -18,6 +18,7 @@ on:
         description: "Reviewed migration family to apply"
         required: true
         type: choice
+        default: v039
         options:
           - v039
           - v058
