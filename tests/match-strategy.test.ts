@@ -44,6 +44,15 @@ test('requires all six principle fields and valid unique player coordinates', ()
   assert.match(validateMatchStrategy({ ...strategy, drawings: [{ kind: 'arrow', x1: 0, y1: 0, x2: 101, y2: 50, label: '' }] }) || '', /Coordenadas do desenho/);
 });
 
+test('enforces F7 and F5 limits when validating planned starters', () => {
+  const strategy = validStrategy();
+  const seven = { ...strategy, calledUpAthleteIds: Array.from({ length: 8 }, (_, index) => 'p' + index), startingAthleteIds: Array.from({ length: 8 }, (_, index) => 'p' + index), positions: [] };
+  assert.match(validateMatchStrategy(seven, 7) || '', /7 titulares/);
+  const five = { ...strategy, calledUpAthleteIds: Array.from({ length: 6 }, (_, index) => 'p' + index), startingAthleteIds: Array.from({ length: 6 }, (_, index) => 'p' + index), positions: [] };
+  assert.match(validateMatchStrategy(five, 5) || '', /5 titulares/);
+  assert.equal(validateMatchStrategy({ ...five, calledUpAthleteIds: five.calledUpAthleteIds.slice(0, 5), startingAthleteIds: five.startingAthleteIds.slice(0, 5) }, 5), null);
+});
+
 test('moves a player position, clamps pitch boundaries and replaces the old coordinate', () => {
   const moved = moveStrategyPosition([{ athleteId: 'a', x: 10, y: 20 }, { athleteId: 'b', x: 30, y: 40 }], 'a', 120, -5);
   assert.deepEqual(moved, [{ athleteId: 'b', x: 30, y: 40 }, { athleteId: 'a', x: 100, y: 0 }]);
