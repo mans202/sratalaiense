@@ -2,22 +2,23 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import './competitions.css';
-import OpenFreeMap from './openfree-map';
 
 type Round = { id: string; number: number; name: string; startsAt: string | null; endsAt: string | null };
 type Competition = { id: string; clubId: string; name: string; season: string; category: string | null; format: string | null; gameFormat: string | null; durationMinutes: number | null; startsAt: string | null; endsAt: string | null; isActive: boolean; rounds: Round[]; _count: { matches: number } };
-type Venue = { id: string; clubId: string; name: string; address: string | null; latitude: number | null; longitude: number | null; notes: string | null; _count: { matches: number } };
+type Venue = { id: string; clubId: string; name: string; address: string | null; latitude: number | null; longitude: number | null; notes: string | null; opponentClubId: string | null; isDefault: boolean; opponentClub?: { id: string; name: string } | null; _count: { matches: number } };
 type Club = { id: string; name: string };
+type OpponentClub = { id: string; clubId: string | null; name: string; isActive: boolean };
 type Permissions = { create: boolean; update: boolean; delete: boolean };
 const emptyCompetition = { name: '', season: '2026/2027', category: '', format: '', gameFormat: 'F11', durationMinutes: '90', startsAt: '', endsAt: '', clubId: '' };
 const emptyRound = { number: '1', name: 'Jornada 1', startsAt: '', endsAt: '' };
-const emptyVenue = { name: '', address: '', latitude: '', longitude: '', notes: '', clubId: '' };
+const emptyVenue = { name: '', address: '', latitude: '', longitude: '', notes: '', clubId: '', opponentClubId: '', isDefault: false };
 async function json(response: Response) { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a operação.'); return data; }
 
 export default function CompetitionsPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [venues, setVenues] = useState<Venue[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
+  const [opponentClubs, setOpponentClubs] = useState<OpponentClub[]>([]);
   const [permissions, setPermissions] = useState<Permissions>({ create: false, update: false, delete: false });
   const [competitionForm, setCompetitionForm] = useState(emptyCompetition);
   const [competitionEditing, setCompetitionEditing] = useState<string | null>(null);
@@ -31,10 +32,11 @@ export default function CompetitionsPage() {
 
   async function load() {
     try {
-      const data = await json(await fetch('/api/competitions', { cache: 'no-store' }));
+      const [data, opponentData] = await Promise.all([json(await fetch('/api/competitions', { cache: 'no-store' })), json(await fetch('/api/opponent-clubs', { cache: 'no-store' }))]);
       setCompetitions(data.competitions || []);
       setVenues(data.venues || []);
       setClubs(data.clubs || []);
+      setOpponentClubs(opponentData.clubs || []);
       setPermissions(data.permissions || { create: false, update: false, delete: false });
       setMessage('');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Erro ao carregar competições.'); }
@@ -68,16 +70,9 @@ export default function CompetitionsPage() {
   }
   async function saveVenue(event: FormEvent) {
     event.preventDefault();
-    const ok = await send('/api/venues', venueEditing ? 'PATCH' : 'POST', { ...venueForm, latitude: venueForm.latitude || null, longitude: venueForm.longitude || null, ...(venueEditing ? { id: venueEditing } : {}) });
+    const ok = await send('/api/venues', venueEditing ? 'PATCH' : 'POST', { ...venueForm, latitude: venueForm.latitude || null, longitude: venueForm.longitude || null, opponentClubId: venueForm.opponentClubId || null, ...(venueEditing ? { id: venueEditing } : {}) });
     if (ok) { setVenueForm(emptyVenue); setVenueEditing(null); }
   }
-  const mapCoordinates = (venue: Venue | typeof emptyVenue) => {
-    const latitude = Number(venue.latitude), longitude = Number(venue.longitude);
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || venue.latitude === null || venue.longitude === null || venue.latitude === '' || venue.longitude === '') return null;
-    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
-    return { latitude, longitude };
-  };
-
   return <main className="competitions-page">
     <header className="space-y-2"><p className="text-sm font-semibold tracking-wide text-slate-500">GESTÃO DESPORTIVA</p><h1 className="text-3xl font-bold">Competições, jornadas e locais</h1><p className="max-w-3xl text-slate-600">Organiza as competições da época, gere as jornadas e guarda os recintos com coordenadas e mapa para consulta rápida.</p></header>
     {message && <p role="status" className="rounded-lg border p-3">{message}</p>}
@@ -107,24 +102,22 @@ export default function CompetitionsPage() {
     </section>
 
     <section className="space-y-4 rounded-xl border p-5">
-      <div><h2 className="text-xl font-semibold">{venueEditing ? 'Editar local' : 'Locais e recintos'}</h2><p className="text-sm text-slate-600">Guarda moradas e coordenadas. O mapa usa OpenStreetMap, sem chave de API.</p></div>
+      <div><h2 className="text-xl font-semibold">{venueEditing ? 'Editar recinto' : 'Recintos'}</h2><p className="text-sm text-slate-600">Regista recintos do teu clube ou dos clubes adversários. A morada alimenta o mapa e a navegação do Google Maps; não precisas de inserir coordenadas.</p></div>
       {permissions.create || venueEditing ? <form onSubmit={saveVenue} className="grid gap-3 md:grid-cols-2">
-        {clubs.length > 0 && <label className="grid gap-1 text-sm">Clube<select className="rounded border p-2" required value={venueForm.clubId} onChange={e => setVenueForm({ ...venueForm, clubId: e.target.value })}><option value="">Selecionar clube</option>{clubs.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+        {clubs.length > 0 && <label className="grid gap-1 text-sm">Clube responsável<select className="rounded border p-2" required value={venueForm.clubId} onChange={e => setVenueForm({ ...venueForm, clubId: e.target.value })}><option value="">Selecionar clube</option>{clubs.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+        <label className="grid gap-1 text-sm">Clube adversário (opcional)<select className="rounded border p-2" value={venueForm.opponentClubId} onChange={e => setVenueForm({ ...venueForm, opponentClubId: e.target.value, isDefault: e.target.value ? venueForm.isDefault : false })}><option value="">Recinto do nosso clube</option>{opponentClubs.filter(c => (!venueForm.clubId || c.clubId === venueForm.clubId) && (c.isActive || c.id === venueForm.opponentClubId)).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <label className="grid gap-1 text-sm">Nome do recinto<input className="rounded border p-2" required maxLength={160} value={venueForm.name} onChange={e => setVenueForm({ ...venueForm, name: e.target.value })} /></label>
-        <label className="grid gap-1 text-sm md:col-span-2">Morada<input className="rounded border p-2" maxLength={300} value={venueForm.address} onChange={e => setVenueForm({ ...venueForm, address: e.target.value })} /></label>
-        <label className="grid gap-1 text-sm">Latitude<input className="rounded border p-2" type="number" step="any" min="-90" max="90" value={venueForm.latitude} onChange={e => setVenueForm({ ...venueForm, latitude: e.target.value })} /></label>
-        <label className="grid gap-1 text-sm">Longitude<input className="rounded border p-2" type="number" step="any" min="-180" max="180" value={venueForm.longitude} onChange={e => setVenueForm({ ...venueForm, longitude: e.target.value })} /></label>
+        <label className="grid gap-1 text-sm md:col-span-2">Morada completa<input className="rounded border p-2" required maxLength={300} placeholder="Rua, código postal, localidade" value={venueForm.address} onChange={e => setVenueForm({ ...venueForm, address: e.target.value })} /></label>
+        {venueForm.opponentClubId && <label className="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" checked={venueForm.isDefault} onChange={e => setVenueForm({ ...venueForm, isDefault: e.target.checked })} /> Recinto predefinido para este adversário</label>}
         <label className="grid gap-1 text-sm md:col-span-2">Notas / instruções<textarea className="rounded border p-2" rows={2} maxLength={3000} value={venueForm.notes} onChange={e => setVenueForm({ ...venueForm, notes: e.target.value })} /></label>
-        {mapCoordinates(venueForm) && <div className="venue-map-preview md:col-span-2"><OpenFreeMap {...mapCoordinates(venueForm)!} title="Pré-visualização do recinto" /></div>}
-        <div className="flex flex-wrap gap-2 md:col-span-2"><button className="rounded bg-slate-900 px-4 py-2 text-white" disabled={busy}>{venueEditing ? 'Guardar local' : 'Criar local'}</button>{venueEditing && <button type="button" className="rounded border px-4 py-2" onClick={() => { setVenueEditing(null); setVenueForm(emptyVenue); }}>Cancelar</button>}</div>
+        {venueForm.address.trim() && <div className="space-y-2 md:col-span-2"><iframe title="Pré-visualização do recinto no Google Maps" className="h-56 w-full rounded-lg border" loading="lazy" referrerPolicy="no-referrer-when-downgrade" src={'https://www.google.com/maps?q=' + encodeURIComponent(venueForm.address) + '&output=embed'} /><a className="text-sm underline" href={'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(venueForm.address)} target="_blank" rel="noreferrer">Ver rota no Google Maps</a></div>}
+        <div className="flex flex-wrap gap-2 md:col-span-2"><button className="rounded bg-slate-900 px-4 py-2 text-white" disabled={busy}>{venueEditing ? 'Guardar recinto' : 'Criar recinto'}</button>{venueEditing && <button type="button" className="rounded border px-4 py-2" onClick={() => { setVenueEditing(null); setVenueForm(emptyVenue); }}>Cancelar</button>}</div>
       </form> : null}
-      <div className="grid gap-3 md:grid-cols-2">{venues.map(venue => <article key={venue.id} className="space-y-2 rounded-lg border p-3"><div className="flex items-start justify-between gap-2"><div><h3 className="font-semibold">{venue.name}</h3><p className="text-sm text-slate-600">{venue.address || 'Sem morada'} · {venue._count.matches} jogo(s)</p></div><div className="flex gap-2">{permissions.update && <button className="text-sm underline" onClick={() => { setVenueEditing(venue.id); setVenueForm({ name: venue.name, address: venue.address || '', latitude: venue.latitude == null ? '' : String(venue.latitude), longitude: venue.longitude == null ? '' : String(venue.longitude), notes: venue.notes || '', clubId: venue.clubId }); }}>Editar</button>}{permissions.delete && <button className="text-sm underline" onClick={() => { if (window.confirm('Eliminar este local? Só é possível sem jogos associados.')) void send('/api/venues', 'DELETE', { id: venue.id }); }}>Eliminar</button>}</div></div>
-          {mapCoordinates(venue) && <OpenFreeMap {...mapCoordinates(venue)!} title={venue.name} />}
+      <div className="grid gap-3 md:grid-cols-2">{venues.map(venue => <article key={venue.id} className="space-y-2 rounded-lg border p-3"><div className="flex items-start justify-between gap-2"><div><h3 className="font-semibold">{venue.name}{venue.isDefault ? ' · Predefinido' : ''}</h3><p className="text-sm text-slate-600">{venue.opponentClub?.name || 'Recinto do nosso clube'} · {venue.address || 'Sem morada'} · {venue._count.matches} jogo(s)</p></div><div className="flex gap-2">{permissions.update && <button className="text-sm underline" onClick={() => { setVenueEditing(venue.id); setVenueForm({ name: venue.name, address: venue.address || '', latitude: venue.latitude == null ? '' : String(venue.latitude), longitude: venue.longitude == null ? '' : String(venue.longitude), notes: venue.notes || '', clubId: venue.clubId, opponentClubId: venue.opponentClubId || '', isDefault: venue.isDefault }); }}>Editar</button>}{permissions.delete && <button className="text-sm underline" onClick={() => { if (window.confirm('Eliminar este recinto? Só é possível sem jogos associados.')) void send('/api/venues', 'DELETE', { id: venue.id }); }}>Eliminar</button>}</div></div>
+          {venue.address && <><iframe title={'Mapa de ' + venue.name} className="h-48 w-full rounded-lg border" loading="lazy" referrerPolicy="no-referrer-when-downgrade" src={'https://www.google.com/maps?q=' + encodeURIComponent(venue.address) + '&output=embed'} /><a className="text-sm underline" href={'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(venue.address)} target="_blank" rel="noreferrer">Navegar para este recinto no Google Maps</a></>}
           {venue.notes && <p className="text-sm">{venue.notes}</p>}
-          {venue.latitude != null && venue.longitude != null && <a className="text-sm underline" href={'https://www.openstreetmap.org/?mlat=' + venue.latitude + '&mlon=' + venue.longitude + '#map=16/' + venue.latitude + '/' + venue.longitude} target="_blank" rel="noreferrer">Abrir no OpenStreetMap</a>}
         </article>)}</div>
-        {!venues.length && <p className="text-sm text-slate-600">Ainda não existem locais registados.</p>}
-      <p className="text-xs text-slate-500">Mapa OpenFreeMap + MapLibre. Dados © OpenStreetMap contributors e © OpenMapTiles. Não inclui pesquisa automática nem cálculo de rotas; introduz as coordenadas para colocar o marcador.</p>
+      {!venues.length && <p className="text-sm text-slate-600">Ainda não existem recintos registados.</p>}
     </section>
   </main>;
 }

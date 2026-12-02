@@ -71,8 +71,8 @@ export async function GET() {
   const clubs = scope.global ? await prisma.club.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) : [];
   const venues = await prisma.venue.findMany({
     where: scope.global ? {} : { clubId: scope.clubId! },
-    include: { _count: { select: { matches: true } } },
-    orderBy: { name: 'asc' },
+    include: { opponentClub: { select: { id: true, name: true } }, _count: { select: { matches: true } } },
+    orderBy: [{ opponentClubId: 'asc' }, { isDefault: 'desc' }, { name: 'asc' }],
   });
   return NextResponse.json({ competitions, venues, clubs, permissions: { create: canCreate, update: canUpdate, delete: canDelete } });
 }

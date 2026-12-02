@@ -14,6 +14,14 @@ on:
         description: "Type MIGRATE_PRODUCTION to authorize committed additive migrations"
         required: true
         type: string
+      migration_version:
+        description: "Reviewed migration family to apply"
+        required: true
+        type: choice
+        default: v039
+        options:
+          - v039
+          - v058
 permissions:
   contents: read
 concurrency:
@@ -21,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   migrate:
-    if: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/v0.20-announcements-email-public-images' || github.ref == 'refs/heads/feature/v0.21-finance-foundation') && inputs.confirmation == 'MIGRATE_PRODUCTION' && inputs.backup_reference != '' }}
+    if: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/v0.20-announcements-email-public-images' || github.ref == 'refs/heads/feature/v0.21-finance-foundation' || (github.ref == 'refs/heads/feat/v058-competition-opponents-venues' && inputs.migration_version == 'v058')) && inputs.confirmation == 'MIGRATE_PRODUCTION' && inputs.backup_reference != '' }}
     runs-on: ubuntu-latest
     environment: production-db
     timeout-minutes: 20
@@ -42,10 +50,16 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Apply committed migrations without printing connection data
+      - name: Apply reviewed migration without printing connection data
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          MIGRATION_VERSION: ${{ inputs.migration_version }}
         shell: bash
         run: |
+          set -euo pipefail
           [ -n "$DATABASE_URL" ] || { echo '::error::PRODUCTION_DATABASE_URL is missing in production-db'; exit 1; }
-          node scripts/migrate-reviewed.cjs
+          case "$MIGRATION_VERSION" in
+            v039) node scripts/migrate-reviewed.cjs ;;
+            v058) node scripts/migrate-v058-reviewed.cjs ;;
+            *) echo '::error::Unsupported reviewed migration version'; exit 1 ;;
+          esac
