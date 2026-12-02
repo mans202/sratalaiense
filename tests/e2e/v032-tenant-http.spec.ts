@@ -16,12 +16,13 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     expect(coordinator.teams.map((team: { id: string }) => team.id)).toEqual(['team-a', 'team-c']);
     expect(coordinator.counts).toMatchObject({ teams: 2, athletes: 1, evaluations: 4, published: 1, drafts: 3 });
     expect(coordinator.training).toMatchObject({ sessions: 1, completed: 1, recorded: 1, attended: 1 });
-    expect(coordinator.matches).toMatchObject({ total: 1, completed: 1, goalsFor: 2, goalsAgainst: 1 });
+    expect(coordinator.matches).toMatchObject({ total: 2, completed: 2, goalsFor: 3, goalsAgainst: 1 });
     expect(coordinator.playerLeaders.map((item: { athleteId: string }) => item.athleteId)).toEqual(['athlete-a']);
     expect(coordinator.recent.map((item: { id: string }) => item.id).sort()).toEqual([
       'evaluation-dashboard-a-coach-draft',
       'evaluation-dashboard-a-coordinator-draft',
       'evaluation-dashboard-a-published',
+      'evaluation-unassigned-team-authored',
     ]);
     expect(JSON.stringify(coordinator)).not.toContain('team-b');
     expect(JSON.stringify(coordinator)).not.toContain('athlete-b');
@@ -44,7 +45,7 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     expect(coach.training).toBeNull();
     expect(coach.attendanceTrend).toEqual([]);
     expect(coach.teams[0].trainings).toBeNull();
-    expect(coach.matches.total).toBe(1);
+    expect(coach.matches.total).toBe(2);
     expect(coach.playerLeaders.map((item: { athleteId: string }) => item.athleteId)).toEqual(['athlete-a']);
     expect((await page.request.get('/api/dashboard?teamId=team-b')).status()).toBe(403);
 
@@ -78,8 +79,8 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     expect(globalResponse.status(), await globalResponse.text()).toBe(200);
     const global = await globalResponse.json();
     expect(global.scope).toBe('GLOBAL');
-    expect(new Set(global.availableTeams.map((team: { id: string }) => team.id))).toEqual(new Set(['team-a', 'team-b']));
-    expect(new Set(global.teams.map((team: { id: string }) => team.id))).toEqual(new Set(['team-a', 'team-b']));
+    expect(new Set(global.availableTeams.map((team: { id: string }) => team.id))).toEqual(new Set(['team-a', 'team-b', 'team-c']));
+    expect(new Set(global.teams.map((team: { id: string }) => team.id))).toEqual(new Set(['team-a', 'team-b', 'team-c']));
   });
 
   test('club A rejects B team, match, opponent and training identifiers across HTTP methods', async ({ page }) => {
