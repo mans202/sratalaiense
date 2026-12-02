@@ -33,9 +33,9 @@ async function canAccess(athleteId: string, principal: Principal) {
   }
   if (['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role)) return true;
   if (role !== 'COACH') return false;
-  const assigned=await prisma.teamMembership.findFirst({where:{athleteId,team:{...(clubId?{clubId}:{}),coaches:{some:{userId:user.id}}}},select:{teamId:true}});
-  if(assigned)return true;
-  return !!await prisma.evaluation.findFirst({where:{athleteId,authorId:user.id,...(clubId?{clubId}:{})},select:{id:true}});
+  // A coach's historical authorship does not grant continuing access to an athlete
+  // after the athlete is no longer in one of the coach's assigned teams.
+  return !!await prisma.teamMembership.findFirst({where:{athleteId,team:{...(clubId?{clubId}:{}),coaches:{some:{userId:user.id}}}},select:{teamId:true}});
 }
 export async function GET(req:NextRequest) {
   const principal=await evaluationPrincipal();
@@ -44,7 +44,7 @@ export async function GET(req:NextRequest) {
   const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
   if(!athleteId||!await canAccess(athleteId,principal!))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
   const includeDeleted=req.nextUrl.searchParams.get('deleted')==='true'&&['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role);
-  const evaluations=await prisma.evaluation.findMany({where:{athleteId,deletedAt:includeDeleted?{not:null}:null,...(['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role)?{}:{OR:[{authorId:user.id},{status:'PUBLISHED',team:{coaches:{some:{userId:user.id}}}}]})},include:{scores:true,author:{select:{name:true}},athlete:{select:{id:true,name:true,clubId:true,photoDataUrl:true}},team:{select:{id:true,name:true,season:true,clubId:true}}},orderBy:{createdAt:'desc'}});
+  const evaluations=await prisma.evaluation.findMany({where:{athleteId,deletedAt:includeDeleted?{not:null}:null,...(principal!.role==='COACH'?{AND:[{team:{coaches:{some:{userId:user.id}}}},{OR:[{authorId:user.id},{status:'PUBLISHED'}]}]}:{})},include:{scores:true,author:{select:{name:true}},athlete:{select:{id:true,name:true,clubId:true,photoDataUrl:true}},team:{select:{id:true,name:true,season:true,clubId:true}}},orderBy:{createdAt:'desc'}});
   const auditRows=evaluations.length?await prisma.sportsAuditLog.findMany({where:{entityType:'EVALUATION',entityId:{in:evaluations.map(e=>e.id)}},include:{actor:{select:{id:true,name:true}}},orderBy:{createdAt:'desc'}}):[];
   const auditsByEvaluation=new Map<string,typeof auditRows>();
   for(const row of auditRows){const current=auditsByEvaluation.get(row.entityId)||[];current.push(row);auditsByEvaluation.set(row.entityId,current);}
