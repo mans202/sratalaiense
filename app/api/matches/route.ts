@@ -62,7 +62,7 @@ export async function GET(req:NextRequest){
  if(teamId&&!allowedTeamIds.includes(teamId))return NextResponse.json({error:'Equipa não autorizada'},{status:403});
  const matches=await prisma.match.findMany({where:{...(scope?{clubId:scope.clubId}:{}),teamId:teamId||{in:allowedTeamIds}},include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,jerseyNumber:true}},sourceTeam:{select:{id:true,name:true,season:true,clubId:true}}}}},orderBy:{kickoff:'desc'},take:200});
  const selectedTeam=teamId?teams.find(team=>team.id===teamId):null;
- const crossTeamSelection=!!selectedTeam&&['COACH','COORDINATOR'].includes(role)&&!!selectedTeam.clubId;
+ const crossTeamSelection=!!selectedTeam&&role==='COORDINATOR'&&!!selectedTeam.clubId;
  const athleteWhere:Prisma.AthleteWhereInput=crossTeamSelection
   ? {clubId:selectedTeam!.clubId,isActive:true,memberships:{some:{team:{clubId:selectedTeam!.clubId}}}}
   : {isActive:true,...(scope?{clubId:scope.clubId}:{}),memberships:{some:{teamId:{in:allowedTeamIds}}}};
@@ -134,13 +134,16 @@ export async function PATCH(req:NextRequest){
      team.clubId?prisma.teamMembership.findMany({where:{athleteId:{in:athleteIds},teamId:{not:old.teamId},team:{clubId:team.clubId}},select:{athleteId:true,teamId:true}}):Promise.resolve([]),
     ]);
     const memberIds=new Set(members.map(member=>member.athleteId));
-    const validCrossIds=new Set(otherMemberships.map(member=>member.athleteId));
-    const externalIds=athleteIds.filter(athleteId=>!memberIds.has(athleteId));
     const strategyRole=scope?.role??user.role;
+    const externalIds=athleteIds.filter(athleteId=>!memberIds.has(athleteId));
+    const eligibleCrossMemberships=strategyRole==='COACH'
+      ? await prisma.teamMembership.findMany({where:{athleteId:{in:externalIds},team:{coaches:{some:{userId:user.id}},clubId:team.clubId??undefined}},select:{athleteId:true}})
+      : otherMemberships;
+    const validCrossIds=new Set(eligibleCrossMemberships.map(member=>member.athleteId));
     if(new Set(athletesInClub.map(athlete=>athlete.id)).size!==athleteIds.length||
       externalIds.some(athleteId=>!validCrossIds.has(athleteId))||
       (externalIds.length>0&&(!team.clubId||!['COACH','COORDINATOR'].includes(strategyRole))))
-      return NextResponse.json({error:'A estratégia contém atletas sem associação válida neste clube ou sem autorização para convocatória inter-escalões'},{status:403});
+      return NextResponse.json({error:'A estratégia contém atletas sem associação válida num escalão autorizado deste clube ou sem autorização para convocatória inter-escalões'},{status:403});
    }
    const match=await prisma.match.update({where:{id},data:{strategy:b.strategy}});
    return NextResponse.json({match});
@@ -178,6 +181,8 @@ export async function PATCH(req:NextRequest){
    const sourceTeam=await prisma.team.findFirst({where:{id:sourceTeamId,clubId:teamRecord.clubId??undefined},select:{id:true,name:true,clubId:true}});
    if(!sourceMembership||!sourceTeam)return NextResponse.json({error:'A equipa de origem não está associada a este atleta ou não pertence ao clube do jogo.'},{status:400});
    const actorRole=(scope?.role??user.role) as import('../../../lib/v055-policies').V055Role;
+   if(actorRole==='COACH'&&sourceTeamId!==old.teamId&&!await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId:sourceTeamId,userId:user.id}},select:{teamId:true}}))
+    return NextResponse.json({error:'Só podes convocar atletas dos escalões que te estão atribuídos.'},{status:403});
    if(!canCallUpFromAnotherTeam({role:actorRole,matchTeamId:old.teamId,sourceTeamId,matchClubId:teamRecord.clubId,sourceTeamClubId:sourceTeam.clubId,athleteClubId:athleteRecord.clubId,athleteActive:athleteRecord.isActive||!!previous?.calledUp,hasSourceMembership:!!sourceMembership}))return NextResponse.json({error:!athleteRecord.isActive&&!previous?.calledUp?'O atleta está desativado. É necessário reativá-lo antes da convocatória.':'Atleta, equipa de origem ou permissões inválidas para esta convocatória.'},{status:403});
    const {athleteId,...stats}=data;
    const otherStats=await prisma.matchPlayerStat.findMany({where:{matchId:id,athleteId:{not:athleteId}},select:{goals:true,ownGoals:true}});
