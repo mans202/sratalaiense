@@ -30,7 +30,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   migrate:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'MIGRATE_PRODUCTION' && inputs.backup_reference != '' }}
+    if: ${{ (github.ref == 'refs/heads/main' || ((github.ref == 'refs/heads/feat/v0.20-announcements-email-public-images' || github.ref == 'refs/heads/feature/v0.21-finance-foundation') && inputs.migration_version == 'v039')) && inputs.confirmation == 'MIGRATE_PRODUCTION' && inputs.backup_reference != '' }}
     runs-on: ubuntu-latest
     environment: production-db
     timeout-minutes: 20
