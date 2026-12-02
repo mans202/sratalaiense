@@ -23,3 +23,10 @@ export function canCallUpFromAnotherTeam(input: {
   if (input.sourceTeamId === input.matchTeamId) return true;
   return !!input.matchClubId && (input.role === 'COACH' || input.role === 'COORDINATOR');
 }
+
+/** Coaches may only select cross-team athletes from teams explicitly assigned to them. */
+export function canCoachAccessSourceTeam(role: V055Role, matchTeamId: string, sourceTeamId: string, assignedTeamIds: readonly string[]): boolean {
+  if (sourceTeamId === matchTeamId) return true;
+  if (role !== 'COACH') return true;
+  return assignedTeamIds.includes(sourceTeamId);
+}
