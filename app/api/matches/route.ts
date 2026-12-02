@@ -8,6 +8,7 @@ import {parseMatch,parseMatchPlayer,maxStartersForGameFormat} from '../../../lib
 import {financeOriginAllowed} from '../../../lib/finance-origin';
 import {writeSportsAudit} from '../../../lib/sports-audit';
 import {canCallUpFromAnotherTeam,canCoachAccessSourceTeam} from '../../../lib/v055-policies';
+import {validateMatchStatusTransition} from '../../../lib/match-workflow';
 
 /** Authorization never depends on the multi-club rollout flag. */
 async function secureClubScope(userId:string){
@@ -285,10 +286,8 @@ export async function PATCH(req:NextRequest){
    return NextResponse.json({player});
   }
   const data=parseMatch({...b,teamId:old.teamId});
-  if(old.status==='COMPLETED'&&data.status!=='COMPLETED'){
-   const existingStats=await prisma.matchPlayerStat.count({where:{matchId:id}});
-   if(existingStats)return NextResponse.json({error:'Não é possível reabrir um jogo com participações ou estatísticas registadas. Corrige os dados do jogo sem apagar o histórico.'},{status:409});
-  }
+  const statusTransitionError=validateMatchStatusTransition(old.status,data.status);
+  if(statusTransitionError)return NextResponse.json({error:statusTransitionError},{status:409});
   const team=await prisma.team.findFirst({where:{id:old.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true,season:true}});
   if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
   const clubId=typeof b.opponentClubId==='string'?b.opponentClubId:null;
