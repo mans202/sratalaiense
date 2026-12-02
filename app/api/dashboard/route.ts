@@ -67,30 +67,37 @@ export async function GET(req: NextRequest) {
     ...(scope ? { clubId: scope.clubId } : {}),
     ...(isAdmin ? {} : { coaches: { some: { userId: user.id } } }),
   };
-  const [availableTeams, teams] = await Promise.all([
-    prisma.team.findMany({ where: { ...baseTeamScope, ...(season ? { season } : {}) }, select: { id: true, name: true, season: true }, orderBy: [{ season: 'desc' }, { name: 'asc' }] }),
-    prisma.team.findMany({
-    where: { ...baseTeamScope, ...(season ? { season } : {}), ...(teamId ? { id: teamId } : {}) },
-    select: {
-      id: true, name: true, season: true,
-      members: { select: { athleteId: true, athlete: { select: { isActive: true } } } },
-      coaches: { select: { userId: true } },
-    },
-    orderBy: [{ season: 'desc' }, { name: 'asc' }],
-  }),
-  ]);
   if (teamId && !canViewTeams) return NextResponse.json({ error: 'Sem permissão para filtrar por equipa.' }, { status: 403 });
+  const [availableTeams, teams] = await Promise.all([
+    canViewTeams
+      ? prisma.team.findMany({ where: { ...baseTeamScope, ...(season ? { season } : {}) }, select: { id: true, name: true, season: true }, orderBy: [{ season: 'desc' }, { name: 'asc' }] })
+      : Promise.resolve([]),
+    prisma.team.findMany({
+      where: { ...baseTeamScope, ...(season ? { season } : {}), ...(teamId ? { id: teamId } : {}) },
+      select: {
+        id: true, name: true, season: true,
+        members: { select: { athleteId: true, athlete: { select: { isActive: true, clubId: true } } } },
+        coaches: {
+          ...(scope ? { where: { user: { clubMemberships: { some: { clubId: scope.clubId, isActive: true } } } } } : {}),
+          select: { userId: true },
+        },
+      },
+      orderBy: [{ season: 'desc' }, { name: 'asc' }],
+    }),
+  ]);
   if (teamId && teams.length === 0)
     return NextResponse.json({ error: 'Equipa não autorizada.' }, { status: 403 });
 
-  const availableSeasons = await prisma.team.findMany({
+  const availableSeasons = canViewTeams ? await prisma.team.findMany({
     where: baseTeamScope,
     select: { season: true },
     distinct: ['season'],
     orderBy: { season: 'desc' },
-  });
+  }) : [];
   const teamIds = teams.map((team) => team.id);
-  const athleteIds = [...new Set(teams.flatMap((team) => team.members.filter((member) => member.athlete.isActive).map((member) => member.athleteId)))];
+  const isVisibleMember = (member: { athlete: { isActive: boolean; clubId: string | null } }) =>
+    member.athlete.isActive && (!scope || member.athlete.clubId === scope.clubId);
+  const athleteIds = [...new Set(teams.flatMap((team) => team.members.filter(isVisibleMember).map((member) => member.athleteId)))];
   const dateFilter = dates.range;
   const [activeAthletes, evaluations, trainingSessions, matches, playerStatRows] = await Promise.all([
     canViewAthletes && athleteIds.length
@@ -101,7 +108,7 @@ export async function GET(req: NextRequest) {
         where: {
           teamId: { in: teamIds },
           deletedAt: null,
-          ...(scope ? { team: { clubId: scope.clubId } } : {}),
+          ...(scope ? { team: { clubId: scope.clubId }, athlete: { clubId: scope.clubId } } : {}),
           ...(dateFilter ? { createdAt: dateFilter } : {}),
           ...(isAdmin ? {} : { OR: [{ status: 'PUBLISHED' as const }, { authorId: user.id }] }),
         },
@@ -113,7 +120,13 @@ export async function GET(req: NextRequest) {
     canViewTraining && teamIds.length
       ? prisma.trainingSession.findMany({
         where: { teamId: { in: teamIds }, ...(scope ? { clubId: scope.clubId } : {}), ...(dateFilter ? { startsAt: dateFilter } : {}) },
-        select: { id: true, teamId: true, startsAt: true, status: true, attendance: { select: { participation: true } } },
+        select: {
+          id: true, teamId: true, startsAt: true, status: true,
+          attendance: {
+            ...(scope ? { where: { athlete: { clubId: scope.clubId } } } : {}),
+            select: { participation: true },
+          },
+        },
         orderBy: { startsAt: 'asc' },
         take: 3000,
       })
@@ -151,7 +164,7 @@ export async function GET(req: NextRequest) {
   const seasons = [...new Set(visibleTeams.map((team) => team.season))].sort().reverse().map((value) => ({
     season: value,
     teams: visibleTeams.filter((team) => team.season === value).length,
-    athletes: canViewAthletes ? new Set(visibleTeams.filter((team) => team.season === value).flatMap((team) => team.members.filter((member) => member.athlete.isActive).map((member) => member.athleteId))).size : 0,
+    athletes: canViewAthletes ? new Set(visibleTeams.filter((team) => team.season === value).flatMap((team) => team.members.filter(isVisibleMember).map((member) => member.athleteId))).size : 0,
   }));
   const teamSummaries = visibleTeams.map((team) => {
     const teamTraining = trainingSessions.filter((item) => item.teamId === team.id);
@@ -161,7 +174,7 @@ export async function GET(req: NextRequest) {
       id: team.id,
       name: team.name,
       season: team.season,
-      athletes: canViewAthletes ? new Set(team.members.filter((member) => member.athlete.isActive).map((member) => member.athleteId)).size : null,
+      athletes: canViewAthletes ? new Set(team.members.filter(isVisibleMember).map((member) => member.athleteId)).size : null,
       trainings: canViewTraining ? summarizeDashboardAttendance(teamTraining) : null,
       matches: canViewMatches ? summarizeDashboardMatches(teamMatches) : null,
       evaluations: canViewEvaluations ? summarizeDashboardEvaluations(teamEvaluations) : null,

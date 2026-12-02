@@ -154,6 +154,69 @@ async function main() {
     await db.prisma.financeCharge.create({ data: { id: "tenant-charge-b", clubId: clubB, athleteId: "athlete-b", description: "Synthetic B only", amountCents: 500, dueAt: new Date("2026-10-28T12:00:00Z"), status: "OPEN" } });
     await db.prisma.financePayment.create({ data: { id: "tenant-payment-b", clubId: clubB, chargeId: "tenant-charge-b", amountCents: 200, method: "BANK_TRANSFER", paidAt: new Date(), validationStatus: "PENDING", recordedById: "test-admin", submittedById: "test-b-guardian" } });
   }
+  if (process.env.SRA_DASHBOARD_TENANT_E2E === "true") {
+    if (process.env.SRA_MULTICLUB_ENABLED !== "true")
+      throw new Error("Dashboard tenant E2E requires the isolated multi-club fixture.");
+
+    await db.prisma.clubPermission.createMany({
+      data: [
+        { clubId: "sra-legacy-club", role: "ADMINISTRATIVE", area: "TEAMS", action: "VIEW", allowed: false },
+        { clubId: "sra-legacy-club", role: "ADMINISTRATIVE", area: "ATHLETES", action: "VIEW", allowed: false },
+        { clubId: "sra-legacy-club", role: "ADMINISTRATIVE", area: "EVALUATIONS", action: "VIEW", allowed: false },
+        { clubId: "sra-legacy-club", role: "ADMINISTRATIVE", area: "MATCHES", action: "VIEW", allowed: false },
+        { clubId: "sra-legacy-club", role: "COACH", area: "TRAINING", action: "VIEW", allowed: false },
+      ],
+      skipDuplicates: true,
+    });
+
+    await db.prisma.trainingSession.update({
+      where: { id: "training-a" },
+      data: { status: "COMPLETED" },
+    });
+    await db.prisma.trainingAttendance.createMany({
+      data: [
+        { trainingId: "training-a", athleteId: "athlete-a", present: true, participation: "PRESENT", minutes: 90, volumeValue: 90, updatedAt: new Date("2026-11-02T12:00:00Z") },
+        // Deliberate legacy mismatch: an athlete from club B has an attendance row on club A training.
+        { trainingId: "training-a", athleteId: "athlete-b", present: true, participation: "PRESENT", minutes: 90, volumeValue: 90, updatedAt: new Date("2026-11-02T12:00:00Z") },
+      ],
+    });
+
+    await db.prisma.match.update({
+      where: { id: "match-a" },
+      data: { status: "COMPLETED", goalsFor: 2, goalsAgainst: 1 },
+    });
+    await db.prisma.match.update({
+      where: { id: "match-b" },
+      data: { status: "COMPLETED", goalsFor: 9, goalsAgainst: 0 },
+    });
+    await db.prisma.matchPlayerStat.createMany({
+      data: [
+        { matchId: "match-a", athleteId: "athlete-a", played: true, minutes: 80, goals: 1, assists: 1 },
+        // Deliberate legacy mismatch: an athlete from club B has a stat on club A match.
+        { matchId: "match-a", athleteId: "athlete-b", played: true, minutes: 80, goals: 9, assists: 9 },
+      ],
+    });
+
+    await db.prisma.evaluation.createMany({
+      data: [
+        { id: "evaluation-dashboard-a-published", clubId: "sra-legacy-club", athleteId: "athlete-a", authorId: "test-coordinator", teamId: "team-a", status: "PUBLISHED", createdAt: new Date("2026-09-15T12:00:00Z") },
+        { id: "evaluation-dashboard-a-coordinator-draft", clubId: "sra-legacy-club", athleteId: "athlete-a", authorId: "test-coordinator", teamId: "team-a", status: "DRAFT", createdAt: new Date("2026-09-16T12:00:00Z") },
+        { id: "evaluation-dashboard-a-coach-draft", clubId: "sra-legacy-club", athleteId: "athlete-a", authorId: "test-coach", teamId: "team-a", status: "DRAFT", createdAt: new Date("2026-09-17T12:00:00Z") },
+        // Legacy null-tenant row: team A is linked to an athlete from club B.
+        { id: "evaluation-dashboard-cross-club-legacy", clubId: null, athleteId: "athlete-b", authorId: "test-coordinator", teamId: "team-a", status: "PUBLISHED", createdAt: new Date("2026-09-18T12:00:00Z") },
+        { id: "evaluation-dashboard-club-b", clubId: "synthetic-club-b", athleteId: "athlete-b", authorId: "test-coordinator", teamId: "team-b", status: "PUBLISHED", createdAt: new Date("2026-09-19T12:00:00Z") },
+      ],
+    });
+    await db.prisma.evaluationScore.createMany({
+      data: [
+        { evaluationId: "evaluation-dashboard-a-published", criterion: "Técnica", score: 4 },
+        { evaluationId: "evaluation-dashboard-a-coordinator-draft", criterion: "Técnica", score: 2 },
+        { evaluationId: "evaluation-dashboard-a-coach-draft", criterion: "Técnica", score: 5 },
+        { evaluationId: "evaluation-dashboard-cross-club-legacy", criterion: "Técnica", score: 5 },
+        { evaluationId: "evaluation-dashboard-club-b", criterion: "Técnica", score: 5 },
+      ],
+    });
+  }
   // The rollout-OFF fixture also needs a tenant on its seeded team and athletes.
   // Preserve the composite team/announcement FK instead of bypassing isolation.
   if (process.env.SRA_MULTICLUB_ENABLED !== "true") {
