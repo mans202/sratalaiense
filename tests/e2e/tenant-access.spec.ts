@@ -31,6 +31,12 @@ test('coach authorship does not grant access to evaluations from an unassigned t
   expect(response.status()).toBe(200);
   const payload=await response.json();
   expect(payload.evaluations.some((evaluation:{id:string})=>evaluation.id==='evaluation-unassigned-team-authored')).toBe(false);
+
+  const historyResponse=await page.request.get('/api/athlete-history?athleteId=athlete-a');
+  expect(historyResponse.status()).toBe(200);
+  const history=await historyResponse.json();
+  expect(history.seasons.some((team:{id:string})=>team.id==='team-c')).toBe(false);
+  expect(history.evaluations.some((evaluation:{id:string})=>evaluation.id==='evaluation-unassigned-team-authored')).toBe(false);
 });
 
 test('guardian cannot access another club financial records or evaluations',async({page})=>{
