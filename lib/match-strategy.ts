@@ -38,7 +38,7 @@ export function validateMatchStrategy(input: unknown, maxStarters = 11): string 
   for (const field of ['calledUpAthleteIds', 'startingAthleteIds'] as const) {
     if (!Array.isArray(value[field]) || value[field].length > 30 || value[field].some(id => typeof id !== 'string' || !id || id.length > 64) || new Set(value[field]).size !== value[field].length) return 'Convocatória ou titulares inválidos';
   }
-  if ((value.startingAthleteIds as string[]).length > maxStarters) return 'O formato do jogo não permite mais de ' + maxStarters + ' titulares';
+  if ((value.startingAthleteIds as string[]).length > maxStarters) return 'A equipa titular não pode exceder ' + maxStarters + ' atletas';
   if (!(value.startingAthleteIds as string[]).every(id => (value.calledUpAthleteIds as string[]).includes(id))) return 'Todos os titulares têm de estar convocados';
   if (!Array.isArray(value.positions) || value.positions.length > 30) return 'Posicionamentos inválidos';
   const ids = new Set<string>();
