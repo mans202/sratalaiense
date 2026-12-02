@@ -171,7 +171,6 @@ async function main() {
         observation: "Rascunho sintético de equipa não atribuída",
       },
     });
-  }
     await db.prisma.match.create({
       data: {
         id: "completed-match-no-player-stats",
@@ -185,6 +184,7 @@ async function main() {
         collectiveReport: { statistics: "Relatório sintético preservado" },
       },
     });
+  }
   if (process.env.SRA_DASHBOARD_TENANT_E2E === "true") {
     if (process.env.SRA_MULTICLUB_ENABLED !== "true")
       throw new Error("Dashboard tenant E2E requires the isolated multi-club fixture.");
