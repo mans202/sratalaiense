@@ -18,10 +18,10 @@ Consolidar as entregas v0.53–v0.58 sem duplicar modelos ou fontes de verdade; 
 - Os endpoints de dashboard, jogos, estatísticas e atletas aplicam escopo de clube/equipa no servidor.
 
 ### Defeito confirmado e corrigido nesta branch
-- Em `GET /api/evaluations`, um treinador podia consultar avaliações de um atleta associado a uma das suas equipas, incluindo avaliações de outra equipa do mesmo clube que tivesse criado anteriormente. A autoria era tratada como autorização persistente, independentemente da equipa associada à avaliação.
-- A verificação de acesso ao atleta também aceitava autoria histórica como alternativa à associação atual a uma equipa atribuída.
+- Em `GET /api/evaluations`, um treinador podia consultar avaliações de outra equipa do mesmo clube que tivesse criado anteriormente, quando o atleta também estava associado a uma equipa do treinador.
+- Em `GET /api/athlete-history`, a validação inicial do treinador estava limitada a pelo menos uma equipa atribuída, mas a resposta podia incluir avaliações e nomes de outros escalões do mesmo clube.
 - Correção: o treinador só pode consultar atletas atualmente associados a uma equipa que lhe esteja atribuída; as avaliações devolvidas têm também de pertencer a uma equipa atribuída. Mantém-se a regra de ver rascunhos próprios e avaliações publicadas da equipa autorizada.
-- Teste E2E de regressão: atleta sintético com associação a duas equipas do mesmo clube, treinador atribuído apenas à primeira e rascunho criado por esse treinador na segunda. O endpoint não pode devolver o rascunho da equipa não atribuída.
+- Teste E2E de regressão: atleta sintético com associação a duas equipas do mesmo clube, treinador atribuído apenas à primeira e rascunho criado por esse treinador na segunda. Os endpoints de avaliações e histórico não podem devolver esse rascunho nem revelar a equipa não atribuída.
 - O fixture é executado apenas na base de dados E2E isolada e nunca altera dados reais.
 
 ## Itens de auditoria ainda em curso
