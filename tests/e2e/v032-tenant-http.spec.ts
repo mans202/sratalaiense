@@ -3,6 +3,85 @@ import { test, expect } from '@playwright/test';
 test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
   test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires isolated opt-in tenant fixture');
 
+  test('dashboard API scopes tenant, assigned coach teams, area permissions and evaluation visibility', async ({ page }) => {
+    test.skip(process.env.SRA_DASHBOARD_TENANT_E2E !== 'true', 'Requires the dedicated synthetic dashboard tenant fixture');
+
+    await page.goto('/__test__/session?role=COORDINATOR&club=A');
+    const coordinatorResponse = await page.request.get('/api/dashboard');
+    expect(coordinatorResponse.status(), await coordinatorResponse.text()).toBe(200);
+    const coordinator = await coordinatorResponse.json();
+    expect(coordinator.scope).toBe('CLUB');
+    expect(coordinator.availableTeams.map((team: { id: string }) => team.id)).toEqual(['team-a']);
+    expect(coordinator.availableSeasons).toEqual(['2026/2027']);
+    expect(coordinator.teams.map((team: { id: string }) => team.id)).toEqual(['team-a']);
+    expect(coordinator.counts).toMatchObject({ teams: 1, athletes: 1, evaluations: 3, published: 1, drafts: 2 });
+    expect(coordinator.training).toMatchObject({ sessions: 1, completed: 1, recorded: 1, attended: 1 });
+    expect(coordinator.matches).toMatchObject({ total: 1, completed: 1, goalsFor: 2, goalsAgainst: 1 });
+    expect(coordinator.playerLeaders.map((item: { athleteId: string }) => item.athleteId)).toEqual(['athlete-a']);
+    expect(coordinator.recent.map((item: { id: string }) => item.id).sort()).toEqual([
+      'evaluation-dashboard-a-coach-draft',
+      'evaluation-dashboard-a-coordinator-draft',
+      'evaluation-dashboard-a-published',
+    ]);
+    expect(JSON.stringify(coordinator)).not.toContain('team-b');
+    expect(JSON.stringify(coordinator)).not.toContain('athlete-b');
+    expect((await page.request.get('/api/dashboard?teamId=team-b')).status()).toBe(403);
+    expect((await page.request.get('/api/dashboard?teamId=team-a')).status()).toBe(200);
+
+    await page.goto('/__test__/session?role=COACH&club=A');
+    const coachResponse = await page.request.get('/api/dashboard');
+    expect(coachResponse.status(), await coachResponse.text()).toBe(200);
+    const coach = await coachResponse.json();
+    expect(coach.scope).toBe('ASSIGNED_TEAMS');
+    expect(coach.availableTeams.map((team: { id: string }) => team.id)).toEqual(['team-a']);
+    expect(coach.teams.map((team: { id: string }) => team.id)).toEqual(['team-a']);
+    expect(coach.counts).toMatchObject({ teams: 1, athletes: 1, evaluations: 2, published: 1, drafts: 1 });
+    expect(coach.recent.map((item: { id: string }) => item.id).sort()).toEqual([
+      'evaluation-dashboard-a-coach-draft',
+      'evaluation-dashboard-a-published',
+    ]);
+    expect(coach.permissions.training).toBe(false);
+    expect(coach.training).toBeNull();
+    expect(coach.attendanceTrend).toEqual([]);
+    expect(coach.teams[0].trainings).toBeNull();
+    expect(coach.matches.total).toBe(1);
+    expect(coach.playerLeaders.map((item: { athleteId: string }) => item.athleteId)).toEqual(['athlete-a']);
+    expect((await page.request.get('/api/dashboard?teamId=team-b')).status()).toBe(403);
+
+    await page.goto('/__test__/session?role=ADMINISTRATIVE&club=A');
+    const restrictedResponse = await page.request.get('/api/dashboard');
+    expect(restrictedResponse.status(), await restrictedResponse.text()).toBe(200);
+    const restricted = await restrictedResponse.json();
+    expect(restricted.permissions).toMatchObject({
+      teams: false, athletes: false, evaluations: false, training: true, matches: false, playerStats: false,
+    });
+    expect(restricted.availableTeams).toEqual([]);
+    expect(restricted.availableSeasons).toEqual([]);
+    expect(restricted.counts).toMatchObject({
+      teams: null, athletes: null, coaches: null, evaluations: null, published: null, drafts: null,
+    });
+    expect(restricted.training).toMatchObject({ sessions: 1, recorded: 1, attended: 1 });
+    expect(restricted.matches).toBeNull();
+    expect(restricted.evaluationTrend).toEqual([]);
+    expect(restricted.recent).toEqual([]);
+    expect(restricted.playerLeaders).toEqual([]);
+    expect(restricted.teams).toEqual([]);
+    expect(JSON.stringify(restricted)).not.toContain('team-a');
+    expect(JSON.stringify(restricted)).not.toContain('athlete-a');
+    expect(JSON.stringify(restricted)).not.toContain('evaluation-dashboard');
+
+    await page.goto('/__test__/session?role=GUARDIAN&club=A');
+    expect((await page.request.get('/api/dashboard')).status()).toBe(403);
+
+    await page.goto('/__test__/session?role=SUPER_ADMIN');
+    const globalResponse = await page.request.get('/api/dashboard');
+    expect(globalResponse.status(), await globalResponse.text()).toBe(200);
+    const global = await globalResponse.json();
+    expect(global.scope).toBe('GLOBAL');
+    expect(new Set(global.availableTeams.map((team: { id: string }) => team.id))).toEqual(new Set(['team-a', 'team-b']));
+    expect(new Set(global.teams.map((team: { id: string }) => team.id))).toEqual(new Set(['team-a', 'team-b']));
+  });
+
   test('club A rejects B team, match, opponent and training identifiers across HTTP methods', async ({ page }) => {
     await page.goto('/__test__/session?role=COORDINATOR&club=A');
     const forbiddenGets = [
