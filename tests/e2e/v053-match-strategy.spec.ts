@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 const principles = {
-  offensiveOrganization: { description: 'Criar largura e linhas de passe.', coachingPoints: 'Ocupar os corredores.' , drawing: {} },
+  offensiveOrganization: { description: 'Criar largura e linhas de passe.', coachingPoints: 'Ocupar os corredores.' , drawing: { drawings: [{ kind: 'line', x1: 10, y1: 20, x2: 90, y2: 20, label: 'Linha de construção' }] } },
   defensiveTransition: { description: 'Reagir à perda.', coachingPoints: 'Pressão imediata.', drawing: {} },
   defensiveOrganization: { description: 'Fechar o corredor central.', coachingPoints: 'Manter compactação.', drawing: {} },
   offensiveTransition: { description: 'Progredir rapidamente.', coachingPoints: 'Atacar espaço livre.', drawing: {} },
@@ -44,6 +44,8 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     await expect(page.getByRole('heading', { name: 'Estratégia de jogo' })).toBeVisible();
     await page.getByLabel('Modelo de Jogo').selectOption('model-v053');
     await expect(page.locator('.strategy-principles textarea').first()).toHaveValue('Criar largura e linhas de passe.\n\nOcupar os corredores.');
+    await page.getByRole('button', { name: 'Importar desenhos do modelo' }).click();
+    await expect(page.locator('.strategy-drawing-layer line')).toHaveCount(1);
 
     const row = page.locator('.strategy-roster-row').first();
     await row.getByRole('checkbox').nth(0).check();
@@ -69,7 +71,7 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     });
     expect(savedStrategy.principles.offensiveOrganization).toContain('Criar largura');
     expect(savedStrategy.positions).toHaveLength(1);
-    expect(savedStrategy.drawings).toHaveLength(1);
+    expect(savedStrategy.drawings).toHaveLength(2);
     expect(playerUpdates).toHaveLength(2);
     expect(playerUpdates[0]).toMatchObject({ athleteId: 'athlete-v053', calledUp: true, starter: false });
     expect(playerUpdates[1]).toMatchObject({ athleteId: 'athlete-juliao', sourceTeamId: 'team-iniciados', calledUp: true });
