@@ -212,29 +212,21 @@ export default function MatchStrategyPage() {
     if (starters.some(id => !calledUp.includes(id))) { setError('Todos os titulares têm de estar convocados.'); return; }
     if (calledUp.length > 30) { setError('A convocatória não pode exceder 30 atletas.'); return; }
     const strategyToSave = { ...strategy, calledUpAthleteIds: calledUp, startingAthleteIds: starters };
+    const sourceTeamIds = Object.fromEntries(roster.map(athlete => {
+      const previous = current.players.find(player => player.athleteId === athlete.id);
+      return [athlete.id, previous?.sourceTeamId || athlete.memberships.find(item => item.teamId === current.teamId)?.teamId || athlete.memberships[0]?.teamId || current.teamId];
+    }));
     setBusy(true); setError(''); setMessage('');
     try {
-      const strategyResponse = await fetch('/api/matches', {
+      const response = await fetch('/api/matches', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: current.id, action: 'strategy', strategy: strategyToSave }),
+        body: JSON.stringify({ id: current.id, action: 'strategy', strategy: strategyToSave, sourceTeamIds }),
       });
-      const strategyData = await readJson(strategyResponse);
-      if (!strategyResponse.ok) throw new Error(errorText(strategyData, 'Não foi possível guardar a estratégia.'));
-      for (const athlete of roster) {
-        const previous = current.players.find(player => player.athleteId === athlete.id);
-        const isCalled = calledUp.includes(athlete.id);
-        const isStarter = starters.includes(athlete.id);
-        if ((previous?.calledUp || false) === isCalled && (previous?.starter || false) === isStarter) continue;
-        const playerResponse = await fetch('/api/matches', {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: current.id, action: 'player', athleteId: athlete.id, sourceTeamId: previous?.sourceTeamId || athlete.memberships.find(item => item.teamId !== current.teamId)?.teamId || current.teamId, calledUp: isCalled, played: previous?.played || false, starter: isStarter, minutes: previous?.minutes || 0, goals: previous?.goals || 0, ownGoals: previous?.ownGoals || 0, assists: previous?.assists || 0, rating: previous?.rating ?? null, notes: previous?.notes || '' }),
-        });
-        const playerData = await readJson(playerResponse);
-        if (!playerResponse.ok) throw new Error(errorText(playerData, 'A estratégia foi guardada, mas houve um erro ao atualizar a convocatória.'));
-      }
+      const data = await readJson(response);
+      if (!response.ok) throw new Error(errorText(data, 'Não foi possível guardar a estratégia e a convocatória.'));
       setMatches(currentRows => currentRows.map(item => item.id === current.id ? { ...item, strategy: strategyToSave, players: roster.map(athlete => {
         const previous = current.players.find(player => player.athleteId === athlete.id);
-        return { athleteId: athlete.id, calledUp: calledUp.includes(athlete.id), starter: previous?.starter || false, played: previous?.played || false, minutes: previous?.minutes || 0, goals: previous?.goals || 0, ownGoals: previous?.ownGoals || 0, assists: previous?.assists || 0, rating: previous?.rating ?? null, notes: previous?.notes || null, sourceTeamId: previous?.sourceTeamId || athlete.memberships.find(item => item.teamId !== current.teamId)?.teamId || current.teamId, athlete: { id: athlete.id, name: athlete.name, jerseyNumber: athlete.jerseyNumber } };
+        return { athleteId: athlete.id, calledUp: calledUp.includes(athlete.id), starter: starters.includes(athlete.id), played: previous?.played || false, minutes: previous?.minutes || 0, goals: previous?.goals || 0, ownGoals: previous?.ownGoals || 0, assists: previous?.assists || 0, rating: previous?.rating ?? null, notes: previous?.notes || null, sourceTeamId: sourceTeamIds[athlete.id], athlete: { id: athlete.id, name: athlete.name, jerseyNumber: athlete.jerseyNumber } };
       }) } : item));
       setMessage('Estratégia, posicionamentos e convocatória guardados.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Erro ao guardar.'); }
