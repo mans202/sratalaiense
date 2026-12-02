@@ -31,7 +31,7 @@ async function access(teamId:string,write:boolean){
  if(['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role))return true;
  return !!(await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId,userId:user.id}}}));
 }
-async function resolveMatchReferences(data:any,team:{id:string;clubId:string|null;season:string},existing?:{competitionId:string|null;roundId:string|null;venueId:string|null;competition:string|null;round:string|null;venue:string|null;durationMinutes:number|null;ownGoalsFor:number}) {
+async function resolveMatchReferences(data:any,team:{id:string;clubId:string|null;season:string},existing?:{competitionId:string|null;roundId:string|null;venueId:string|null;opponentClubId?:string|null;competition:string|null;round:string|null;venue:string|null;durationMinutes:number|null;ownGoalsFor:number}) {
  const competitionId=data.competitionId===undefined?(existing?.competitionId??null):data.competitionId;
  let roundId=data.roundId===undefined?(existing?.roundId??null):data.roundId;
  const venueId=data.venueId===undefined?(existing?.venueId??null):data.venueId;
@@ -42,7 +42,7 @@ async function resolveMatchReferences(data:any,team:{id:string;clubId:string|nul
 
  if(competitionId){const item=await prisma.competition.findFirst({where:{id:competitionId,clubId:team.clubId!},select:{id:true,name:true,season:true,isActive:true}});if(!item)throw Error('Competição não pertence ao clube da equipa.');if(!item.isActive&&competitionId!==existing?.competitionId)throw Error('A competição está arquivada e não pode receber novos jogos.');if(item.season!==team.season)throw Error('A competição tem de pertencer à época da equipa.');competitionName=item.name;}
  if(roundId){const item=await prisma.competitionRound.findFirst({where:{id:roundId,competitionId,clubId:team.clubId!},select:{id:true,name:true}});if(!item)throw Error('Jornada não pertence à competição selecionada.');roundName=item.name;}
- if(venueId){const item=await prisma.venue.findFirst({where:{id:venueId,clubId:team.clubId!},select:{id:true,name:true}});if(!item)throw Error('Local não pertence ao clube da equipa.');venueName=item.name;}
+ if(venueId){const item=await prisma.venue.findFirst({where:{id:venueId,clubId:team.clubId!},select:{id:true,name:true,opponentClubId:true}});if(!item)throw Error('Local não pertence ao clube da equipa.');if(item.opponentClubId&&item.opponentClubId!==data.opponentClubId)throw Error('O recinto selecionado pertence a outro clube adversário.');venueName=item.name;}
  return {...data,competitionId,roundId,venueId,competition:competitionName,round:roundName,venue:venueName,durationMinutes:data.durationMinutes===null?null:data.durationMinutes??existing?.durationMinutes??null,ownGoalsFor:data.ownGoalsFor??existing?.ownGoalsFor??0,clubId:team.clubId};
 }
 export async function GET(req:NextRequest){
@@ -86,7 +86,7 @@ export async function POST(req:NextRequest){
   if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
   const clubId=typeof b.opponentClubId==='string'?b.opponentClubId:null;
   if(clubId){const club=await prisma.opponentClub.findUnique({where:{id:clubId}});if(!club||!club.isActive||(team.clubId&&club.clubId!==team.clubId))return NextResponse.json({error:'Clube adversário inválido ou inativo'},{status:400});data.opponent=club.name;}
-  const matchData=await resolveMatchReferences(data,team);
+  const matchData=await resolveMatchReferences({...data,opponentClubId:clubId},team);
   if(clubId)Object.assign(matchData,{opponentClubId:clubId});
   const match=await prisma.match.create({data:matchData});
   return NextResponse.json({match},{status:201});
@@ -293,7 +293,7 @@ export async function PATCH(req:NextRequest){
   if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
   const clubId=typeof b.opponentClubId==='string'?b.opponentClubId:null;
   if(clubId){const club=await prisma.opponentClub.findUnique({where:{id:clubId}});if(!club||(team.clubId&&club.clubId!==team.clubId))return NextResponse.json({error:'Clube adversário não encontrado'},{status:400});if(!club.isActive&&clubId!==old.opponentClubId)return NextResponse.json({error:'Clube adversário inativo'},{status:400});data.opponent=club.name;}
-  const matchData=await resolveMatchReferences({...data,durationMinutes:b.durationMinutes===undefined?old.durationMinutes:data.durationMinutes,ownGoalsFor:b.ownGoalsFor===undefined?old.ownGoalsFor:data.ownGoalsFor},team,old);
+  const matchData=await resolveMatchReferences({...data,opponentClubId:clubId,durationMinutes:b.durationMinutes===undefined?old.durationMinutes:data.durationMinutes,ownGoalsFor:b.ownGoalsFor===undefined?old.ownGoalsFor:data.ownGoalsFor},team,old);
   const recordedStats=await prisma.matchPlayerStat.findMany({where:{matchId:id},select:{goals:true,ownGoals:true}});
   const recordedGoals=recordedStats.reduce((n,p)=>n+p.goals,0)+matchData.ownGoalsFor;
   const recordedOwnGoals=recordedStats.reduce((n,p)=>n+p.ownGoals,0);
