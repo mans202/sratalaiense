@@ -22,14 +22,20 @@ export async function GET(req: NextRequest) {
   select:{id:true,name:true,photoDataUrl:true,memberships:{where:scope?{team:{clubId:scope.clubId}}:{},select:{team:{select:{id:true,name:true,season:true,coaches:{select:{userId:true}}}}}}}
  });
  if(!athlete)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
- if(role==='COACH'&&!athlete.memberships.some(m=>m.team.coaches.some(c=>c.userId===user.id)))
+ const coachTeamIds=role==='COACH'
+  ? athlete.memberships.filter(m=>m.team.coaches.some(c=>c.userId===user.id)).map(m=>m.team.id)
+  : null;
+ if(role==='COACH'&&(!coachTeamIds||coachTeamIds.length===0))
   return NextResponse.json({error:'Acesso negado'},{status:403});
+ const visibleMemberships=coachTeamIds
+  ? athlete.memberships.filter(m=>coachTeamIds.includes(m.team.id))
+  : athlete.memberships;
  const evaluations=await prisma.evaluation.findMany({
-  where:{athleteId,...(scope?{team:{clubId:scope.clubId}}:{}),...(['SUPER_ADMIN','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(role)?{}:{OR:[{status:'PUBLISHED'},{authorId:user.id}]})},
+  where:{athleteId,...(scope?{team:{clubId:scope.clubId}}:{}),...(coachTeamIds?{teamId:{in:coachTeamIds}}:{}),...(['SUPER_ADMIN','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(role)?{}:{OR:[{status:'PUBLISHED'},{authorId:user.id}]})},
   select:{id:true,status:true,createdAt:true,author:{select:{name:true}},team:{select:{name:true,season:true}},scores:{select:{criterion:true,score:true}}},
   orderBy:{createdAt:'asc'}
  });
- const seasons=[...new Map(athlete.memberships.map(m=>[m.team.id,{id:m.team.id,name:m.team.name,season:m.team.season}])).values()]
+ const seasons=[...new Map(visibleMemberships.map(m=>[m.team.id,{id:m.team.id,name:m.team.name,season:m.team.season}])).values()]
   .sort((a,b)=>a.season.localeCompare(b.season)||a.name.localeCompare(b.name));
  const published=evaluations.filter(e=>e.status==='PUBLISHED');
  const criteria=[...new Set(published.flatMap(e=>e.scores.map(s=>s.criterion)))].sort();
@@ -38,7 +44,7 @@ export async function GET(req: NextRequest) {
   history:published.flatMap(e=>e.scores.filter(s=>s.criterion===criterion).map(s=>({date:e.createdAt,score:s.score}))),
  }));
  const matchStats=await prisma.matchPlayerStat.findMany({
-  where:{athleteId,played:true,match:{status:'COMPLETED',...(scope?{clubId:scope.clubId,team:{clubId:scope.clubId,...(role==='COACH'?{coaches:{some:{userId:user.id}}}:{})}}:{})}},
+  where:{athleteId,played:true,match:{status:'COMPLETED',...(scope?{clubId:scope.clubId,team:{clubId:scope.clubId,...(role==='COACH'?{coaches:{some:{userId:user.id}}}:{})}}:{}),...(coachTeamIds?{teamId:{in:coachTeamIds}}:{})}},
   select:{minutes:true,goals:true,assists:true,rating:true,starter:true,match:{select:{id:true,kickoff:true,opponent:true,team:{select:{name:true,season:true}}}}},
   orderBy:{match:{kickoff:'desc'}}
  });

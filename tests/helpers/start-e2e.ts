@@ -154,6 +154,37 @@ async function main() {
     await db.prisma.financeCharge.create({ data: { id: "tenant-charge-b", clubId: clubB, athleteId: "athlete-b", description: "Synthetic B only", amountCents: 500, dueAt: new Date("2026-10-28T12:00:00Z"), status: "OPEN" } });
     await db.prisma.financePayment.create({ data: { id: "tenant-payment-b", clubId: clubB, chargeId: "tenant-charge-b", amountCents: 200, method: "BANK_TRANSFER", paidAt: new Date(), validationStatus: "PENDING", recordedById: "test-admin", submittedById: "test-b-guardian" } });
   }
+  if (process.env.SRA_EVALUATION_SCOPE_E2E === "true") {
+    // Same-club athlete belongs to two teams, but the coach is assigned only to team-a.
+    // The coach authored a draft for team-c; authorship must not bypass team scope.
+    await db.prisma.team.create({
+      data: { id: "team-c", name: "Equipa C — Não atribuída", season: "2026/2027", clubId: "sra-legacy-club" },
+    });
+    await db.prisma.teamMembership.create({ data: { teamId: "team-c", athleteId: "athlete-a" } });
+    await db.prisma.evaluation.create({
+      data: {
+        id: "evaluation-unassigned-team-authored",
+        clubId: "sra-legacy-club",
+        athleteId: "athlete-a",
+        teamId: "team-c",
+        authorId: "test-coach",
+        observation: "Rascunho sintético de equipa não atribuída",
+      },
+    });
+    await db.prisma.match.create({
+      data: {
+        id: "completed-match-no-player-stats",
+        teamId: "team-a",
+        clubId: "sra-legacy-club",
+        opponent: "Jogo concluído sintético",
+        kickoff: new Date("2026-11-02T15:00:00Z"),
+        status: "COMPLETED",
+        goalsFor: 1,
+        goalsAgainst: 0,
+        collectiveReport: { statistics: "Relatório sintético preservado" },
+      },
+    });
+  }
   if (process.env.SRA_DASHBOARD_TENANT_E2E === "true") {
     if (process.env.SRA_MULTICLUB_ENABLED !== "true")
       throw new Error("Dashboard tenant E2E requires the isolated multi-club fixture.");

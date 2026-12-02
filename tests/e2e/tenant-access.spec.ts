@@ -24,6 +24,37 @@ test('coach athlete list and nested memberships are limited to assigned teams',a
   expect(payload.athletes.every((athlete:{memberships:{team:{id:string}}[]})=>athlete.memberships.every(membership=>assignedTeamIds.has(membership.team.id)))).toBe(true);
 });
 
+test('coach authorship does not grant access to evaluations from an unassigned team',async({page})=>{
+  test.skip(process.env.SRA_EVALUATION_SCOPE_E2E!=='true','Requires the isolated same-club cross-team evaluation fixture');
+  await page.goto('/__test__/session?role=COACH&club=A');
+  const response=await page.request.get('/api/evaluations?athleteId=athlete-a');
+  expect(response.status()).toBe(200);
+  const payload=await response.json();
+  expect(payload.evaluations.some((evaluation:{id:string})=>evaluation.id==='evaluation-unassigned-team-authored')).toBe(false);
+
+  const historyResponse=await page.request.get('/api/athlete-history?athleteId=athlete-a');
+  expect(historyResponse.status()).toBe(200);
+  const history=await historyResponse.json();
+  expect(history.seasons.some((team:{id:string})=>team.id==='team-c')).toBe(false);
+  expect(history.evaluations.some((evaluation:{id:string})=>evaluation.id==='evaluation-unassigned-team-authored')).toBe(false);
+});
+
+test('generic match update cannot reopen a completed match even without player rows',async({page})=>{
+  test.skip(process.env.SRA_EVALUATION_SCOPE_E2E!=='true','Requires the isolated completed-match fixture');
+  await page.goto('/__test__/session?role=COORDINATOR&club=A');
+  const response=await page.request.patch('/api/matches',{
+    data:{
+      id:'completed-match-no-player-stats',
+      opponent:'Jogo concluído sintético',
+      kickoff:'2026-11-02T15:00:00.000Z',
+      status:'SCHEDULED',
+      isHome:true,
+    },
+  });
+  expect(response.status()).toBe(409);
+  expect((await response.json()).error).toMatch(/concluído/i);
+});
+
 test('guardian cannot access another club financial records or evaluations',async({page})=>{
   await page.goto('/__test__/session?role=GUARDIAN');
   expect((await page.request.get('/api/finance?athleteId=athlete-b')).status()).toBe(403);
