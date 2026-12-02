@@ -90,6 +90,7 @@ jobs:
         env:
           SRA_MULTICLUB_ENABLED: "true"
           SRA_DASHBOARD_TENANT_E2E: "true"
+          SRA_EVALUATION_SCOPE_E2E: "true"
         run: >-
           npx playwright test
           tests/e2e/v055-athletes.spec.ts
