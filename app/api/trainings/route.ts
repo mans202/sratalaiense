@@ -114,7 +114,27 @@ export async function PATCH(req:NextRequest){
  }
  const data=fields({...b,teamId:old.teamId,planningCycleId:b?.planningCycleId===undefined?old.planningCycleId:b.planningCycleId});
  const planningError=await validateTrainingCycle(old.teamId,data.planningCycleId,data.startsAt);if(planningError)return fail(planningError,400);
- const session=await prisma.trainingSession.update({where:{id},data});return NextResponse.json({session});
+ const relevantChange =
+  old.startsAt.getTime() !== data.startsAt.getTime() ||
+  old.location !== data.location ||
+  old.status !== data.status;
+ const session=await prisma.$transaction(async tx=>{
+  const saved=await tx.trainingSession.update({where:{id},data});
+  if(relevantChange){
+   await emitTeamActivityNotification(tx,{
+    clubId:old.clubId,
+    teamId:old.teamId,
+    eventKey:'training-changed:'+id+':'+old.updatedAt.getTime(),
+    type:'TRAINING_CHANGED',
+    title:old.status!=='CANCELLED'&&data.status==='CANCELLED'?'Treino cancelado':'Alteração num treino',
+    body:'Um treino da tua equipa foi alterado ou cancelado. Consulta o calendário para ver os detalhes.',
+    href:'/treinos',
+    includeCoaches:true,
+   });
+  }
+  return saved;
+ });
+ return NextResponse.json({session});
  }catch(e){return mutationError(e)}
 }
 export async function DELETE(req:NextRequest){
