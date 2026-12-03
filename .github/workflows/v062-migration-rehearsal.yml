@@ -3,7 +3,7 @@ run-name: New Game v0.62 rehearsal — ${{ inputs.release_sha || '81a8b08a9e6027
 on:
   push:
     branches:
-      - ops/v062-migration-rehearsal
+      - main
     paths:
       - .github/workflows/v062-migration-rehearsal.yml
   workflow_dispatch:
@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   rehearse:
-    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/ops/v062-migration-rehearsal') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirmation == 'REHEARSE-V062-ISOLATED') }}
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirmation == 'REHEARSE-V062-ISOLATED') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production-backup
