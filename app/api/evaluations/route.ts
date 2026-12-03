@@ -5,6 +5,7 @@ import { currentClubScope } from '../../../lib/tenant-context';
 import { canPerformClubAction, type Action } from '../../../lib/club-permissions';
 import { canPublishEvaluation } from '../../../lib/evaluation-policy';
 import { writeSportsAudit } from '../../../lib/sports-audit';
+import { emitTeamActivityNotification } from '../../../lib/activity-notifications';
 import { canReopenEvaluation } from '../../../lib/v055-policies';
 import { canCreateEvaluationInTeam } from '../../../lib/evaluation-team-policy';
 import { evaluationCriteria, fieldPositions } from '../../../lib/evaluation-criteria';
@@ -135,6 +136,18 @@ export async function PATCH(req:NextRequest) {
     const published=await prisma.$transaction(async tx=>{
       const saved=await tx.evaluation.update({where:{id},data:{status:'PUBLISHED'},include:{scores:true}});
       await writeSportsAudit(tx,{clubId:evaluation.clubId,actorId:user.id,entityType:'EVALUATION',entityId:id,action:'PUBLISHED',before:evaluation,after:saved,metadata:{teamId:evaluation.teamId}});
+      if (evaluation.teamId) {
+        await emitTeamActivityNotification(tx, {
+          clubId: evaluation.clubId,
+          teamId: evaluation.teamId,
+          athleteId: evaluation.athleteId,
+          eventKey: 'evaluation-published:' + id,
+          type: 'EVALUATION_PUBLISHED',
+          title: 'Nova avaliação publicada',
+          body: 'Foi publicada uma nova avaliação desportiva. Consulta a área do atleta para ver os detalhes.',
+          href: '/atleta',
+        });
+      }
       return saved;
     });
     return NextResponse.json({evaluation:published});
