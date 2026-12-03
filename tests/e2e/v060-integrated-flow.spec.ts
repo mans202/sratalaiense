@@ -59,6 +59,7 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
       calledUpAthleteIds: ['athlete-a'],
       startingAthleteIds: ['athlete-a'],
       positions: [{ athleteId: 'athlete-a', x: 50, y: 50 }],
+      opponentPositions: [{ id: 'opponent-v060-' + suffix, x: 24, y: 36 }],
       drawings: [{ kind: 'arrow', x1: 20, y1: 40, x2: 80, y2: 40, label: 'Progressão' }],
     };
     const strategyResponse = await page.request.patch('/api/matches', {
@@ -66,6 +67,12 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
     });
     expect(strategyResponse.status(), await strategyResponse.text()).toBe(200);
     expect((await strategyResponse.json()).match.strategy).toMatchObject({ tacticalGameModelId: model.id, calledUpAthleteIds: ['athlete-a'] });
+    const persistedStrategyResponse = await page.request.get('/api/matches?teamId=team-a');
+    expect(persistedStrategyResponse.status(), await persistedStrategyResponse.text()).toBe(200);
+    const persistedMatches = await persistedStrategyResponse.json();
+    expect(persistedMatches.matches.find((item: { id: string }) => item.id === match.id)?.strategy.opponentPositions).toEqual([
+      { id: 'opponent-v060-' + suffix, x: 24, y: 36 },
+    ]);
 
     await page.goto('/__test__/session?role=GUARDIAN');
     const notificationsResponse = await page.request.get('/api/notifications');
