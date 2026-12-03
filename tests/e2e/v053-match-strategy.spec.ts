@@ -61,7 +61,7 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     await expect(page.locator('.strategy-player').nth(1)).toHaveAttribute('aria-label', /posição 20, 74/);
     await page.getByRole('button', { name: 'Adicionar adversário' }).click();
     await expect(page.locator('.strategy-opponent')).toHaveCount(1);
-    await expect(page.locator('.strategy-player')).toHaveCount(1);
+    await expect(page.locator('.strategy-player')).toHaveCount(2);
     await expect(page.locator('.strategy-bench-player')).toHaveCount(1);
 
     await page.getByRole('button', { name: 'Adicionar seta tática' }).click();
