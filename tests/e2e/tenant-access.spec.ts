@@ -36,6 +36,14 @@ test('coach athlete list and nested memberships are limited to assigned teams',a
   const history=await individualHistory.json();
   expect(history.seasons.some((team:{id:string})=>team.id==='team-c')).toBe(false);
   expect(history.matchStats.every((item:{match:{opponent:string}})=>item.match.opponent!=='Jogo de equipa não atribuída')).toBe(true);
+
+  const dashboardResponse=await page.request.get('/api/dashboard');
+  expect(dashboardResponse.status(),await dashboardResponse.text()).toBe(200);
+  const dashboard=await dashboardResponse.json();
+  expect(dashboard.teams.map((team:{id:string})=>team.id)).toEqual(['team-a']);
+  expect(dashboard.criterionEvolution.length).toBeGreaterThan(0);
+  expect(dashboard.criterionEvolution.every((item:{teamId:string})=>item.teamId==='team-a')).toBe(true);
+  expect(dashboard.criterionEvolution.some((item:{teamId:string})=>item.teamId==='team-c')).toBe(false);
 });
 
 test('coach authorship does not grant access to evaluations from an unassigned team',async({page})=>{
