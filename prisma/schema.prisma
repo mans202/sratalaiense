@@ -53,6 +53,7 @@ model User {
   trainingNotes TrainingAttendance[] @relation("AttendanceAuthor")
   sentAnnouncements Announcement[] @relation("AnnouncementAuthor")
   notifications Notification[]
+  activityNotifications ActivityNotification[]
   financeRecordedPayments FinancePayment[] @relation("FinancePaymentRecorder")
   submittedFinancePayments FinancePayment[] @relation("FinancePaymentSubmitter")
   validatedFinancePayments FinancePayment[] @relation("FinancePaymentValidator")
@@ -494,6 +495,23 @@ model Notification {
   createdAt DateTime @default(now())
   @@unique([userId, announcementId])
   @@index([userId, readAt, createdAt])
+}
+
+model ActivityNotification {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clubId String?
+  eventKey String @db.VarChar(220)
+  type String @db.VarChar(40)
+  title String @db.VarChar(160)
+  body String @db.VarChar(500)
+  href String @db.VarChar(300)
+  readAt DateTime?
+  createdAt DateTime @default(now())
+  @@unique([userId, eventKey])
+  @@index([userId, readAt, createdAt])
+  @@index([clubId, createdAt])
 }
 
 

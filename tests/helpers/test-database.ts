@@ -66,6 +66,12 @@ export async function createTestDatabase() {
   await client.query(await readFile('prisma/migrations/20261201190000_v055_sports_audit_callup_origin/migration.sql', 'utf8'));
   // v0.58 opponent venue links are required by competition and match integration tests.
   await client.query(await readFile('prisma/migrations/20261202120000_v058_opponent_venues/migration.sql', 'utf8'));
+  // v0.62 activity notifications are additive; retain and verify legacy notice receipts.
+  await client.query(await readFile('prisma/migrations/20261203170000_v062_activity_notifications/migration.sql', 'utf8'));
+  const preservedNotice = await client.query(
+    'SELECT count(*)::int AS count FROM "Notification" WHERE id=\'legacy-notification\' AND "announcementId"=\'legacy-notice\' AND "readAt"=\'2026-10-21T12:00:00Z\'::timestamptz',
+  );
+  if (preservedNotice.rows[0]?.count !== 1) throw new Error("v0.62 migration did not preserve legacy notification receipts");
   const migrationSnapshot = await client.query(
     `SELECT a.title,a.body,a.status,a."publishedAt",n."readAt",to_char(a."publishedAt",'YYYY-MM-DD HH24:MI') AS published_civil,to_char(n."readAt",'YYYY-MM-DD HH24:MI') AS read_civil,(SELECT count(*) FROM "EmailDelivery") AS emails FROM "Announcement" a JOIN "Notification" n ON n."announcementId"=a.id WHERE a.id='legacy-notice'`,
   );
@@ -135,7 +141,7 @@ export async function createTestDatabase() {
   });
   async function resetNotices() {
     await client.query(
-      'TRUNCATE "EmailDeliveryEvent","EmailAttempt","EmailDelivery","Notification","AnnouncementRevision","Announcement" CASCADE',
+      'TRUNCATE "ActivityNotification","EmailDeliveryEvent","EmailAttempt","EmailDelivery","Notification","AnnouncementRevision","Announcement" CASCADE',
     );
     await prisma.user.updateMany({ data: { isActive: true } });
     await prisma.user.update({

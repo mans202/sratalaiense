@@ -8,6 +8,9 @@ import {
 } from "../components/communication/notice-ui";
 type Item = {
   id: string;
+  kind?: "announcement" | "activity";
+  href?: string | null;
+  type?: string;
   readAt: string | null;
   announcement: {
     id: string;
@@ -88,7 +91,7 @@ export default function Inbox() {
         await fetch("/api/notifications", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: item.id }),
+          body: JSON.stringify({ id: item.id, kind: item.kind }),
         }),
       );
       setMessage("Notificação marcada como lida.");
@@ -219,9 +222,12 @@ export default function Inbox() {
                           item.announcement.createdAt,
                       )}
                     </time>
-                    {item.announcement.version > 1 && " · Atualizado"}
+                    {item.kind === "activity" ? " · " + (item.type || "Atividade").replaceAll("_", " ").toLowerCase() : item.announcement.version > 1 ? " · Atualizado" : ""}
                   </p>
                   <p className="notice-body">{item.announcement.body}</p>
+                  {item.href && (
+                    <a className="notice-link" href={item.href}>Abrir detalhe</a>
+                  )}
                   {!item.readAt && (
                     <button
                       type="button"

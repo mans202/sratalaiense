@@ -78,9 +78,23 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
     const notificationsResponse = await page.request.get('/api/notifications');
     expect(notificationsResponse.status(), await notificationsResponse.text()).toBe(200);
     const notificationPayload = await notificationsResponse.json();
-    expect(notificationPayload.notifications.some((item: { announcement: { title: string; body: string } }) =>
-      item.announcement.title.includes('Convocatória') && item.announcement.body.includes(opponent),
-    )).toBe(true);
+    const callupNotification = notificationPayload.notifications.find((item: {
+      kind: string; type: string; announcement: { title: string; body: string }; href: string | null;
+    }) => item.kind === 'activity' && item.type === 'CALLUP_PUBLISHED');
+    expect(callupNotification).toBeTruthy();
+    expect(callupNotification.announcement.title).toBe('Nova convocatória');
+    expect(callupNotification.announcement.body).not.toContain(opponent);
+    expect(callupNotification.href).toBe('/jogos');
+
+    const markCallupRead = await page.request.patch('/api/notifications', {
+      data: { id: callupNotification.id, kind: 'activity' },
+    });
+    expect(markCallupRead.status(), await markCallupRead.text()).toBe(200);
+    const unreadNotifications = await page.request.get('/api/notifications?filter=UNREAD');
+    expect(unreadNotifications.status(), await unreadNotifications.text()).toBe(200);
+    expect((await unreadNotifications.json()).notifications.some((item: { id: string }) =>
+      item.id === callupNotification.id,
+    )).toBe(false);
 
     await page.goto('/__test__/session?role=COORDINATOR');
     const completeResponse = await page.request.patch('/api/matches', {
@@ -213,4 +227,24 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
     const dashboardA11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(dashboardA11y.violations, JSON.stringify(dashboardA11y.violations)).toEqual([]);
   });
+});
+
+test('v0.62 — inbox is accessible to ADMIN, COACH and GUARDIAN sessions', async ({ page }) => {
+  for (const role of ['ADMIN', 'COACH', 'GUARDIAN'] as const) {
+    await page.goto('/__test__/session?role=' + role);
+    const response = await page.request.get('/api/notifications');
+    expect(response.status(), role + ': ' + await response.text()).toBe(200);
+    const payload = await response.json();
+    expect(Array.isArray(payload.notifications)).toBe(true);
+    expect(typeof payload.total).toBe('number');
+    expect(payload.pageSize).toBe(20);
+
+    for (const filter of ['ALL', 'UNREAD', 'READ']) {
+      const filtered = await page.request.get('/api/notifications?filter=' + filter + '&page=1');
+      expect(filtered.status(), role + ' / ' + filter + ': ' + await filtered.text()).toBe(200);
+    }
+
+    await page.goto('/notificacoes');
+    await expect(page.getByRole('heading', { name: 'Notificações' })).toBeVisible();
+  }
 });

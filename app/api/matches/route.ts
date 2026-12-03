@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
+import {emitTeamActivityNotification} from '../../../lib/activity-notifications';
 import {Prisma} from '@prisma/client';
 import {currentUser,sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
@@ -192,24 +193,21 @@ export async function PATCH(req:NextRequest){
      if(!previous||previous.calledUp!==calledUp||previous.starter!==starter){
       await writeSportsAudit(tx,{clubId:team.clubId,actorId:user.id,entityType:'MATCH_CALLUP',entityId:id+':'+athleteId,action:calledUp?(previous?.calledUp?'STRATEGY_UPDATED':'CALLED_UP'):'REMOVED_FROM_CALLUP',before:previous?{...previous}:null,after:{...updated},metadata:{matchId:id,matchTeamId:old.teamId,sourceTeamId,sourceTeamName:sourceTeam?.name||null}});
      }
+     if(calledUp&&!previous?.calledUp){
+      await emitTeamActivityNotification(tx,{
+       clubId:team.clubId,
+       teamId:old.teamId,
+       athleteId,
+       eventKey:'match-callup:'+id+':'+athleteId+':'+old.updatedAt.getTime(),
+       type:'CALLUP_PUBLISHED',
+       title:'Nova convocatória',
+       body:'O atleta associado à tua conta foi convocado. Consulta a área de jogos para ver os detalhes.',
+       href:'/jogos',
+      });
+     }
     }
     return updatedMatch;
    });
-   // Reconcile notifications for every current call-up; unique request keys make retries idempotent.
-   for(const athleteId of requestedCallups){
-    const athlete=athleteById.get(athleteId);
-    const [matchTeam,guardians]=await Promise.all([
-     prisma.team.findUnique({where:{id:old.teamId},select:{name:true}}),
-     prisma.guardianLink.findMany({where:{athleteId,user:{isActive:true}},select:{userId:true}}),
-    ]);
-    const title=('Convocatória · '+(matchTeam?.name||'Equipa')).slice(0,160);
-    const body='O atleta '+(athlete?.name||'associado à tua conta')+' foi convocado para o jogo com '+old.opponent+' em '+old.kickoff.toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'})+'.';
-    for(const guardian of guardians){
-     const requestKey='match-callup:'+id+':'+athleteId+':'+guardian.userId;
-     const announcement=await prisma.announcement.upsert({where:{requestKey},create:{clubId:old.clubId,authorId:user.id,teamId:old.teamId,audience:'TEAM',title,body,status:'PUBLISHED',publishedAt:new Date(),requestKey,requestHash:requestKey},update:{}});
-     await prisma.notification.upsert({where:{userId_announcementId:{userId:guardian.userId,announcementId:announcement.id}},create:{userId:guardian.userId,announcementId:announcement.id},update:{}});
-    }
-   }
    return NextResponse.json({match});
   }
   if(b.action==='report'){
@@ -270,18 +268,16 @@ export async function PATCH(req:NextRequest){
     return updated;
    });
    if(data.calledUp&&!previous?.calledUp){
-    const [athlete,team,guardians]=await Promise.all([
-     prisma.athlete.findUnique({where:{id:athleteId},select:{name:true}}),
-     prisma.team.findUnique({where:{id:old.teamId},select:{name:true}}),
-     prisma.guardianLink.findMany({where:{athleteId,user:{isActive:true}},select:{userId:true}}),
-    ]);
-    const title=('Convocatória · '+(team?.name||'Equipa')).slice(0,160);
-    const body='O atleta '+(athlete?.name||'associado à tua conta')+' foi convocado para o jogo com '+old.opponent+' em '+old.kickoff.toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'})+'.';
-    for(const guardian of guardians){
-     const requestKey='match-callup:'+id+':'+athleteId+':'+guardian.userId;
-     const announcement=await prisma.announcement.upsert({where:{requestKey},create:{clubId:old.clubId,authorId:user.id,teamId:old.teamId,audience:'TEAM',title,body,status:'PUBLISHED',publishedAt:new Date(),requestKey,requestHash:requestKey},update:{}});
-     await prisma.notification.upsert({where:{userId_announcementId:{userId:guardian.userId,announcementId:announcement.id}},create:{userId:guardian.userId,announcementId:announcement.id},update:{}});
-    }
+    await prisma.$transaction(tx=>emitTeamActivityNotification(tx,{
+     clubId:old.clubId,
+     teamId:old.teamId,
+     athleteId,
+     eventKey:'match-callup:'+id+':'+athleteId+':'+old.updatedAt.getTime(),
+     type:'CALLUP_PUBLISHED',
+     title:'Nova convocatória',
+     body:'O atleta associado à tua conta foi convocado. Consulta a área de jogos para ver os detalhes.',
+     href:'/jogos',
+    }));
    }
    return NextResponse.json({player});
   }
@@ -300,7 +296,27 @@ export async function PATCH(req:NextRequest){
   if(matchData.goalsAgainst!==null&&recordedOwnGoals>matchData.goalsAgainst)return NextResponse.json({error:'O resultado não pode ser inferior aos autogolos dos atletas já registados.'},{status:409});
   if(matchData.durationMinutes!==null&&await prisma.matchPlayerStat.count({where:{matchId:id,minutes:{gt:matchData.durationMinutes}}}))return NextResponse.json({error:'A duração não pode ser inferior aos minutos já registados. Ajusta primeiro as participações.'},{status:409});
   if(old.goalsFor!==null&&matchData.ownGoalsFor>old.goalsFor)return NextResponse.json({error:'Os golos próprios do adversário não podem exceder o resultado da equipa.'},{status:400});
-  const match=await prisma.match.update({where:{id},data:{...matchData,opponentClubId:clubId,clubId:team.clubId}});
+  const relevantChange =
+   old.kickoff.getTime() !== matchData.kickoff.getTime() ||
+   old.venueId !== (matchData.venueId ?? null) ||
+   old.venue !== (matchData.venue ?? null) ||
+   old.status !== matchData.status;
+  const match=await prisma.$transaction(async tx=>{
+   const saved=await tx.match.update({where:{id},data:{...matchData,opponentClubId:clubId,clubId:team.clubId}});
+   if(relevantChange){
+    await emitTeamActivityNotification(tx,{
+     clubId:team.clubId,
+     teamId:old.teamId,
+     eventKey:'match-changed:'+id+':'+old.updatedAt.getTime(),
+     type:'MATCH_CHANGED',
+     title:'Alteração num jogo',
+     body:'A data, hora, recinto ou estado de um jogo da tua equipa foi atualizado. Consulta o calendário para ver os detalhes.',
+     href:'/jogos',
+     includeCoaches:true,
+    });
+   }
+   return saved;
+  });
   return NextResponse.json({match});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400})}
 }

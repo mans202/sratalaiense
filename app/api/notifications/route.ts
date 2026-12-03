@@ -47,69 +47,82 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   try {
     const user = await currentUser();
-    if (!user)
-      throw new NoticeError("Inicia sessão para consultar notificações.", 401);
+    if (!user) throw new NoticeError("Inicia sessão para consultar notificações.", 401);
     const session = await sessionContext();
-    const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
+    const globalAdmin = user.role === "SUPER_ADMIN" && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
-    if (!globalAdmin && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'COMMUNICATIONS', action: 'VIEW' })) throw new NoticeError("Sem permissão para consultar notificações.", 403);
-    const page = parsePage(req.nextUrl.searchParams.get("page")),
-      filter = req.nextUrl.searchParams.get("filter") || "ALL",
-      q = (req.nextUrl.searchParams.get("q") || "").trim().slice(0, 160);
-    if (!["ALL", "UNREAD", "READ"].includes(filter))
-      throw new NoticeError("Filtro inválido.");
-    const base = {
+    if (!globalAdmin && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: "COMMUNICATIONS", action: "VIEW" }))
+      throw new NoticeError("Sem permissão para consultar notificações.", 403);
+
+    const page = parsePage(req.nextUrl.searchParams.get("page"));
+    const filter = req.nextUrl.searchParams.get("filter") || "ALL";
+    const q = (req.nextUrl.searchParams.get("q") || "").trim().slice(0, 160);
+    if (!["ALL", "UNREAD", "READ"].includes(filter)) throw new NoticeError("Filtro inválido.");
+
+    const announcementBase = {
       userId: user.id,
       announcement: { deletedAt: null, status: "PUBLISHED" as const, ...(scope ? { clubId: scope.clubId } : {}) },
     };
-    const where = {
-      ...base,
-      ...(filter === "UNREAD"
-        ? { readAt: null }
-        : filter === "READ"
-          ? { readAt: { not: null } }
-          : {}),
+    const announcementWhere = {
+      ...announcementBase,
+      ...(filter === "UNREAD" ? { readAt: null } : filter === "READ" ? { readAt: { not: null } } : {}),
       announcement: {
-        ...base.announcement,
-        ...(q
-          ? {
-              OR: [
-                { title: { contains: q, mode: "insensitive" as const } },
-                { body: { contains: q, mode: "insensitive" as const } },
-              ],
-            }
-          : {}),
+        ...announcementBase.announcement,
+        ...(q ? { OR: [
+          { title: { contains: q, mode: "insensitive" as const } },
+          { body: { contains: q, mode: "insensitive" as const } },
+        ] } : {}),
       },
     };
-    const [total, unread, notifications] = await prisma.$transaction([
-      prisma.notification.count({ where }),
-      prisma.notification.count({ where: { ...base, readAt: null } }),
+    const activityWhere = {
+      userId: user.id,
+      ...(scope ? { clubId: scope.clubId } : {}),
+      ...(filter === "UNREAD" ? { readAt: null } : filter === "READ" ? { readAt: { not: null } } : {}),
+      ...(q ? { OR: [
+        { title: { contains: q, mode: "insensitive" as const } },
+        { body: { contains: q, mode: "insensitive" as const } },
+      ] } : {}),
+    };
+    const [announcementTotal, announcementUnread, announcements, activityTotal, activityUnread, activities] = await prisma.$transaction([
+      prisma.notification.count({ where: announcementWhere }),
+      prisma.notification.count({ where: { ...announcementBase, readAt: null } }),
       prisma.notification.findMany({
-        where,
-        select: {
-          id: true,
-          readAt: true,
-          announcement: {
-            select: {
-              id: true,
-              title: true,
-              body: true,
-              createdAt: true,
-              publishedAt: true,
-              updatedAt: true,
-              version: true,
-              team: { select: { name: true } },
-            },
-          },
-        },
+        where: announcementWhere,
+        select: { id: true, readAt: true, createdAt: true, announcement: { select: {
+          id: true, title: true, body: true, createdAt: true, publishedAt: true,
+          updatedAt: true, version: true, team: { select: { name: true } },
+        } } },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        skip: (page - 1) * 20,
-        take: 20,
+        take: page * 20,
+      }),
+      prisma.activityNotification.count({ where: activityWhere }),
+      prisma.activityNotification.count({ where: { userId: user.id, ...(scope ? { clubId: scope.clubId } : {}), readAt: null } }),
+      prisma.activityNotification.findMany({
+        where: activityWhere,
+        select: { id: true, readAt: true, createdAt: true, title: true, body: true, href: true, type: true },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: page * 20,
       }),
     ]);
+    const combined = [
+      ...announcements.map((item) => ({
+        kind: "announcement" as const, id: item.id, readAt: item.readAt, createdAt: item.createdAt,
+        announcement: item.announcement, href: null as string | null, type: "ANNOUNCEMENT",
+      })),
+      ...activities.map((item) => ({
+        kind: "activity" as const, id: item.id, readAt: item.readAt, createdAt: item.createdAt,
+        announcement: {
+          id: item.id, title: item.title, body: item.body, createdAt: item.createdAt,
+          publishedAt: item.createdAt, updatedAt: item.createdAt, version: 1, team: null,
+        },
+        href: item.href, type: item.type,
+      })),
+    ].sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime() || y.id.localeCompare(x.id));
+    const total = announcementTotal + activityTotal;
+    const notifications = combined.slice((page - 1) * 20, page * 20);
     return NextResponse.json(
-      { notifications, total, unread, page, pageSize: 20 },
+      { notifications, total, unread: announcementUnread + activityUnread, page, pageSize: 20 },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
@@ -119,32 +132,31 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const user = await currentUser();
-    if (!user)
-      throw new NoticeError("Inicia sessão para alterar notificações.", 401);
+    if (!user) throw new NoticeError("Inicia sessão para alterar notificações.", 401);
     const session = await sessionContext();
-    const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
+    const globalAdmin = user.role === "SUPER_ADMIN" && !session?.impersonator;
     const scope = globalAdmin ? null : await currentClubScope(user.id);
     if (!globalAdmin && !scope) throw new NoticeError("Clube não autorizado.", 403);
-    if (!globalAdmin && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'COMMUNICATIONS', action: 'VIEW' })) throw new NoticeError("Sem permissão para alterar notificações.", 403);
+    if (!globalAdmin && !await canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: "COMMUNICATIONS", action: "VIEW" }))
+      throw new NoticeError("Sem permissão para alterar notificações.", 403);
     mutationGuard(req);
     const data = await req.json();
     if (typeof data?.id !== "string" || !data.id || data.id.length > 100)
       throw new NoticeError("Notificação inválida.");
+    if (data.kind === "activity") {
+      const where = { id: data.id, userId: user.id, ...(scope ? { clubId: scope.clubId } : {}) };
+      const item = await prisma.activityNotification.findFirst({ where, select: { id: true, readAt: true } });
+      if (!item) throw new NoticeError("Notificação não encontrada.", 404);
+      if (!item.readAt) await prisma.activityNotification.updateMany({ where: { ...where, readAt: null }, data: { readAt: new Date() } });
+      return NextResponse.json({ ok: true });
+    }
     const where = {
-      id: data.id,
-      userId: user.id,
+      id: data.id, userId: user.id,
       announcement: { deletedAt: null, status: "PUBLISHED" as const, ...(scope ? { clubId: scope.clubId } : {}) },
     };
-    const item = await prisma.notification.findFirst({
-      where,
-      select: { id: true, readAt: true },
-    });
+    const item = await prisma.notification.findFirst({ where, select: { id: true, readAt: true } });
     if (!item) throw new NoticeError("Notificação não encontrada.", 404);
-    if (!item.readAt)
-      await prisma.notification.updateMany({
-        where: { ...where, readAt: null },
-        data: { readAt: new Date() },
-      });
+    if (!item.readAt) await prisma.notification.updateMany({ where: { ...where, readAt: null }, data: { readAt: new Date() } });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return noticeFailure(error);
