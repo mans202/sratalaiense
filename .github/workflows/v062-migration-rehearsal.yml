@@ -35,6 +35,10 @@ jobs:
           --health-cmd "pg_isready -U restore_test -d restore_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
+      - name: Set up Node.js for preflight and Prisma
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
       - name: Validate exact open PR #212 head SHA
         shell: bash
         env:
@@ -123,8 +127,12 @@ jobs:
           if(!dirs.includes(target)) throw new Error('Expected v0.62 migration directory missing');
           JS
           snapshot() {
-            psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT ''Announcement'',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E''\\n'' ORDER BY t.id),'''')) FROM "Announcement" t' 
-            psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT ''Notification'',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E''\\n'' ORDER BY t.id),'''')) FROM "Notification" t'
+            psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT 'Announcement',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY t.id),''))
+          FROM "Announcement" t;
+          SELECT 'Notification',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY t.id),''))
+          FROM "Notification" t;
+          SQL
           }
           snapshot > evidence/legacy-notices-before.txt
           psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL' > evidence/migrations-before.txt
@@ -167,8 +175,12 @@ jobs:
           END $v062$;
           SQL
           snapshot() {
-            psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT ''Announcement'',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E''\\n'' ORDER BY t.id),'''')) FROM "Announcement" t'
-            psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT ''Notification'',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E''\\n'' ORDER BY t.id),'''')) FROM "Notification" t'
+            psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT 'Announcement',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY t.id),''))
+          FROM "Announcement" t;
+          SELECT 'Notification',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY t.id),''))
+          FROM "Notification" t;
+          SQL
           }
           snapshot > evidence/legacy-notices-after.txt
           cmp evidence/legacy-notices-before.txt evidence/legacy-notices-after.txt
