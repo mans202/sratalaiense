@@ -270,18 +270,16 @@ export async function PATCH(req:NextRequest){
     return updated;
    });
    if(data.calledUp&&!previous?.calledUp){
-    const [athlete,team,guardians]=await Promise.all([
-     prisma.athlete.findUnique({where:{id:athleteId},select:{name:true}}),
-     prisma.team.findUnique({where:{id:old.teamId},select:{name:true}}),
-     prisma.guardianLink.findMany({where:{athleteId,user:{isActive:true}},select:{userId:true}}),
-    ]);
-    const title=('Convocatória · '+(team?.name||'Equipa')).slice(0,160);
-    const body='O atleta '+(athlete?.name||'associado à tua conta')+' foi convocado para o jogo com '+old.opponent+' em '+old.kickoff.toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'})+'.';
-    for(const guardian of guardians){
-     const requestKey='match-callup:'+id+':'+athleteId+':'+guardian.userId;
-     const announcement=await prisma.announcement.upsert({where:{requestKey},create:{clubId:old.clubId,authorId:user.id,teamId:old.teamId,audience:'TEAM',title,body,status:'PUBLISHED',publishedAt:new Date(),requestKey,requestHash:requestKey},update:{}});
-     await prisma.notification.upsert({where:{userId_announcementId:{userId:guardian.userId,announcementId:announcement.id}},create:{userId:guardian.userId,announcementId:announcement.id},update:{}});
-    }
+    await prisma.$transaction(tx=>emitTeamActivityNotification(tx,{
+     clubId:old.clubId,
+     teamId:old.teamId,
+     athleteId,
+     eventKey:'match-callup:'+id+':'+athleteId+':'+old.updatedAt.getTime(),
+     type:'CALLUP_PUBLISHED',
+     title:'Nova convocatória',
+     body:'O atleta associado à tua conta foi convocado. Consulta a área de jogos para ver os detalhes.',
+     href:'/jogos',
+    }));
    }
    return NextResponse.json({player});
   }
