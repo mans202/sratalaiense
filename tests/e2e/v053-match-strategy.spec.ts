@@ -25,6 +25,7 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
       athletes: [
         { id: 'athlete-v053', name: 'Atleta Teste', jerseyNumber: 7, isActive: true, memberships: [{ teamId: 'team-v053', team: { id: 'team-v053', name: 'Sub-15', season: '2026/2027', clubId: 'club-v053' } }] },
         { id: 'athlete-juliao', name: 'Julião de outro escalão', jerseyNumber: 10, isActive: true, memberships: [{ teamId: 'team-iniciados', team: { id: 'team-iniciados', name: 'Iniciados A', season: '2026/2027', clubId: 'club-v053' } }] },
+        { id: 'athlete-second', name: 'Segundo Atleta', jerseyNumber: 8, isActive: true, memberships: [{ teamId: 'team-v053', team: { id: 'team-v053', name: 'Sub-15', season: '2026/2027', clubId: 'club-v053' } }] },
       ],
     };
 
@@ -53,6 +54,11 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     await expect(crossTeamRow).toContainText('Iniciados A');
     await crossTeamRow.getByRole('checkbox').first().check();
     await row.getByLabel('Papel de Atleta Teste').selectOption('starter');
+    const secondRow = page.locator('.strategy-roster-row').filter({ hasText: 'Segundo Atleta' });
+    await secondRow.getByRole('checkbox').first().check();
+    await secondRow.getByLabel('Papel de Segundo Atleta').selectOption('starter');
+    await page.getByLabel('Sistema tático').selectOption('4-2-3-1');
+    await expect(page.locator('.strategy-player').nth(1)).toHaveAttribute('aria-label', /posição 20, 74/);
     await page.getByRole('button', { name: 'Adicionar adversário' }).click();
     await expect(page.locator('.strategy-opponent')).toHaveCount(1);
     await expect(page.locator('.strategy-player')).toHaveCount(1);
@@ -81,12 +87,12 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     await expect(page.locator('.strategy-opponent')).toHaveAttribute('aria-label', movedLabel || '');
     expect(savedStrategy).toMatchObject({
       tacticalGameModelId: 'model-v053',
-      formation: '4-3-3',
-      calledUpAthleteIds: ['athlete-v053', 'athlete-juliao'],
-      startingAthleteIds: ['athlete-v053'],
+      formation: '4-2-3-1',
+      calledUpAthleteIds: ['athlete-v053', 'athlete-juliao', 'athlete-second'],
+      startingAthleteIds: ['athlete-v053', 'athlete-second'],
     });
     expect(savedStrategy.principles.offensiveOrganization).toContain('Criar largura');
-    expect(savedStrategy.positions).toHaveLength(1);
+    expect(savedStrategy.positions).toHaveLength(2);
     expect(savedStrategy.opponentPositions).toHaveLength(1);
     expect(savedStrategy.drawings).toHaveLength(2);
     expect(strategyCalls).toBe(1);
