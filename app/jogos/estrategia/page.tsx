@@ -57,6 +57,7 @@ export default function MatchStrategyPage() {
   const [selectedAthlete, setSelectedAthlete] = useState('');
   const [drawingMode, setDrawingMode] = useState(false);
   const [pendingStart, setPendingStart] = useState<{ x: number; y: number } | null>(null);
+  const [draggingOpponentId, setDraggingOpponentId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -189,6 +190,27 @@ export default function MatchStrategyPage() {
     setStrategy(current => ({ ...current, opponentPositions: [...(current.opponentPositions || []), { id, x: 14 + (index % 4) * 24, y: 13 + Math.floor(index / 4) * 13 }] }));
     setMessage('Jogador adversário adicionado. Arrasta a bola para o posicionar no campo.');
   }
+  function startOpponentPointerDrag(id: string, event: ReactPointerEvent<HTMLButtonElement>) {
+    if (drawingMode) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDraggingOpponentId(id);
+  }
+  function moveOpponentWithPointer(id: string, event: ReactPointerEvent<HTMLButtonElement>) {
+    if (draggingOpponentId !== id || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const pitch = event.currentTarget.closest('.strategy-pitch');
+    if (!(pitch instanceof HTMLElement)) return;
+    const rect = pitch.getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, Math.round(((event.clientX - rect.left) / rect.width) * 100)));
+    const y = Math.min(100, Math.max(0, Math.round(((event.clientY - rect.top) / rect.height) * 100)));
+    setStrategy(current => ({ ...current, opponentPositions: (current.opponentPositions || []).map(item => item.id === id ? { ...item, x, y } : item) }));
+  }
+  function endOpponentPointerDrag(id: string, event: ReactPointerEvent<HTMLButtonElement>) {
+    if (draggingOpponentId !== id) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    setDraggingOpponentId(null);
+  }
   function moveOpponent(id: string, event: KeyboardEvent<HTMLButtonElement>) {
     const delta = event.shiftKey ? 5 : 2;
     const movement: [number, number] | null = event.key === 'ArrowLeft' ? [-delta, 0] : event.key === 'ArrowRight' ? [delta, 0] : event.key === 'ArrowUp' ? [0, -delta] : event.key === 'ArrowDown' ? [0, delta] : null;
@@ -299,7 +321,7 @@ export default function MatchStrategyPage() {
               {strategy.drawings.map((drawing, index) => <line key={index} x1={drawing.x1} y1={drawing.y1} x2={drawing.x2} y2={drawing.y2} stroke="#fff" strokeWidth="0.8" strokeDasharray={drawing.kind === 'line' ? '2 1' : undefined} markerEnd={drawing.kind === 'arrow' ? 'url(#strategy-arrowhead)' : undefined}/>)}
               {pendingStart && <circle cx={pendingStart.x} cy={pendingStart.y} r="1.8" fill="#f5b301" stroke="#fff" strokeWidth=".5"/>}
             </svg>
-            {(strategy.opponentPositions || []).map((opponent, index) => <button key={opponent.id} type="button" draggable onPointerDown={event => event.stopPropagation()} onDragStart={event => event.dataTransfer.setData('text/opponent-id', opponent.id)} onKeyDown={event => moveOpponent(opponent.id, event)} className="strategy-opponent" style={{ left: opponent.x + '%', top: opponent.y + '%' }} aria-label={'Adversário ' + (index + 1) + ', posição ' + opponent.x + ', ' + opponent.y + '. Usa as setas para mover.'} title={'Adversário ' + (index + 1)}>⚽<span>ADV {index + 1}</span></button>)}
+            {(strategy.opponentPositions || []).map((opponent, index) => <button key={opponent.id} type="button" draggable={false} onPointerDown={event => startOpponentPointerDrag(opponent.id, event)} onPointerMove={event => moveOpponentWithPointer(opponent.id, event)} onPointerUp={event => endOpponentPointerDrag(opponent.id, event)} onPointerCancel={event => endOpponentPointerDrag(opponent.id, event)} onKeyDown={event => moveOpponent(opponent.id, event)} className="strategy-opponent" style={{ left: opponent.x + '%', top: opponent.y + '%', touchAction: 'none', cursor: draggingOpponentId === opponent.id ? 'grabbing' : 'grab' }} aria-label={'Adversário ' + (index + 1) + ', posição ' + opponent.x + ', ' + opponent.y + '. Usa as setas para mover.'} title={'Adversário ' + (index + 1)}>⚽<span>ADV {index + 1}</span></button>)}
             {roster.filter(athlete => calledUp.includes(athlete.id) && starters.includes(athlete.id)).map((athlete, index) => {
               const position = positionFor(athlete.id, index);
               return <button key={athlete.id} type="button" draggable onPointerDown={event => event.stopPropagation()} onDragStart={event => event.dataTransfer.setData('text/athlete-id', athlete.id)} onKeyDown={event => movePlayer(athlete.id, event)} onClick={() => setSelectedAthlete(athlete.id)} className={'strategy-player'+(selectedAthlete === athlete.id ? ' is-selected' : '')+(starters.includes(athlete.id) ? ' is-starter' : '')} style={{ left: position.x + '%', top: position.y + '%' }} aria-label={athlete.name + ', posição ' + position.x + ', ' + position.y + '. Usa as setas para mover.'} title={athlete.name}>{athlete.jerseyNumber ?? index + 1}<span>{athlete.name.split(' ')[0]}</span></button>;
