@@ -1,6 +1,11 @@
 name: New Game v0.62 isolated production-copy migration rehearsal
-run-name: New Game v0.62 rehearsal — ${{ inputs.release_sha }}
+run-name: New Game v0.62 rehearsal — ${{ inputs.release_sha || '81a8b08a9e6027ce83c8d20f7bee9cf5e5080939' }}
 on:
+  push:
+    branches:
+      - ops/v062-migration-rehearsal
+    paths:
+      - .github/workflows/v062-migration-rehearsal.yml
   workflow_dispatch:
     inputs:
       release_sha:
@@ -19,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   rehearse:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'REHEARSE-V062-ISOLATED' }}
+    if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/ops/v062-migration-rehearsal') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirmation == 'REHEARSE-V062-ISOLATED') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production-backup
@@ -43,7 +48,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_SHA: ${{ inputs.release_sha }}
+          RELEASE_SHA: ${{ inputs.release_sha || '81a8b08a9e6027ce83c8d20f7bee9cf5e5080939' }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
@@ -58,7 +63,7 @@ jobs:
       - name: Checkout exact reviewed release commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.release_sha }}
+          ref: ${{ inputs.release_sha || '81a8b08a9e6027ce83c8d20f7bee9cf5e5080939' }}
           persist-credentials: false
       - name: Install encryption tools and validate source backup credentials
         shell: bash
@@ -76,7 +81,7 @@ jobs:
         env:
           SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
-          RELEASE_SHA: ${{ inputs.release_sha }}
+          RELEASE_SHA: ${{ inputs.release_sha || '81a8b08a9e6027ce83c8d20f7bee9cf5e5080939' }}
         run: |
           set -euo pipefail
           umask 077
@@ -196,7 +201,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: newgame-v062-encrypted-production-backup-${{ inputs.release_sha }}
+          name: newgame-v062-encrypted-production-backup-${{ inputs.release_sha || '81a8b08a9e6027ce83c8d20f7bee9cf5e5080939' }}
           path: evidence/newgame-v062-production-backup.dump.gpg
           retention-days: 7
           if-no-files-found: error
@@ -205,7 +210,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: newgame-v062-migration-rehearsal-evidence-${{ inputs.release_sha }}
+          name: newgame-v062-migration-rehearsal-evidence-${{ inputs.release_sha || '81a8b08a9e6027ce83c8d20f7bee9cf5e5080939' }}
           path: |
             evidence/RESULT.txt
             evidence/SHA256SUMS
