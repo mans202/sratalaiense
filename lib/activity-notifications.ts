@@ -46,7 +46,7 @@ export async function emitTeamActivityNotification(
   const athleteIds = input.athleteId
     ? [input.athleteId]
     : (await tx.teamMembership.findMany({
-        where: { teamId: team.id },
+        where: { teamId: team.id, athlete: { isActive: true, ...(team.clubId ? { clubId: team.clubId } : {}) } },
         select: { athleteId: true },
       })).map((membership) => membership.athleteId);
 
@@ -54,6 +54,7 @@ export async function emitTeamActivityNotification(
     ? await tx.guardianLink.findMany({
         where: {
           athleteId: { in: athleteIds },
+          athlete: { isActive: true, ...(team.clubId ? { clubId: team.clubId } : {}) },
           user: { isActive: true },
         },
         select: { userId: true },
