@@ -228,3 +228,23 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
     expect(dashboardA11y.violations, JSON.stringify(dashboardA11y.violations)).toEqual([]);
   });
 });
+
+test('v0.62 — inbox is accessible to ADMIN, COACH and GUARDIAN sessions', async ({ page }) => {
+  for (const role of ['ADMIN', 'COACH', 'GUARDIAN'] as const) {
+    await page.goto('/__test__/session?role=' + role);
+    const response = await page.request.get('/api/notifications');
+    expect(response.status(), role + ': ' + await response.text()).toBe(200);
+    const payload = await response.json();
+    expect(Array.isArray(payload.notifications)).toBe(true);
+    expect(typeof payload.total).toBe('number');
+    expect(payload.pageSize).toBe(20);
+
+    for (const filter of ['ALL', 'UNREAD', 'READ']) {
+      const filtered = await page.request.get('/api/notifications?filter=' + filter + '&page=1');
+      expect(filtered.status(), role + ' / ' + filter + ': ' + await filtered.text()).toBe(200);
+    }
+
+    await page.goto('/notificacoes');
+    await expect(page.getByRole('heading', { name: 'Notificações' })).toBeVisible();
+  }
+});
