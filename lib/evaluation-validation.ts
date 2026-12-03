@@ -1,12 +1,11 @@
-import {evaluationCriteria,legacyCombinedMotorCriterion} from './evaluation-criteria';
+import {evaluationCriteria,legacyCombinedMotorCriterion,legacyMotorCriteria} from './evaluation-criteria';
 import {isValidEvaluationPosition} from './evaluation-position';
 export type EvaluationScoreInput={criterion:string;score:number};
 const currentCriteria=new Set<string>(evaluationCriteria);
-const acceptedCriteria=new Set<string>([...evaluationCriteria,legacyCombinedMotorCriterion]);
-const legacyCompleteCriteria=new Set<string>([
- ...evaluationCriteria.filter(c=>c!=='Velocidade de deslocamento'&&c!=='Coordenação de movimentos'),
- legacyCombinedMotorCriterion,
-]);
+const acceptedCriteria=new Set<string>([...evaluationCriteria,...legacyMotorCriteria,legacyCombinedMotorCriterion]);
+const nonMotorCriteria=evaluationCriteria.filter(c=>!['Velocidade','Deslocamento','Coordenação motora'].includes(c));
+const legacyCombinedCompleteCriteria=new Set<string>([...nonMotorCriteria,legacyCombinedMotorCriterion]);
+const legacySeparateCompleteCriteria=new Set<string>([...nonMotorCriteria,...legacyMotorCriteria]);
 function validScoreItems(value:unknown,allowed:Set<string>,max:number):value is EvaluationScoreInput[]{
  if(!Array.isArray(value)||value.length>max)return false;
  const seen=new Set<string>();
@@ -25,8 +24,13 @@ export function validateEvaluationScores(value:unknown):value is EvaluationScore
   const hasAllCurrent=[...currentCriteria].every(criterion=>seen.has(criterion));
   if(hasAllCurrent&&(seen.size===evaluationCriteria.length||seen.size===evaluationCriteria.length+1))return true;
  }
- return value.length===legacyCompleteCriteria.size&&validScoreItems(value,legacyCompleteCriteria,legacyCompleteCriteria.size)
-  &&new Set(value.map(item=>item.criterion)).size===legacyCompleteCriteria.size;
+ const unique = new Set(value.map(item=>item.criterion));
+ return (value.length===legacyCombinedCompleteCriteria.size
+   && validScoreItems(value,legacyCombinedCompleteCriteria,legacyCombinedCompleteCriteria.size)
+   && unique.size===legacyCombinedCompleteCriteria.size)
+  || (value.length===legacySeparateCompleteCriteria.size
+   && validScoreItems(value,legacySeparateCompleteCriteria,legacySeparateCompleteCriteria.size)
+   && unique.size===legacySeparateCompleteCriteria.size);
 }
 export function parseEvaluationBirthDate(value:unknown):Date|null|undefined{
  if(value===''||value===null||value===undefined)return null;
@@ -43,5 +47,5 @@ export function validateEvaluationNotes(value:unknown){
   &&isValidEvaluationPosition(input.position);
 }
 export function validateDraftScores(value:unknown):value is EvaluationScoreInput[]{
- return validScoreItems(value,acceptedCriteria,evaluationCriteria.length+1);
+ return validScoreItems(value,acceptedCriteria,evaluationCriteria.length+legacyMotorCriteria.length+1);
 }
