@@ -28,6 +28,7 @@ type Dashboard = {
   training: TeamDashboard['trainings'];
   attendanceTrend: { month: string; recorded: number; attended: number; rate: number | null }[];
   evaluationTrend: { month: string; evaluations: number; average: number | null }[];
+  criterionEvolution: { teamId: string; season: string; criterion: string; evaluations: number; average: number }[];
   matches: TeamDashboard['matches'];
   playerLeaders: TeamDashboard['playerLeaders'];
   teams: TeamDashboard[];
@@ -170,6 +171,17 @@ export default function DashboardPage() {
               <span className="dashboard-bar-label">{formatMonth(item.month)}</span>
             </div>)}
           </div> : <p className="muted dashboard-empty">Ainda não existem avaliações publicadas neste período.</p>}
+        </section>}
+
+        {data.permissions.evaluations && <section className="dashboard-panel" aria-labelledby="criterion-evolution-title">
+          <div className="dashboard-panel-heading"><h2 id="criterion-evolution-title">Evolução por critério e época</h2><span className="dashboard-panel-meta">Média das avaliações publicadas · escala 0–5</span></div>
+          {data.criterionEvolution.length ? <div className="dashboard-table-scroll"><table className="dashboard-table">
+            <thead><tr><th>Época</th><th>Escalão</th><th>Critério</th><th>Média</th><th>Avaliações</th></tr></thead>
+            <tbody>{data.criterionEvolution.map(item=><tr key={item.teamId+':'+item.season+':'+item.criterion}>
+              <td>{item.season}</td><td>{data.teams.find(team=>team.id===item.teamId)?.name ?? '—'}</td><td>{item.criterion}</td>
+              <td>{item.average.toLocaleString('pt-PT',{minimumFractionDigits:1,maximumFractionDigits:2})}/5</td><td>{item.evaluations}</td>
+            </tr>)}</tbody>
+          </table></div> : <p className="muted dashboard-empty">Ainda não existem avaliações publicadas por critério neste período.</p>}
         </section>}
 
         {data.permissions.playerStats && <section className="dashboard-panel">

@@ -9,6 +9,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
   const session = await sessionContext();
+  if (!session || session.user.id !== user.id) return NextResponse.json({ error: 'Sessão inválida' }, { status: 403 });
   const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
   const scope = globalAdmin ? null : await currentClubScope(user.id);
   if (!globalAdmin && !scope) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });

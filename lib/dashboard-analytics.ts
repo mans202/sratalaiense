@@ -157,3 +157,30 @@ export function monthlyDashboardEvaluations(rows: readonly DashboardEvaluationRo
       : null,
   }));
 }
+
+
+export type DashboardCriterionEvaluationRow = {
+  teamId: string;
+  season: string;
+  status: 'DRAFT' | 'PUBLISHED';
+  scores: readonly { criterion: string; score: number }[];
+};
+
+export function summarizeDashboardCriterionEvolution(rows: readonly DashboardCriterionEvaluationRow[]) {
+  const groups = new Map<string, { teamId: string; season: string; criterion: string; scores: number[] }>();
+  for (const row of rows) {
+    if (row.status !== 'PUBLISHED') continue;
+    for (const item of row.scores) {
+      if (!Number.isFinite(item.score) || item.score < 0 || item.score > 5) continue;
+      const key = `${row.teamId}:${row.season}:${item.criterion}`;
+      const group = groups.get(key) ?? { teamId: row.teamId, season: row.season, criterion: item.criterion, scores: [] };
+      group.scores.push(item.score);
+      groups.set(key, group);
+    }
+  }
+  return [...groups.values()].map(({ scores, ...group }) => ({
+    ...group,
+    evaluations: scores.length,
+    average: Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 100) / 100,
+  })).sort((a, b) => a.season.localeCompare(b.season) || a.teamId.localeCompare(b.teamId) || a.criterion.localeCompare(b.criterion, 'pt-PT'));
+}

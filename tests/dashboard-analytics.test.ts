@@ -7,6 +7,7 @@ import {
   summarizeDashboardEvaluations,
   summarizeDashboardPlayerStats,
   monthlyDashboardEvaluations,
+  summarizeDashboardCriterionEvolution,
 } from '../lib/dashboard-analytics';
 
 test('dashboard match summary excludes incomplete and cancelled results', () => {
@@ -76,5 +77,20 @@ test('dashboard monthly evaluation trend uses only published valid scores', () =
   assert.deepEqual(trend, [
     { month: '2026-09', evaluations: 1, average: 3.5 },
     { month: '2026-10', evaluations: 1, average: 5 },
+  ]);
+});
+
+
+test('dashboard criterion evolution groups published scores by team and season, excluding drafts', () => {
+  const result = summarizeDashboardCriterionEvolution([
+    { teamId: 'team-a', season: '2025/2026', status: 'PUBLISHED', scores: [{ criterion: 'Velocidade', score: 3 }, { criterion: 'Deslocamento', score: 4 }] },
+    { teamId: 'team-a', season: '2025/2026', status: 'PUBLISHED', scores: [{ criterion: 'Velocidade', score: 5 }] },
+    { teamId: 'team-a', season: '2026/2027', status: 'PUBLISHED', scores: [{ criterion: 'Velocidade', score: 4 }] },
+    { teamId: 'team-a', season: '2025/2026', status: 'DRAFT', scores: [{ criterion: 'Velocidade', score: 1 }] },
+  ]);
+  assert.deepEqual(result, [
+    { teamId: 'team-a', season: '2025/2026', criterion: 'Deslocamento', evaluations: 1, average: 4 },
+    { teamId: 'team-a', season: '2025/2026', criterion: 'Velocidade', evaluations: 2, average: 4 },
+    { teamId: 'team-a', season: '2026/2027', criterion: 'Velocidade', evaluations: 1, average: 4 },
   ]);
 });
