@@ -88,8 +88,8 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
       await page.mouse.move(endPoint.x, endPoint.y, { steps: 8 });
       await page.mouse.up();
     }
-    const movedLabel = await opponent.getAttribute('aria-label');
     await expect(opponent).not.toHaveAttribute('aria-label', /posição 14, 13/);
+    const movedLabel = await opponent.getAttribute('aria-label');
     await page.getByRole('button', { name: 'Guardar estratégia e convocatória' }).click();
     await expect(page.getByText('Estratégia, posicionamentos e convocatória guardados.')).toBeVisible();
     expect(savedStrategy.opponentPositions[0]).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
