@@ -222,7 +222,7 @@ export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get('format') === 'csv') {
     const csvCell = (value: string | number | null | undefined) => {
       let text = value === null || value === undefined ? '' : String(value);
-      if (/^[=+@\\-\\t\\r]/.test(text)) text = "'" + text;
+      if (['=', '+', '-', '@', '\t', '\r'].some(prefix => text.startsWith(prefix))) text = "'" + text;
       return '"' + text.replace(/"/g, '""') + '"';
     };
     const rows: (string | number | null | undefined)[][] = [[
@@ -241,7 +241,7 @@ export async function GET(req: NextRequest) {
         null, null, null, null, player.name, player.minutes, player.goals, player.assists,
       ]);
     }
-    const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(';')).join('\\r\\n');
+    const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(';')).join('\r\n');
     return new NextResponse(csv, { headers: {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': 'attachment; filename="new-game-relatorio-desportivo.csv"',
