@@ -27,7 +27,7 @@ test('coach athlete list and nested memberships are limited to assigned teams',a
   expect(profileResponse.status(),await profileResponse.text()).toBe(200);
   const profile=await profileResponse.json();
   expect(profile.athlete.teams.map((team:{id:string})=>team.id)).toEqual(['team-a']);
-  expect(profile.totalSessions).toBe(1);
+  expect(profile.totalSessions).toBe(0); // COACH has no training VIEW permission in this policy fixture.
   expect(profile.matches.total).toBe(2);
   expect(profile.evaluations.some((evaluation:{id:string})=>evaluation.id==='evaluation-unassigned-team-authored')).toBe(false);
 
