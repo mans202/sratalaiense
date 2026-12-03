@@ -31,7 +31,7 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
 
     await page.goto('/__test__/session?role=COORDINATOR');
     await page.route('**/api/matches*', async route => {
-      if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...matchPayload, matches: matchPayload.matches.map(match => ({ ...match, strategy: savedStrategy ? { ...match.strategy, ...savedStrategy } : match.strategy })) }) });
+      if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...matchPayload, matches: matchPayload.matches.map(match => ({ ...match, strategy: savedStrategy || match.strategy })) }) });
       const body = route.request().postDataJSON();
       if (body.action === 'strategy') { savedStrategy = body.strategy; sourceTeamIds = body.sourceTeamIds; strategyCalls += 1; }
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ match: { id: 'match-v053' }, player: body }) });
