@@ -53,3 +53,14 @@
 .strategy-apply-formation{align-self:end;min-height:44px;padding:9px 13px;border:1px solid #17633d;border-radius:9px;background:#17633d;color:#fff;font-weight:750;cursor:pointer}
 @media(max-width:850px){.strategy-apply-formation{grid-column:1/-1}}
 @media(max-width:560px){.strategy-apply-formation{grid-column:auto;width:100%}}
+
+/* v0.60 hotfix: substitutes rail and opponent markers */
+.strategy-board{display:grid;grid-template-columns:minmax(0,1fr) 118px;gap:12px;align-items:stretch}
+.strategy-bench{display:flex;flex-direction:column;gap:8px;min-width:0;padding:10px 8px;border:1px dashed #9bb9a5;border-radius:10px;background:#f1f6f2}
+.strategy-bench>strong{font-size:.82rem;color:#145438}.strategy-bench>small,.strategy-bench-empty{font-size:.72rem;color:#63796b}
+.strategy-bench-player{width:100%;min-height:36px;padding:6px;border:1px solid #9db8a6;border-radius:8px;background:#dce8df;color:#244a35;font-size:.75rem;font-weight:750;overflow-wrap:anywhere;cursor:pointer}
+.strategy-opponent{position:absolute;z-index:2;transform:translate(-50%,-50%);display:grid;place-items:center;width:34px;height:34px;border:2px solid #fff;border-radius:50%;background:#263746;color:#fff;font-size:17px;box-shadow:0 2px 8px #09281766;cursor:grab;touch-action:pan-y}
+.strategy-opponent span{position:absolute;top:33px;left:50%;transform:translateX(-50%);color:#fff;text-shadow:0 1px 3px #082a18;font-size:10px;font-weight:800;white-space:nowrap}
+.strategy-starter select{min-height:32px;padding:4px 7px;border:1px solid #a8bcb0;border-radius:7px;background:#fff;color:#17392c;font:inherit;font-size:.78rem}
+@media(max-width:850px){.strategy-board{grid-template-columns:1fr}.strategy-bench{flex-direction:row;align-items:center;flex-wrap:wrap}.strategy-bench-player{width:auto}}
+@media(max-width:560px){.strategy-board{gap:8px}.strategy-bench{padding:8px}.strategy-opponent{width:30px;height:30px;font-size:15px}.strategy-opponent span{top:29px;font-size:9px}}
