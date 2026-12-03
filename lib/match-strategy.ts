@@ -9,6 +9,7 @@ export const matchStrategyPrinciples = [
 
 export type MatchStrategyPrinciple = typeof matchStrategyPrinciples[number];
 export type MatchStrategyPosition = { athleteId: string; x: number; y: number };
+export type MatchStrategyOpponentPosition = { id: string; x: number; y: number };
 export type MatchStrategyDrawing = { kind: 'arrow' | 'line'; x1: number; y1: number; x2: number; y2: number; label: string };
 export type MatchStrategy = {
   tacticalGameModelId: string | null;
@@ -18,6 +19,7 @@ export type MatchStrategy = {
   calledUpAthleteIds: string[];
   startingAthleteIds: string[];
   positions: MatchStrategyPosition[];
+  opponentPositions?: MatchStrategyOpponentPosition[];
   drawings: MatchStrategyDrawing[];
 };
 
@@ -50,6 +52,17 @@ export function validateMatchStrategy(input: unknown, maxStarters = 11): string 
         typeof item.y !== 'number' || !Number.isFinite(item.y) || item.y < 0 || item.y > 100) return 'Coordenadas táticas inválidas';
     if (!(value.calledUpAthleteIds as string[]).includes(item.athleteId)) return 'Só os atletas convocados podem ter posição no quadro tático';
     ids.add(item.athleteId);
+  }
+  if (value.opponentPositions !== undefined) {
+    if (!Array.isArray(value.opponentPositions) || value.opponentPositions.length > 11) return 'Posicionamentos adversários inválidos';
+    const opponentIds = new Set<string>();
+    for (const opponent of value.opponentPositions) {
+      if (!opponent || typeof opponent !== 'object' || Array.isArray(opponent)) return 'Posicionamento adversário inválido';
+      const item = opponent as Record<string, unknown>;
+      if (typeof item.id !== 'string' || !item.id || item.id.length > 64 || opponentIds.has(item.id)) return 'Identificador adversário inválido ou duplicado';
+      if (typeof item.x !== 'number' || !Number.isFinite(item.x) || item.x < 0 || item.x > 100 || typeof item.y !== 'number' || !Number.isFinite(item.y) || item.y < 0 || item.y > 100) return 'Coordenadas adversárias inválidas';
+      opponentIds.add(item.id);
+    }
   }
   if (!Array.isArray(value.drawings) || value.drawings.length > 40) return 'Desenhos táticos inválidos';
   for (const drawing of value.drawings) {

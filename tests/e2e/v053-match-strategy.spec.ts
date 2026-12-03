@@ -53,7 +53,11 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     const crossTeamRow = page.locator('.strategy-roster-row').filter({ hasText: 'Julião de outro escalão' });
     await expect(crossTeamRow).toContainText('Iniciados A');
     await crossTeamRow.getByRole('checkbox').first().check();
-    await page.getByRole('button', { name: 'Aplicar aos titulares' }).click();
+    await row.getByLabel('Papel de Atleta Teste').selectOption('starter');
+    await page.getByRole('button', { name: 'Adicionar adversário' }).click();
+    await expect(page.locator('.strategy-opponent')).toHaveCount(1);
+    await expect(page.locator('.strategy-player')).toHaveCount(1);
+    await expect(page.locator('.strategy-bench-player')).toHaveCount(1);
 
     await page.getByRole('button', { name: 'Adicionar seta tática' }).click();
     const pitch = page.locator('.strategy-pitch');
@@ -71,6 +75,7 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     });
     expect(savedStrategy.principles.offensiveOrganization).toContain('Criar largura');
     expect(savedStrategy.positions).toHaveLength(1);
+    expect(savedStrategy.opponentPositions).toHaveLength(1);
     expect(savedStrategy.drawings).toHaveLength(2);
     expect(strategyCalls).toBe(1);
     expect(sourceTeamIds).toMatchObject({ 'athlete-v053': 'team-v053', 'athlete-juliao': 'team-iniciados' });
