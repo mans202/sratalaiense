@@ -54,7 +54,8 @@ export function validateMatchStrategy(input: unknown, maxStarters = 11): string 
     ids.add(item.athleteId);
   }
   if (value.opponentPositions !== undefined) {
-    if (!Array.isArray(value.opponentPositions) || value.opponentPositions.length > 11) return 'Posicionamentos adversários inválidos';
+    if (!Array.isArray(value.opponentPositions)) return 'Posicionamentos adversários inválidos';
+    if (value.opponentPositions.length > 11) return 'Não podes representar mais de 11 jogadores adversários';
     const opponentIds = new Set<string>();
     for (const opponent of value.opponentPositions) {
       if (!opponent || typeof opponent !== 'object' || Array.isArray(opponent)) return 'Posicionamento adversário inválido';
