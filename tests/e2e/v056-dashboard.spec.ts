@@ -38,7 +38,9 @@ test.describe('v0.56 — dashboard por escalão', () => {
     });
 
     await page.goto('/dashboard');
-    await expect(page.getByRole('heading', { name: 'Dashboard por escalão' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dashboard e relatórios desportivos' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Exportar CSV' })).toHaveAttribute('href', '/api/dashboard?format=csv');
+    await expect(page.getByRole('button', { name: 'Guardar PDF / Imprimir' })).toBeVisible();
     await expect(page.getByText('Atletas ativos')).toBeVisible();
     await expect(page.getByText('24', { exact: true })).toBeVisible();
     await expect(page.getByText('Atleta Dashboard')).toBeVisible();
@@ -85,7 +87,7 @@ test.describe('v0.56 — dashboard por escalão', () => {
       }),
     }));
     await page.goto('/dashboard');
-    await expect(page.getByRole('heading', { name: 'Dashboard por escalão' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dashboard e relatórios desportivos' })).toBeVisible();
     await expect(page.locator('.dashboard-team-row').getByText('Infantis B', { exact: true })).toBeVisible();
     const dimensions = await page.evaluate(() => ({ width: window.innerWidth, scroll: document.documentElement.scrollWidth }));
     expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.width + 1);
