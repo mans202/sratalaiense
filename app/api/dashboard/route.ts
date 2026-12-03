@@ -11,6 +11,7 @@ import {
   summarizeDashboardEvaluations,
   summarizeDashboardMatches,
   summarizeDashboardPlayerStats,
+  summarizeDashboardCriterionEvolution,
 } from '../../../lib/dashboard-analytics';
 
 function dateRange(req: NextRequest) {
@@ -153,6 +154,13 @@ export async function GET(req: NextRequest) {
   ]);
 
   const evaluationSummary = summarizeDashboardEvaluations(evaluations);
+  const teamSeasonById = new Map(teams.map(team => [team.id, team.season]));
+  const criterionEvolution = summarizeDashboardCriterionEvolution(evaluations.flatMap(evaluation => {
+    if (!evaluation.teamId) return [];
+    const teamSeason = teamSeasonById.get(evaluation.teamId);
+    if (!teamSeason) return [];
+    return [{ teamId: evaluation.teamId, season: teamSeason, status: evaluation.status, scores: evaluation.scores }];
+  }));
   const trainingSummary = summarizeDashboardAttendance(trainingSessions);
   const matchSummary = summarizeDashboardMatches(matches);
   const playerStats = summarizeDashboardPlayerStats(playerStatRows.map((row) => ({
@@ -205,6 +213,7 @@ export async function GET(req: NextRequest) {
     training: canViewTraining ? trainingSummary : null,
     attendanceTrend: canViewTraining ? monthlyDashboardAttendance(trainingSessions) : [],
     evaluationTrend: canViewEvaluations ? monthlyDashboardEvaluations(evaluations) : [],
+    criterionEvolution: canViewEvaluations ? criterionEvolution : [],
     matches: canViewMatches ? matchSummary : null,
     playerLeaders: canViewMatches && canViewAthletes ? playerStats.slice(0, 8) : [],
     teams: teamSummaries,

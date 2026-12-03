@@ -18,7 +18,7 @@ test('historical combined motor score is not split or recalculated into the new 
  const result=evaluationGroupAverages([{criterion:legacyCombinedMotorCriterion,score:4}]);
  assert.equal(result[3].average,null);
  assert.equal(result[3].answered,0);
- assert.equal(result[3].total,5);
+ assert.equal(result[3].total,6);
 });
 test('comparison calculates change and handles missing previous data',()=>{
  const criterion=evaluationGroups[0].criteria[0];

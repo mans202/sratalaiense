@@ -74,7 +74,7 @@ jobs:
       - name: Install Chromium for focused release E2E
         run: npx playwright install chromium
         timeout-minutes: 8
-      # Only flows changed by v0.55 plus the tenant boundary regression are exercised here.
+      # Release-critical evaluation, match workflow, dashboard and v0.60 integrated flow.
       - name: Run release-critical UI E2E on desktop, tablet and mobile
         env:
           SRA_MULTICLUB_ENABLED: "true"
@@ -84,6 +84,7 @@ jobs:
           tests/e2e/v053-match-strategy.spec.ts
           tests/e2e/v054-statistics-dashboard.spec.ts
           tests/e2e/v056-dashboard.spec.ts
+          tests/e2e/v060-integrated-flow.spec.ts
           --project=desktop --project=tablet --project=mobile --workers=1
         timeout-minutes: 15
       - name: Run athlete status, dashboard API and tenant HTTP E2E once on desktop
@@ -101,6 +102,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v056-focused-test-evidence
+          name: v060-focused-test-evidence
           path: test-results/
           retention-days: 7

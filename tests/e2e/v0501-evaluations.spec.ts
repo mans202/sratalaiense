@@ -80,7 +80,7 @@ test.describe('v0.50.1 evaluation permissions and family visibility', () => {
     await page.getByLabel('Pontos a melhorar').fill('Velocidade de decisão.');
     await page.getByLabel('Diretor técnico / responsável pela avaliação').fill(internalNote);
     await page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(page.getByText('25 de 25 critérios avaliados')).toBeVisible();
+    await expect(page.getByText('26 de 26 critérios avaliados')).toBeVisible();
     await page.getByRole('button', { name: 'Guardar alterações' }).click();
     await expect(page.getByText('Rascunho guardado.')).toBeVisible();
 
@@ -99,6 +99,22 @@ test.describe('v0.50.1 evaluation permissions and family visibility', () => {
     expect(publishedEvaluation?.id).toBeTruthy();
 
     await page.goto('/__test__/session?role=GUARDIAN');
+    const profileResponse = await page.request.get('/api/athletes/athlete-a/training-summary');
+    expect(profileResponse.status(), await profileResponse.text()).toBe(200);
+    const profile = await profileResponse.json();
+    expect(profile.athlete.id).toBe('athlete-a');
+    expect(profile.evaluations.every((item: { status?: string; deletedAt?: string | null }) => item.status === undefined && item.deletedAt === undefined)).toBe(true);
+    expect(profile.history.every((item: { notes: string }) => item.notes === '')).toBe(true);
+
+    const historyResponse = await page.request.get('/api/athlete-history?athleteId=athlete-a');
+    expect(historyResponse.status(), await historyResponse.text()).toBe(200);
+    const history = await historyResponse.json();
+    expect(history.athlete.id).toBe('athlete-a');
+    expect(history.evaluations.every((item: { status: string }) => item.status === 'PUBLISHED')).toBe(true);
+    expect(history.evaluations.every((item: Record<string, unknown>) => !('technicalDirector' in item) && !('observation' in item))).toBe(true);
+    expect([403, 404]).toContain((await page.request.get('/api/athlete-history?athleteId=athlete-b')).status());
+    expect([403, 404]).toContain((await page.request.get('/api/athletes/athlete-b/training-summary')).status());
+
     await page.goto('/meus-atletas');
     const guardianA11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(guardianA11y.violations, JSON.stringify(guardianA11y.violations)).toEqual([]);

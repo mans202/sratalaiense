@@ -16,9 +16,10 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     expect(coordinator.availableSeasons).toEqual(['2026/2027']);
     expect(coordinator.teams.map((team: { id: string }) => team.id)).toEqual(['team-a', 'team-c']);
     expect(coordinator.counts).toMatchObject({ teams: 2, athletes: 1, evaluations: 4, published: 1, drafts: 3 });
-    expect(coordinator.training).toMatchObject({ sessions: 1, completed: 1, recorded: 1, attended: 1 });
-    expect(coordinator.matches).toMatchObject({ total: 2, completed: 2, goalsFor: 3, goalsAgainst: 1 });
-    expect(coordinator.playerLeaders.map((item: { athleteId: string }) => item.athleteId)).toEqual(['athlete-a']);
+    expect(coordinator.training).toMatchObject({ sessions: 2, completed: 2, recorded: 2, attended: 2 });
+    expect(coordinator.matches).toMatchObject({ total: 3, completed: 3, goalsFor: 5, goalsAgainst: 1 });
+    expect(coordinator.playerLeaders).toHaveLength(2); // atleta-a aparece uma vez por cada equipa do clube.
+    expect(coordinator.playerLeaders.every((item: { athleteId: string }) => item.athleteId === 'athlete-a')).toBe(true);
     expect(coordinator.recent.map((item: { id: string }) => item.id).sort()).toEqual([
       'evaluation-dashboard-a-coach-draft',
       'evaluation-dashboard-a-coordinator-draft',
@@ -62,7 +63,7 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     expect(restricted.counts).toMatchObject({
       teams: null, athletes: null, coaches: null, evaluations: null, published: null, drafts: null,
     });
-    expect(restricted.training).toMatchObject({ sessions: 1, recorded: 1, attended: 1 });
+    expect(restricted.training).toMatchObject({ sessions: 2, recorded: 2, attended: 2 });
     expect(restricted.matches).toBeNull();
     expect(restricted.evaluationTrend).toEqual([]);
     expect(restricted.recent).toEqual([]);

@@ -171,6 +171,49 @@ async function main() {
         observation: "Rascunho sintético de equipa não atribuída",
       },
     });
+    await db.prisma.trainingSession.create({
+      data: {
+        id: "training-unassigned-team",
+        teamId: "team-c",
+        clubId: "sra-legacy-club",
+        startsAt: new Date("2026-11-03T10:00:00Z"),
+        durationMinutes: 90,
+        status: "COMPLETED",
+      },
+    });
+    await db.prisma.trainingAttendance.create({
+      data: {
+        trainingId: "training-unassigned-team",
+        athleteId: "athlete-a",
+        present: true,
+        participation: "PRESENT",
+        minutes: 90,
+        volumeValue: 90,
+      },
+    });
+    await db.prisma.match.create({
+      data: {
+        id: "match-unassigned-team",
+        teamId: "team-c",
+        clubId: "sra-legacy-club",
+        opponent: "Jogo de equipa não atribuída",
+        kickoff: new Date("2026-11-03T15:00:00Z"),
+        status: "COMPLETED",
+        goalsFor: 2,
+        goalsAgainst: 0,
+      },
+    });
+    await db.prisma.matchPlayerStat.create({
+      data: {
+        matchId: "match-unassigned-team",
+        athleteId: "athlete-a",
+        sourceTeamId: "team-c",
+        played: true,
+        minutes: 80,
+        goals: 2,
+        assists: 0,
+      },
+    });
     await db.prisma.match.create({
       data: {
         id: "completed-match-no-player-stats",

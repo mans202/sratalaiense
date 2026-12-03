@@ -9,6 +9,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
   const session = await sessionContext();
+  if (!session || session.user.id !== user.id) return NextResponse.json({ error: 'Sessão inválida' }, { status: 403 });
   const globalAdmin = user.role === 'SUPER_ADMIN' && !session?.impersonator;
   const scope = globalAdmin ? null : await currentClubScope(user.id);
   if (!globalAdmin && !scope) return NextResponse.json({ error: 'Clube não autorizado' }, { status: 403 });
@@ -19,21 +20,35 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     select: { id: true, name: true, photoDataUrl: true, memberships: { select: { teamId: true, team: { select: { id: true, name: true, season: true, clubId: true } } } }, guardians: { select: { userId: true } } },
   });
   if (!athlete) return NextResponse.json({ error: 'Atleta não encontrado' }, { status: 404 });
-  const teams = athlete.memberships.map(membership => membership.teamId);
+  const athleteTeamIds = athlete.memberships
+    .filter(membership => !scope || membership.team.clubId === scope.clubId)
+    .map(membership => membership.teamId);
   const isGuardian = role === 'GUARDIAN';
   const guardianAllowed = isGuardian && guardianCanAccessAthlete(user.id, athlete.guardians);
-  const coachAssigned = role === 'COACH' && await prisma.coachAssignment.count({ where: { userId: user.id, teamId: { in: teams } } }) > 0;
+  // A coach may only see teams explicitly assigned to them, even when the
+  // athlete is also registered in other teams belonging to the same club.
+  const assignedTeamIds = role === 'COACH'
+    ? (await prisma.coachAssignment.findMany({
+        where: { userId: user.id, teamId: { in: athleteTeamIds } },
+        select: { teamId: true },
+      })).map(assignment => assignment.teamId)
+    : athleteTeamIds;
+  const teams = assignedTeamIds;
+  const visibleMemberships = athlete.memberships.filter(membership => teams.includes(membership.teamId));
+  const coachAssigned = role === 'COACH' && teams.length > 0;
   const canViewAthlete = globalAdmin || (!!scope && await canPerformClubAction({
     userId: user.id, clubId: scope.clubId, role: scope.role, area: 'ATHLETES', action: 'VIEW',
   }));
   if (!guardianAllowed && (!canViewAthlete || (role === 'COACH' && !coachAssigned)))
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
 
-  const athleteClubIds = [...new Set(athlete.memberships.map(m => m.team.clubId).filter((value): value is string => Boolean(value)))];
+  const athleteClubIds = [...new Set(visibleMemberships.map(m => m.team.clubId).filter((value): value is string => Boolean(value)))];
   const athleteClubs = athleteClubIds.length ? await prisma.club.findMany({ where: { id: { in: athleteClubIds } }, select: { id: true, name: true } }) : [];
   const athleteClubNames = new Map(athleteClubs.map(club => [club.id, club.name]));
 
-  const [canViewMatches, canViewEvaluations, canViewTraining] = globalAdmin
+  // Guardians have a narrow read policy: only their linked athlete, completed
+  // matches and published evaluations. They never receive internal notes.
+  const [canViewMatches, canViewEvaluations, canViewTraining] = globalAdmin || guardianAllowed
     ? [true, true, true]
     : await Promise.all([
       canPerformClubAction({ userId: user.id, clubId: scope!.clubId, role: scope!.role, area: 'MATCHES', action: 'VIEW' }),
@@ -61,7 +76,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     }
   }
   const evaluations = canViewEvaluations ? await prisma.evaluation.findMany({
-    where: { athleteId: id, deletedAt: null, ...(scope ? { team: { clubId: scope.clubId } } : {}), status: 'PUBLISHED' },
+    where: { athleteId: id, teamId: { in: teams }, deletedAt: null, ...(scope ? { team: { clubId: scope.clubId } } : {}), status: 'PUBLISHED' },
     select: { id: true, createdAt: true, team: { select: { name: true, season: true } }, scores: { select: { criterion: true, score: true } } },
     orderBy: { createdAt: 'desc' }, take: 40,
   }) : [];
@@ -96,7 +111,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const recorded = sessions.length - counts.UNRECORDED;
   const attended = counts.PRESENT + counts.CONDITIONED;
   return NextResponse.json({
-    athlete: { id: athlete.id, name: athlete.name, photoDataUrl: athlete.photoDataUrl, teams: athlete.memberships.map(m => ({ id: m.team.id, name: m.team.name, season: m.team.season, clubId: m.team.clubId, clubName: m.team.clubId ? athleteClubNames.get(m.team.clubId) || 'Clube não encontrado' : 'Clube por associar' })) },
+    athlete: { id: athlete.id, name: athlete.name, photoDataUrl: athlete.photoDataUrl, teams: visibleMemberships.map(m => ({ id: m.team.id, name: m.team.name, season: m.team.season, clubId: m.team.clubId, clubName: m.team.clubId ? athleteClubNames.get(m.team.clubId) || 'Clube não encontrado' : 'Clube por associar' })) },
     totalSessions: sessions.length, recorded, attended,
     attendanceRate: recorded ? Math.round(attended / recorded * 1000) / 10 : 0,
     counts, volume, minutes, injuryMinutes, matches: matchSummary, evaluations,
