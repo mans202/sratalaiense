@@ -74,10 +74,20 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     const opponent = page.locator('.strategy-opponent');
     const before = await opponent.boundingBox();
     if (!before) throw new Error('Marcador adversário sem posição visível');
-    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(before.x + 82, before.y + 104, { steps: 8 });
-    await page.mouse.up();
+    const startPoint = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+    const endPoint = { x: before.x + 82, y: before.y + 104 };
+    if (/mobile|tablet/i.test(testInfo.project.name)) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...startPoint, id: 1 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...endPoint, id: 1 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+    } else {
+      await page.mouse.move(startPoint.x, startPoint.y);
+      await page.mouse.down();
+      await page.mouse.move(endPoint.x, endPoint.y, { steps: 8 });
+      await page.mouse.up();
+    }
     const movedLabel = await opponent.getAttribute('aria-label');
     await expect(opponent).not.toHaveAttribute('aria-label', /posição 14, 13/);
     await page.getByRole('button', { name: 'Guardar estratégia e convocatória' }).click();
