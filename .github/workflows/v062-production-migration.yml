@@ -1,6 +1,11 @@
 name: New Game v0.62 protected production migration
 run-name: New Game v0.62 production migration — ${{ inputs.release_sha }}
 on:
+  push:
+    branches:
+      - ops/v062-production-migration
+    paths:
+      - .github/workflows/v062-production-migration.yml
   workflow_dispatch:
     inputs:
       release_sha:
@@ -23,8 +28,15 @@ concurrency:
   group: newgame-v062-production-migration
   cancel-in-progress: false
 jobs:
+  validate-only:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/ops/v062-production-migration' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Confirm workflow syntax path is accepted without production credentials
+        run: echo "Workflow parsed by GitHub Actions; production migration job is disabled for this branch."
+
   migrate:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V062_PRODUCTION' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V062_PRODUCTION' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production-db
