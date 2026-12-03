@@ -109,6 +109,7 @@ jobs:
           echo "PostgreSQL restore target: isolated PostgreSQL 17 service" >> evidence/RESULT.txt
           sha256sum evidence/newgame-v062-production-backup.dump.gpg > evidence/SHA256SUMS
       - name: Install exact reviewed dependencies
+        shell: bash
         env:
           DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
         run: |
