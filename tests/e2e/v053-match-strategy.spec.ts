@@ -49,7 +49,6 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
 
     const row = page.locator('.strategy-roster-row').first();
     await row.getByRole('checkbox').nth(0).check();
-    await row.getByRole('checkbox').nth(1).check();
     const crossTeamRow = page.locator('.strategy-roster-row').filter({ hasText: 'Julião de outro escalão' });
     await expect(crossTeamRow).toContainText('Iniciados A');
     await crossTeamRow.getByRole('checkbox').first().check();
