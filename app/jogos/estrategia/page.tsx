@@ -263,15 +263,13 @@ export default function MatchStrategyPage() {
       // change and a formation change happen in quick succession.
       const activeStarters = current.startingAthleteIds?.length ? current.startingAthleteIds : starters;
       const positions = buildFormationPositions(roster, activeStarters, formation);
-      setStarters(activeStarters);
       return {
         ...current,
         formation,
         positions: [...current.positions.filter(position => !activeStarters.includes(position.athleteId)), ...positions],
       };
     });
-    const activeCount = strategy.startingAthleteIds?.length || starters.length;
-    setMessage(activeCount ? 'Titulares posicionados automaticamente segundo o sistema ' + formation + '.' : 'Sistema tático atualizado. Os titulares serão posicionados automaticamente quando forem selecionados.');
+    setMessage('Sistema tático atualizado. Os titulares foram reposicionados automaticamente quando aplicável.');
   }
   function positionFor(id: string, index: number): Position {
     return strategy.positions.find(item => item.athleteId === id) || { athleteId: id, x: 50, y: Math.min(92, 12 + index * 7) };
