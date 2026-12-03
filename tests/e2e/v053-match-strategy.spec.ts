@@ -30,7 +30,7 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
 
     await page.goto('/__test__/session?role=COORDINATOR');
     await page.route('**/api/matches*', async route => {
-      if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(matchPayload) });
+      if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...matchPayload, matches: matchPayload.matches.map(match => ({ ...match, strategy: savedStrategy ? { ...match.strategy, ...savedStrategy } : match.strategy })) }) });
       const body = route.request().postDataJSON();
       if (body.action === 'strategy') { savedStrategy = body.strategy; sourceTeamIds = body.sourceTeamIds; strategyCalls += 1; }
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ match: { id: 'match-v053' }, player: body }) });
@@ -60,12 +60,25 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
 
     await page.getByRole('button', { name: 'Adicionar seta tática' }).click();
     const pitch = page.locator('.strategy-pitch');
-    await pitch.click({ position: { x: 30, y: 60 } });
-    await pitch.click({ position: { x: 130, y: 180 } });
+    await pitch.click({ position: { x: 105, y: 115 } });
+    await pitch.click({ position: { x: 185, y: 245 } });
     await expect(page.getByText('Seta tática adicionada. Guarda a estratégia para a manter.')).toBeVisible();
+    await expect(page.locator('.strategy-drawing-layer line')).toHaveCount(2);
 
+    const opponent = page.locator('.strategy-opponent');
+    const before = await opponent.boundingBox();
+    if (!before) throw new Error('Marcador adversário sem posição visível');
+    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(before.x + 82, before.y + 104, { steps: 8 });
+    await page.mouse.up();
+    const movedLabel = await opponent.getAttribute('aria-label');
+    await expect(opponent).not.toHaveAttribute('aria-label', /posição 14, 13/);
     await page.getByRole('button', { name: 'Guardar estratégia e convocatória' }).click();
     await expect(page.getByText('Estratégia, posicionamentos e convocatória guardados.')).toBeVisible();
+    expect(savedStrategy.opponentPositions[0]).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
+    await page.reload();
+    await expect(page.locator('.strategy-opponent')).toHaveAttribute('aria-label', movedLabel || '');
     expect(savedStrategy).toMatchObject({
       tacticalGameModelId: 'model-v053',
       formation: '4-3-3',
