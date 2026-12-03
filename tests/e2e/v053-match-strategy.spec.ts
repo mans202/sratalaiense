@@ -59,6 +59,12 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     await secondRow.getByLabel('Papel de Segundo Atleta').selectOption('starter');
     await page.getByLabel('Sistema tático').selectOption('4-2-3-1');
     await expect(page.locator('.strategy-player').nth(1)).toHaveAttribute('aria-label', /posição 20, 74/);
+    for (const [formation, expectedX] of [['4-4-2', 20], ['3-5-2', 25], ['5-3-2', 17]] as const) {
+      await page.getByLabel('Sistema tático').selectOption(formation);
+      await expect(page.locator('.strategy-player').nth(1)).toHaveAttribute('aria-label', new RegExp('posição ' + expectedX + ', 74'));
+    }
+    await page.getByLabel('Sistema tático').selectOption('4-2-3-1');
+    await expect(page.locator('.strategy-player').nth(1)).toHaveAttribute('aria-label', /posição 20, 74/);
     await page.getByRole('button', { name: 'Adicionar adversário' }).click();
     await expect(page.locator('.strategy-opponent')).toHaveCount(1);
     await expect(page.locator('.strategy-player')).toHaveCount(2);
