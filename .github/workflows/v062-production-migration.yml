@@ -138,8 +138,8 @@ jobs:
           test -n "$SOURCE_DATABASE_URL" || { echo "::error::SRA_BACKUP_DATABASE_URL missing"; exit 1; }
           test -n "$PRODUCTION_DATABASE_URL" || { echo "::error::PRODUCTION_DATABASE_URL missing"; exit 1; }
           test "${#BACKUP_PASSPHRASE}" -ge 32 || { echo "::error::Backup passphrase too short"; exit 1; }
-          source_database="$(psql "$SOURCE_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT current_database()')"
-          production_database="$(psql "$PRODUCTION_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT current_database()')"
+          source_database="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$SOURCE_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT current_database()')"
+          production_database="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$PRODUCTION_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT current_database()')"
           test "$source_database" = "$production_database" || { echo "::error::Backup source and production migration target are different databases"; exit 1; }
           echo "Backup source and production migration target database names match."
       - name: Create and restore a fresh encrypted production backup
