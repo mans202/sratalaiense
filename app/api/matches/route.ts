@@ -300,7 +300,27 @@ export async function PATCH(req:NextRequest){
   if(matchData.goalsAgainst!==null&&recordedOwnGoals>matchData.goalsAgainst)return NextResponse.json({error:'O resultado não pode ser inferior aos autogolos dos atletas já registados.'},{status:409});
   if(matchData.durationMinutes!==null&&await prisma.matchPlayerStat.count({where:{matchId:id,minutes:{gt:matchData.durationMinutes}}}))return NextResponse.json({error:'A duração não pode ser inferior aos minutos já registados. Ajusta primeiro as participações.'},{status:409});
   if(old.goalsFor!==null&&matchData.ownGoalsFor>old.goalsFor)return NextResponse.json({error:'Os golos próprios do adversário não podem exceder o resultado da equipa.'},{status:400});
-  const match=await prisma.match.update({where:{id},data:{...matchData,opponentClubId:clubId,clubId:team.clubId}});
+  const relevantChange =
+   old.kickoff.getTime() !== matchData.kickoff.getTime() ||
+   old.venueId !== (matchData.venueId ?? null) ||
+   old.venue !== (matchData.venue ?? null) ||
+   old.status !== matchData.status;
+  const match=await prisma.$transaction(async tx=>{
+   const saved=await tx.match.update({where:{id},data:{...matchData,opponentClubId:clubId,clubId:team.clubId}});
+   if(relevantChange){
+    await emitTeamActivityNotification(tx,{
+     clubId:team.clubId,
+     teamId:old.teamId,
+     eventKey:'match-changed:'+id+':'+old.updatedAt.getTime(),
+     type:'MATCH_CHANGED',
+     title:'Alteração num jogo',
+     body:'A data, hora, recinto ou estado de um jogo da tua equipa foi atualizado. Consulta o calendário para ver os detalhes.',
+     href:'/jogos',
+     includeCoaches:true,
+    });
+   }
+   return saved;
+  });
   return NextResponse.json({match});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400})}
 }
