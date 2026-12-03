@@ -80,7 +80,7 @@ test.describe('v0.50.1 evaluation permissions and family visibility', () => {
     await page.getByLabel('Pontos a melhorar').fill('Velocidade de decisão.');
     await page.getByLabel('Diretor técnico / responsável pela avaliação').fill(internalNote);
     await page.getByRole('button', { name: 'Continuar' }).click();
-    await expect(page.getByText('25 de 25 critérios avaliados')).toBeVisible();
+    await expect(page.getByText('26 de 26 critérios avaliados')).toBeVisible();
     await page.getByRole('button', { name: 'Guardar alterações' }).click();
     await expect(page.getByText('Rascunho guardado.')).toBeVisible();
 
