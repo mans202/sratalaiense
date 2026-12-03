@@ -124,6 +124,11 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
       assists: baselinePlayerAssists + 1,
     });
 
+    const dashboardBeforeEvaluation = await page.request.get('/api/dashboard');
+    expect(dashboardBeforeEvaluation.status()).toBe(200);
+    const dashboardBaseline = await dashboardBeforeEvaluation.json();
+    const baselineCriterion = dashboardBaseline.criterionEvolution.find((item: { teamId: string; criterion: string }) => item.teamId === 'team-a' && item.criterion === 'Velocidade');
+
     const createEvaluation = async (quarter: number, observation: string) => {
       const response = await page.request.post('/api/evaluations', {
         data: {
@@ -155,11 +160,6 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
     expect(draftId).toBeTruthy();
 
     await page.goto('/__test__/session?role=GUARDIAN');
-    const dashboardBeforeEvaluation = await page.request.get('/api/dashboard');
-    expect(dashboardBeforeEvaluation.status()).toBe(200);
-    const dashboardBaseline = await dashboardBeforeEvaluation.json();
-    const baselineCriterion = dashboardBaseline.criterionEvolution.find((item: { teamId: string; criterion: string }) => item.teamId === 'team-a' && item.criterion === 'Velocidade');
-
     const historyResponse = await page.request.get('/api/athlete-history?athleteId=athlete-a');
     expect(historyResponse.status(), await historyResponse.text()).toBe(200);
     const history = await historyResponse.json();
