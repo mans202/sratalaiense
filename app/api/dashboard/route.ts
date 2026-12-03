@@ -193,8 +193,8 @@ export async function GET(req: NextRequest) {
     id: evaluation.id, athleteId: evaluation.athleteId, status: evaluation.status, date: evaluation.createdAt,
   }));
 
-  return NextResponse.json({
-    version: '0.56',
+  const dashboardPayload = {
+    version: '0.61',
     filters: { selectedSeason: season, selectedTeamId: teamId, from: dates.from, to: dates.to },
     availableSeasons: availableSeasons.map((item) => item.season),
     seasons,
@@ -218,5 +218,35 @@ export async function GET(req: NextRequest) {
     playerLeaders: canViewMatches && canViewAthletes ? playerStats.slice(0, 8) : [],
     teams: teamSummaries,
     recent: canViewEvaluations && canViewAthletes ? recent : [],
-  });
+  };
+  if (req.nextUrl.searchParams.get('format') === 'csv') {
+    const csvCell = (value: string | number | null | undefined) => {
+      let text = value === null || value === undefined ? '' : String(value);
+      if (['=', '+', '-', '@', '\t', '\r'].some(prefix => text.startsWith(prefix))) text = "'" + text;
+      return '"' + text.replace(/"/g, '""') + '"';
+    };
+    const rows: (string | number | null | undefined)[][] = [[
+      'Tipo', 'Época', 'Equipa', 'Atletas', 'Treinos concluídos', 'Assiduidade (%)',
+      'Jogos concluídos', 'Vitórias', 'Empates', 'Derrotas', 'Golos marcados',
+      'Golos sofridos', 'Avaliações publicadas', 'Média avaliações (/5)',
+      'Atleta', 'Minutos', 'Golos', 'Assistências',
+    ]];
+    for (const team of teamSummaries) {
+      rows.push(['Equipa', team.season, team.name, team.athletes, team.trainings?.completed,
+        team.trainings?.rate, team.matches?.completed, team.matches?.wins, team.matches?.draws,
+        team.matches?.losses, team.matches?.goalsFor, team.matches?.goalsAgainst,
+        team.evaluations?.published, team.evaluations?.average]);
+      for (const player of team.playerLeaders) rows.push([
+        'Atleta', team.season, team.name, null, null, null, null, null, null, null,
+        null, null, null, null, player.name, player.minutes, player.goals, player.assists,
+      ]);
+    }
+    const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(';')).join('\r\n');
+    return new NextResponse(csv, { headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="new-game-relatorio-desportivo.csv"',
+      'Cache-Control': 'private, no-store',
+    }});
+  }
+  return NextResponse.json(dashboardPayload);
 }

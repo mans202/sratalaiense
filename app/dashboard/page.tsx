@@ -17,7 +17,7 @@ type TeamDashboard = {
   playerLeaders: { teamId: string; athleteId: string; name: string; jerseyNumber: number | null; minutes: number; goals: number; assists: number }[];
 };
 type Dashboard = {
-  version: '0.56';
+  version: '0.61';
   filters: { selectedSeason: string; selectedTeamId: string; from: string | null; to: string | null };
   availableSeasons: string[];
   availableTeams: { id: string; name: string; season: string }[];
@@ -96,9 +96,13 @@ export default function DashboardPage() {
     <section className="dashboard-page dashboard-v056">
       <header className="dashboard-heading">
         <div>
-          <div className="eyebrow">GESTÃO DESPORTIVA · v0.56</div>
-          <h1>Dashboard por escalão</h1>
+          <div className="eyebrow">GESTÃO DESPORTIVA · v0.61</div>
+          <h1>Dashboard e relatórios desportivos</h1>
           <p className="muted">{data?.scope === 'GLOBAL' ? 'Visão global dos clubes e equipas autorizados.' : data?.scope === 'ASSIGNED_TEAMS' ? 'Indicadores apenas dos escalões a que estás associado.' : 'Acompanhamento desportivo do clube.'}</p>
+        </div>
+        <div className="dashboard-actions" aria-label="Exportar relatórios">
+          <a className="dashboard-export" href={'/api/dashboard' + (query ? '?' + query + '&' : '?') + 'format=csv'}>Exportar CSV</a>
+          <button type="button" className="dashboard-export dashboard-print" onClick={() => window.print()}>Guardar PDF / Imprimir</button>
         </div>
       </header>
 
