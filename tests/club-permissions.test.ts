@@ -60,7 +60,7 @@ test('competition management reuses match permissions and excludes guardians', (
 test('athlete match history requires a matching authenticated session and scopes coaches to assigned teams', () => {
   const source = readFileSync('app/api/athlete-history/route.ts', 'utf8');
   assert.match(source, /if\s*\(!session\s*\|\|\s*session\.user\.id\s*!==\s*user\.id\)/);
-  assert.match(source, /role==='COACH'\?\{coaches:\{some:\{userId:user\.id\}\}\}/);
+  assert.match(source, /const coachTeamIds = role === 'COACH'/);\n  assert.match(source, /m\.team\.coaches\.some\(c => c\.userId === user\.id\)/);\n  assert.match(source, /teamId: \{ in: coachTeamIds \}/);
 });
 
 test('coach athlete administration list is restricted to assigned team memberships', () => {
