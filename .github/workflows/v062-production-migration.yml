@@ -1,0 +1,295 @@
+name: New Game v0.62 protected production migration
+run-name: New Game v0.62 production migration — ${{ inputs.release_sha }}
+on:
+  push:
+    branches:
+      - ops/v062-production-migration
+    paths:
+      - .github/workflows/v062-production-migration.yml
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: "Exact reviewed and rehearsed PR #212 head SHA"
+        required: true
+        type: string
+      rehearsal_run_id:
+        description: "Successful isolated rehearsal run ID"
+        required: true
+        type: string
+      confirmation:
+        description: "Type APPLY_V062_PRODUCTION"
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+concurrency:
+  group: newgame-v062-production-migration
+  cancel-in-progress: false
+jobs:
+  validate-only:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/ops/v062-production-migration' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Confirm workflow syntax path is accepted without production credentials
+        run: echo "Workflow parsed by GitHub Actions; production migration job is disabled for this branch."
+
+  migrate:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V062_PRODUCTION' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: production-db
+    container: postgres:17-bookworm
+    services:
+      restore:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: restore_test
+          POSTGRES_PASSWORD: isolated_runner_only
+          POSTGRES_DB: restore_test
+        options: >-
+          --health-cmd "pg_isready -U restore_test -d restore_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - name: Set up Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+      - name: Check out current main and validate the approved release and rehearsal
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify merged PR #212, exact rehearsal run and artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          REHEARSAL_RUN_ID: ${{ inputs.rehearsal_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$REHEARSAL_RUN_ID" =~ ^[0-9]+$ ]]
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          const headers={authorization:`Bearer ${process.env.GH_TOKEN}`,accept:'application/vnd.github+json'};
+          const base='https://api.github.com/repos/mans202/sratalaiense';
+          const prResponse=await fetch(base+'/pulls/212',{headers});
+          if(!prResponse.ok) throw new Error('Unable to verify merged PR #212');
+          const pr=await prResponse.json();
+          if(!pr.merged||pr.state!=='closed'||pr.base.ref!=='main'||pr.head.sha!==process.env.RELEASE_SHA||!pr.merge_commit_sha)
+            throw new Error('PR #212 is not merged at the exact reviewed v0.62 SHA');
+          appendFileSync(process.env.GITHUB_ENV,`MERGE_SHA=${pr.merge_commit_sha}\n`);
+          const runResponse=await fetch(base+'/actions/runs/'+process.env.REHEARSAL_RUN_ID,{headers});
+          if(!runResponse.ok) throw new Error('Approved rehearsal run unavailable');
+          const run=await runResponse.json();
+          if(run.event!=='push'||run.head_branch!=='main'||run.conclusion!=='success'||
+             run.path!=='.github/workflows/v062-migration-rehearsal.yml'||
+             run.head_sha!=='496277b7272d6e676cdd7b2651ef930a5c537453')
+            throw new Error('Successful v0.62 isolated rehearsal on main is required');
+          const artifactResponse=await fetch(base+'/actions/runs/'+process.env.REHEARSAL_RUN_ID+'/artifacts',{headers});
+          if(!artifactResponse.ok) throw new Error('Rehearsal artifacts unavailable');
+          const artifacts=(await artifactResponse.json()).artifacts||[];
+          for(const name of [
+            'newgame-v062-encrypted-production-backup-'+process.env.RELEASE_SHA,
+            'newgame-v062-migration-rehearsal-evidence-'+process.env.RELEASE_SHA
+          ]) {
+            if(!artifacts.some(a=>a.name===name&&!a.expired&&a.size_in_bytes>0))
+              throw new Error('Required rehearsal artifact missing: '+name);
+          }
+          JS
+          git merge-base --is-ancestor "$MERGE_SHA" "$GITHUB_SHA"
+      - name: Download formal rehearsal evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: newgame-v062-migration-rehearsal-evidence-${{ inputs.release_sha }}
+          path: rehearsal-evidence
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.rehearsal_run_id }}
+          github-token: ${{ github.token }}
+      - name: Confirm formal rehearsal evidence covers the exact release
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          grep -Fx "Reviewed release commit: $RELEASE_SHA" rehearsal-evidence/RESULT.txt
+          grep -Fx "Formal npx prisma migrate deploy on isolated production restore: PASS" rehearsal-evidence/RESULT.txt
+          grep -Fx "Exactly one migration applied: 20261203170000_v062_activity_notifications" rehearsal-evidence/RESULT.txt
+          grep -Fx "Announcement and Notification rows (including read receipts) unchanged: PASS" rehearsal-evidence/RESULT.txt
+      - name: Check out exact reviewed release source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ inputs.release_sha }}
+          path: release-source
+          persist-credentials: false
+      - name: Install encryption tools and validate production credentials
+        shell: bash
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
+          PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y --no-install-recommends gnupg >/dev/null
+          test -n "$SOURCE_DATABASE_URL" || { echo "::error::SRA_BACKUP_DATABASE_URL missing"; exit 1; }
+          test -n "$PRODUCTION_DATABASE_URL" || { echo "::error::PRODUCTION_DATABASE_URL missing"; exit 1; }
+          test "${#BACKUP_PASSPHRASE}" -ge 32 || { echo "::error::Backup passphrase too short"; exit 1; }
+          source_database="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$SOURCE_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT current_database()')"
+          production_database="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$PRODUCTION_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT current_database()')"
+          test "$source_database" = "$production_database" || { echo "::error::Backup source and production migration target are different databases"; exit 1; }
+          echo "Backup source and production migration target database names match."
+      - name: Create and restore a fresh encrypted production backup
+        shell: bash
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p evidence
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          restore_url='postgresql://restore_test:isolated_runner_only@restore:5432/restore_test'
+          PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' \
+            pg_dump --dbname="$SOURCE_DATABASE_URL" --no-owner --no-acl --format=custom --file="$work/source.dump"
+          pg_restore --list "$work/source.dump" >/dev/null
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output evidence/newgame-v062-production-backup.dump.gpg "$work/source.dump"
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --output "$work/decrypted.dump" --decrypt evidence/newgame-v062-production-backup.dump.gpg
+          cmp "$work/source.dump" "$work/decrypted.dump"
+          pg_restore --list "$work/decrypted.dump" | \
+            awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work/restore.list"
+          pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+            --use-list="$work/restore.list" --dbname="$restore_url" "$work/decrypted.dump"
+          unset SOURCE_DATABASE_URL BACKUP_PASSPHRASE
+          echo "Fresh read-only production backup, AES256 encryption, byte-for-byte decrypt and isolated restore: PASS" > evidence/RESULT.txt
+          echo "Reviewed release commit: $RELEASE_SHA" >> evidence/RESULT.txt
+          echo "Production migration workflow run: $GITHUB_RUN_ID" >> evidence/RESULT.txt
+          sha256sum evidence/newgame-v062-production-backup.dump.gpg > evidence/SHA256SUMS
+      - name: Upload fresh encrypted production backup before migration
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: newgame-v062-production-backup-before-migration-${{ inputs.release_sha }}
+          path: |
+            evidence/newgame-v062-production-backup.dump.gpg
+            evidence/SHA256SUMS
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
+      - name: Install exact reviewed dependencies
+        shell: bash
+        working-directory: release-source
+        env:
+          DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+      - name: Verify production migration ledger and snapshot historical notices
+        shell: bash
+        working-directory: release-source
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          PGOPTIONS: -c default_transaction_read_only=on -c lock_timeout=10000
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import { readdir } from 'node:fs/promises';
+          import { execFileSync } from 'node:child_process';
+          const target='20261203170000_v062_activity_notifications';
+          const dirs=(await readdir('prisma/migrations',{withFileTypes:true})).filter(x=>x.isDirectory()).map(x=>x.name);
+          const applied=execFileSync('psql',[process.env.DATABASE_URL,'-XAt','-v','ON_ERROR_STOP=1','-c','SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL'],{encoding:'utf8'}).trim().split(/\r?\n/).filter(Boolean);
+          if(applied.includes(target)) throw new Error('v0.62 migration is already recorded in production');
+          const pending=dirs.filter(name=>name!==target&&!applied.includes(name));
+          if(pending.length) throw new Error('Unexpected pending predecessor migrations: '+pending.join(', '));
+          if(!dirs.includes(target)) throw new Error('Expected v0.62 migration directory missing');
+          JS
+          snapshot() {
+            psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT 'Announcement',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY t.id),''))
+          FROM "Announcement" t;
+          SELECT 'Notification',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY t.id),''))
+          FROM "Notification" t;
+          SQL
+          }
+          snapshot > ../evidence/production-notices-before.txt
+          psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL' > ../evidence/production-migrations-before.txt
+          sha256sum prisma/migrations/20261203170000_v062_activity_notifications/migration.sql > ../evidence/production-migration-sha256.txt
+      - name: Apply the rehearsed v0.62 migration to production
+        shell: bash
+        working-directory: release-source
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: npx prisma migrate deploy
+      - name: Verify production migration and historical receipt preservation
+        shell: bash
+        working-directory: release-source
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $v062$
+          BEGIN
+            IF to_regclass('"ActivityNotification"') IS NULL THEN
+              RAISE EXCEPTION 'ActivityNotification table missing';
+            END IF;
+            IF to_regclass('"ActivityNotification_userId_eventKey_key"') IS NULL
+              OR to_regclass('"ActivityNotification_userId_readAt_createdAt_idx"') IS NULL
+              OR to_regclass('"ActivityNotification_clubId_createdAt_idx"') IS NULL THEN
+              RAISE EXCEPTION 'One or more v0.62 indexes are missing';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM pg_constraint
+              WHERE conname='ActivityNotification_userId_fkey'
+                AND conrelid='"ActivityNotification"'::regclass
+            ) THEN
+              RAISE EXCEPTION 'ActivityNotification user FK missing';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM "_prisma_migrations"
+              WHERE migration_name='20261203170000_v062_activity_notifications'
+                AND finished_at IS NOT NULL AND rolled_back_at IS NULL
+            ) THEN
+              RAISE EXCEPTION 'v0.62 migration not successfully recorded';
+            END IF;
+          END $v062$;
+          SQL
+          snapshot() {
+            psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 <<'SQL'
+          SELECT 'Announcement',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY t.id),''))
+          FROM "Announcement" t;
+          SELECT 'Notification',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY t.id),''))
+          FROM "Notification" t;
+          SQL
+          }
+          snapshot > ../evidence/production-notices-after.txt
+          cmp ../evidence/production-notices-before.txt ../evidence/production-notices-after.txt
+          before="$(cat ../evidence/production-migrations-before.txt)"
+          after="$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL')"
+          test "$after" -eq "$((before + 1))"
+          echo "Production npx prisma migrate deploy: PASS" >> ../evidence/RESULT.txt
+          echo "Exactly one migration applied: 20261203170000_v062_activity_notifications" >> ../evidence/RESULT.txt
+          echo "ActivityNotification table, 3 indexes and user FK: PASS" >> ../evidence/RESULT.txt
+          echo "Production Announcement and Notification rows (including read receipts) unchanged: PASS" >> ../evidence/RESULT.txt
+          echo "Production migration ledger delta: $before -> $after" >> ../evidence/RESULT.txt
+      - name: Upload production migration evidence
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: newgame-v062-production-migration-evidence-${{ inputs.release_sha }}
+          path: |
+            evidence/RESULT.txt
+            evidence/SHA256SUMS
+            evidence/production-notices-before.txt
+            evidence/production-notices-after.txt
+            evidence/production-migrations-before.txt
+            evidence/production-migration-sha256.txt
+          retention-days: 30
+          if-no-files-found: error
