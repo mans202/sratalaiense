@@ -99,6 +99,22 @@ test.describe('v0.50.1 evaluation permissions and family visibility', () => {
     expect(publishedEvaluation?.id).toBeTruthy();
 
     await page.goto('/__test__/session?role=GUARDIAN');
+    const profileResponse = await page.request.get('/api/athletes/athlete-a/training-summary');
+    expect(profileResponse.status(), await profileResponse.text()).toBe(200);
+    const profile = await profileResponse.json();
+    expect(profile.athlete.id).toBe('athlete-a');
+    expect(profile.evaluations.every((item: { status?: string; deletedAt?: string | null }) => item.status === undefined && item.deletedAt === undefined)).toBe(true);
+    expect(profile.history.every((item: { notes: string }) => item.notes === '')).toBe(true);
+
+    const historyResponse = await page.request.get('/api/athlete-history?athleteId=athlete-a');
+    expect(historyResponse.status(), await historyResponse.text()).toBe(200);
+    const history = await historyResponse.json();
+    expect(history.athlete.id).toBe('athlete-a');
+    expect(history.evaluations.every((item: { status: string }) => item.status === 'PUBLISHED')).toBe(true);
+    expect(history.evaluations.every((item: Record<string, unknown>) => !('technicalDirector' in item) && !('observation' in item))).toBe(true);
+    expect((await page.request.get('/api/athlete-history?athleteId=athlete-b')).status()).toBe(403);
+    expect((await page.request.get('/api/athletes/athlete-b/training-summary')).status()).toBe(403);
+
     await page.goto('/meus-atletas');
     const guardianA11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(guardianA11y.violations, JSON.stringify(guardianA11y.violations)).toEqual([]);
