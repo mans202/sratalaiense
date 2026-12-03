@@ -114,3 +114,14 @@
 .training-session-details dt{font-size:.76rem;font-weight:800;color:#496659;margin-bottom:5px}
 .training-session-details dd{margin:0;color:#19382b;overflow-wrap:anywhere;white-space:pre-wrap}
 @media(max-width:560px){.training-session-details{grid-template-columns:1fr}}
+
+/* v0.61 — athlete report actions and print layout */
+.athlete-profile-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.athlete-profile-actions button{min-height:42px;padding:9px 13px;border:1px solid #17633d;border-radius:9px;background:#17633d;color:#fff;font:inherit;font-weight:750;cursor:pointer}
+.athlete-profile-actions button:focus-visible{outline:3px solid #ffad33;outline-offset:2px}
+@media print{
+  .athlete-profile-actions,.athlete-profile-back{display:none!important}
+  .training-page{max-width:none;padding:0}
+  .training-panel{break-inside:avoid;box-shadow:none}
+  body{background:#fff!important}
+}
