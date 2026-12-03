@@ -57,3 +57,12 @@ test('moves a player position, clamps pitch boundaries and replaces the old coor
   const moved = moveStrategyPosition([{ athleteId: 'a', x: 10, y: 20 }, { athleteId: 'b', x: 30, y: 40 }], 'a', 120, -5);
   assert.deepEqual(moved, [{ athleteId: 'b', x: 30, y: 40 }, { athleteId: 'a', x: 100, y: 0 }]);
 });
+
+test('validates opponent ball markers and keeps old strategies compatible', () => {
+  const strategy = validStrategy();
+  assert.equal(validateMatchStrategy(strategy), null);
+  assert.equal(validateMatchStrategy({ ...strategy, opponentPositions: [{ id: 'opponent-1', x: 20, y: 15 }] }), null);
+  assert.match(validateMatchStrategy({ ...strategy, opponentPositions: [{ id: 'opponent-1', x: 20, y: 15 }, { id: 'opponent-1', x: 30, y: 25 }] }) || '', /duplicado/);
+  assert.match(validateMatchStrategy({ ...strategy, opponentPositions: [{ id: 'opponent-1', x: 101, y: 15 }] }) || '', /Coordenadas adversárias/);
+  assert.match(validateMatchStrategy({ ...strategy, opponentPositions: Array.from({ length: 12 }, (_, index) => ({ id: 'opponent-' + index, x: 10, y: 10 })) }) || '', /11/);
+});
