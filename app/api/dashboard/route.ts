@@ -155,12 +155,12 @@ export async function GET(req: NextRequest) {
 
   const evaluationSummary = summarizeDashboardEvaluations(evaluations);
   const teamSeasonById = new Map(teams.map(team => [team.id, team.season]));
-  const criterionEvolution = summarizeDashboardCriterionEvolution(evaluations.map(evaluation => ({
-    teamId: evaluation.teamId,
-    season: teamSeasonById.get(evaluation.teamId) || '',
-    status: evaluation.status,
-    scores: evaluation.scores,
-  })));
+  const criterionEvolution = summarizeDashboardCriterionEvolution(evaluations.flatMap(evaluation => {
+    if (!evaluation.teamId) return [];
+    const teamSeason = teamSeasonById.get(evaluation.teamId);
+    if (!teamSeason) return [];
+    return [{ teamId: evaluation.teamId, season: teamSeason, status: evaluation.status, scores: evaluation.scores }];
+  }));
   const trainingSummary = summarizeDashboardAttendance(trainingSessions);
   const matchSummary = summarizeDashboardMatches(matches);
   const playerStats = summarizeDashboardPlayerStats(playerStatRows.map((row) => ({

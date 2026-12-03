@@ -131,7 +131,7 @@ export async function PATCH(req:NextRequest) {
   }
   if(b?.status==='PUBLISHED'&&evaluation.status==='DRAFT'){
     const scores=await prisma.evaluationScore.findMany({where:{evaluationId:id},select:{criterion:true,score:true}});
-    if(!validateEvaluationScores(scores))return NextResponse.json({error:'Completa os 25 critérios atuais antes de publicar. As avaliações históricas com o critério motor combinado mantêm a validação original.'},{status:400});
+    if(!validateEvaluationScores(scores))return NextResponse.json({error:'Completa os 26 critérios atuais antes de publicar. As avaliações históricas com o critério motor combinado mantêm a validação original.'},{status:400});
     const published=await prisma.$transaction(async tx=>{
       const saved=await tx.evaluation.update({where:{id},data:{status:'PUBLISHED'},include:{scores:true}});
       await writeSportsAudit(tx,{clubId:evaluation.clubId,actorId:user.id,entityType:'EVALUATION',entityId:id,action:'PUBLISHED',before:evaluation,after:saved,metadata:{teamId:evaluation.teamId}});

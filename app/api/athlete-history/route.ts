@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
     criterion,
     history: published.flatMap(e => e.scores
       .filter(s => s.criterion === criterion)
-      .map(s => ({ date: e.createdAt, season: e.team.season, team: e.team.name, score: s.score }))),
+      .map(s => ({ date: e.createdAt, season: e.team?.season ?? 'Sem época', team: e.team?.name ?? 'Sem equipa', score: s.score }))),
   }));
 
   const matchStats = await prisma.matchPlayerStat.findMany({
