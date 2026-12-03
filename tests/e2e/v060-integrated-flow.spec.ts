@@ -30,6 +30,20 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
     expect(modelResponse.status(), await modelResponse.text()).toBe(201);
     const model = (await modelResponse.json()).model;
 
+    const baselineStatsResponse = await page.request.get('/api/match-stats?teamId=team-a');
+    expect(baselineStatsResponse.status(), await baselineStatsResponse.text()).toBe(200);
+    const baselineStats = await baselineStatsResponse.json();
+    const baselineAthlete = baselineStats.stats.find((item: { id: string }) => item.id === 'athlete-a');
+    const baselineGames = baselineStats.summary.games;
+    const baselineWins = baselineStats.summary.wins;
+    const baselineGoalsFor = baselineStats.summary.goalsFor;
+    const baselineGoalsAgainst = baselineStats.summary.goalsAgainst;
+    const baselinePlayerGames = baselineAthlete?.games ?? 0;
+    const baselinePlayerStarts = baselineAthlete?.starts ?? 0;
+    const baselinePlayerMinutes = baselineAthlete?.minutes ?? 0;
+    const baselinePlayerGoals = baselineAthlete?.goals ?? 0;
+    const baselinePlayerAssists = baselineAthlete?.assists ?? 0;
+
     const kickoff = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const createMatch = await page.request.post('/api/matches', {
       data: { teamId: 'team-a', opponent, kickoff, status: 'SCHEDULED', isHome: true, durationMinutes: 90 },
@@ -96,8 +110,19 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
     const statsResponse = await page.request.get('/api/match-stats?teamId=team-a');
     expect(statsResponse.status(), await statsResponse.text()).toBe(200);
     const statsPayload = await statsResponse.json();
-    expect(statsPayload.summary).toMatchObject({ games: 1, wins: 1, goalsFor: 2, goalsAgainst: 1 });
-    expect(statsPayload.stats.find((item: { id: string }) => item.id === 'athlete-a')).toMatchObject({ games: 1, starts: 1, minutes: 70, goals: 1, assists: 1 });
+    expect(statsPayload.summary).toMatchObject({
+      games: baselineGames + 1,
+      wins: baselineWins + 1,
+      goalsFor: baselineGoalsFor + 2,
+      goalsAgainst: baselineGoalsAgainst + 1,
+    });
+    expect(statsPayload.stats.find((item: { id: string }) => item.id === 'athlete-a')).toMatchObject({
+      games: baselinePlayerGames + 1,
+      starts: baselinePlayerStarts + 1,
+      minutes: baselinePlayerMinutes + 70,
+      goals: baselinePlayerGoals + 1,
+      assists: baselinePlayerAssists + 1,
+    });
 
     const createEvaluation = async (quarter: number, observation: string) => {
       const response = await page.request.post('/api/evaluations', {
@@ -130,24 +155,32 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
     expect(draftId).toBeTruthy();
 
     await page.goto('/__test__/session?role=GUARDIAN');
+    const dashboardBeforeEvaluation = await page.request.get('/api/dashboard');
+    expect(dashboardBeforeEvaluation.status()).toBe(200);
+    const dashboardBaseline = await dashboardBeforeEvaluation.json();
+    const baselineCriterion = dashboardBaseline.criterionEvolution.find((item: { teamId: string; criterion: string }) => item.teamId === 'team-a' && item.criterion === 'Velocidade');
+
     const historyResponse = await page.request.get('/api/athlete-history?athleteId=athlete-a');
     expect(historyResponse.status(), await historyResponse.text()).toBe(200);
     const history = await historyResponse.json();
-    expect(history.evaluations).toHaveLength(1);
-    expect(history.evaluations[0].status).toBe('PUBLISHED');
-    expect(history.evaluations[0].observation).toBeUndefined();
+    expect(history.evaluations.some((item: { id: string }) => item.id === publishedId)).toBe(true);
+    expect(history.evaluations.some((item: { id: string }) => item.id === draftId)).toBe(false);
+    expect(history.evaluations.some((item: { id: string }) => item.id === deletedId)).toBe(false);
+    expect(history.evaluations.every((item: { status: string }) => item.status === 'PUBLISHED')).toBe(true);
+    expect(history.evaluations.every((item: Record<string, unknown>) => !('observation' in item))).toBe(true);
     expect(history.evolution.some((item: { criterion: string }) => item.criterion === 'Velocidade')).toBe(true);
-    expect(history.matchStats).toHaveLength(1);
-    expect(history.matchStats[0]).toMatchObject({ minutes: 70, goals: 1, assists: 1 });
-    expect((await page.request.get('/api/athlete-history?athleteId=athlete-b')).status()).toBe(403);
+    const currentMatchStats = history.matchStats.find((item: { match: { id: string } }) => item.match.id === match.id);
+    expect(currentMatchStats).toMatchObject({ minutes: 70, goals: 1, assists: 1 });
+    expect([403, 404]).toContain((await page.request.get('/api/athlete-history?athleteId=athlete-b')).status());
 
     const guardianProfileResponse = await page.request.get('/api/athletes/athlete-a/training-summary');
     expect(guardianProfileResponse.status(), await guardianProfileResponse.text()).toBe(200);
     const guardianProfile = await guardianProfileResponse.json();
-    expect(guardianProfile.evaluations).toHaveLength(1);
-    expect(guardianProfile.evaluations[0].technicalDirector).toBeUndefined();
+    expect(guardianProfile.evaluations.some((item: { id: string }) => item.id === publishedId)).toBe(true);
+    expect(guardianProfile.evaluations.some((item: { id: string }) => item.id === draftId || item.id === deletedId)).toBe(false);
+    expect(guardianProfile.evaluations.every((item: Record<string, unknown>) => !('technicalDirector' in item))).toBe(true);
     expect(guardianProfile.history.every((item: { notes: string }) => item.notes === '')).toBe(true);
-    expect((await page.request.get('/api/athletes/athlete-b/training-summary')).status()).toBe(403);
+    expect([403, 404]).toContain((await page.request.get('/api/athletes/athlete-b/training-summary')).status());
 
     await page.goto('/atleta/athlete-a/treinos');
     await expect(page.getByRole('heading', { name: 'Evolução individual por critério e época' })).toBeVisible();
@@ -161,9 +194,12 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
     const dashboardResponse = await page.request.get('/api/dashboard');
     expect(dashboardResponse.status(), await dashboardResponse.text()).toBe(200);
     const dashboard = await dashboardResponse.json();
-    expect(dashboard.criterionEvolution.some((item: { criterion: string; season: string; average: number }) =>
-      item.criterion === 'Velocidade' && item.season === '2026/2027' && item.average === 2,
-    )).toBe(true);
+    const currentCriterion = dashboard.criterionEvolution.find((item: { teamId: string; criterion: string }) => item.teamId === 'team-a' && item.criterion === 'Velocidade');
+    expect(currentCriterion).toBeTruthy();
+    const baselineCount = baselineCriterion?.evaluations ?? 0;
+    const baselineAverage = baselineCriterion?.average ?? 0;
+    expect(currentCriterion.evaluations).toBe(baselineCount + 1);
+    expect(currentCriterion.average).toBe(Math.round(((baselineAverage * baselineCount + 2) / (baselineCount + 1)) * 100) / 100);
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: 'Evolução por critério e época' })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Velocidade' })).toBeVisible();

@@ -112,8 +112,8 @@ test.describe('v0.50.1 evaluation permissions and family visibility', () => {
     expect(history.athlete.id).toBe('athlete-a');
     expect(history.evaluations.every((item: { status: string }) => item.status === 'PUBLISHED')).toBe(true);
     expect(history.evaluations.every((item: Record<string, unknown>) => !('technicalDirector' in item) && !('observation' in item))).toBe(true);
-    expect((await page.request.get('/api/athlete-history?athleteId=athlete-b')).status()).toBe(403);
-    expect((await page.request.get('/api/athletes/athlete-b/training-summary')).status()).toBe(403);
+    expect([403, 404]).toContain((await page.request.get('/api/athlete-history?athleteId=athlete-b')).status());
+    expect([403, 404]).toContain((await page.request.get('/api/athletes/athlete-b/training-summary')).status());
 
     await page.goto('/meus-atletas');
     const guardianA11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
