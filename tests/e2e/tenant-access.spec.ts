@@ -22,6 +22,20 @@ test('coach athlete list and nested memberships are limited to assigned teams',a
   const assignedTeamIds=new Set(assignedTeams.teams.map((team:{id:string})=>team.id));
   expect(assignedTeamIds.has('team-coach-unassigned')).toBe(false);
   expect(payload.athletes.every((athlete:{memberships:{team:{id:string}}[]})=>athlete.memberships.every(membership=>assignedTeamIds.has(membership.team.id)))).toBe(true);
+
+  const profileResponse=await page.request.get('/api/athletes/athlete-a/training-summary');
+  expect(profileResponse.status(),await profileResponse.text()).toBe(200);
+  const profile=await profileResponse.json();
+  expect(profile.athlete.teams.map((team:{id:string})=>team.id)).toEqual(['team-a']);
+  expect(profile.totalSessions).toBe(1);
+  expect(profile.matches.total).toBe(2);
+  expect(profile.evaluations.some((evaluation:{id:string})=>evaluation.id==='evaluation-unassigned-team-authored')).toBe(false);
+
+  const individualHistory=await page.request.get('/api/athlete-history?athleteId=athlete-a');
+  expect(individualHistory.status()).toBe(200);
+  const history=await individualHistory.json();
+  expect(history.seasons.some((team:{id:string})=>team.id==='team-c')).toBe(false);
+  expect(history.matchStats.every((item:{match:{opponent:string}})=>item.match.opponent!=='Jogo de equipa não atribuída')).toBe(true);
 });
 
 test('coach authorship does not grant access to evaluations from an unassigned team',async({page})=>{

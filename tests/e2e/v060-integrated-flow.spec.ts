@@ -154,6 +154,8 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
     await expect(page.getByText('PUBLICADA_V060_' + suffix)).toHaveCount(0);
     const profileA11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(profileA11y.violations, JSON.stringify(profileA11y.violations)).toEqual([]);
+    const profileDimensions = await page.evaluate(() => ({ width: window.innerWidth, scroll: document.documentElement.scrollWidth }));
+    expect(profileDimensions.scroll).toBeLessThanOrEqual(profileDimensions.width + 1);
 
     await page.goto('/__test__/session?role=COORDINATOR');
     const dashboardResponse = await page.request.get('/api/dashboard');
