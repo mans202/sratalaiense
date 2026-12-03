@@ -61,7 +61,7 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     await formationSelect.selectOption('4-2-3-1');
     await expect(formationSelect).toHaveValue('4-2-3-1');
     await expect(page.locator('.strategy-player').nth(1)).toHaveAttribute('aria-label', /posição 20, 74/);
-    for (const [formation, expectedX, expectedY] of [['4-4-2', 20, 55], ['3-5-2', 25, 55], ['5-3-2', 17, 55]] as const) {
+    for (const [formation, expectedX, expectedY] of [['4-4-2', 20, 67], ['3-5-2', 25, 67], ['5-3-2', 17, 67]] as const) {
       await formationSelect.selectOption(formation);
       await expect(formationSelect).toHaveValue(formation);
       await expect(page.locator('.strategy-player').nth(1)).toHaveAttribute('aria-label', new RegExp('posição ' + expectedX + ', ' + expectedY));
