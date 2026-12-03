@@ -1,5 +1,5 @@
 name: New Game v0.62 isolated production-copy migration rehearsal
-run-name: New Game v0.62 rehearsal — ${{ inputs.release_sha || '81a8b08a9e6027ce83c8d20f7bee9cf5e5080939' }}
+run-name: New Game v0.62 rehearsal — ${{ inputs.release_sha || 'a6c051df0ed28c864bde5e8239655ce3913bd233' }}
 on:
   push:
     branches:
@@ -48,7 +48,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_SHA: ${{ inputs.release_sha || '81a8b08a9e6027ce83c8d20f7bee9cf5e5080939' }}
+          RELEASE_SHA: ${{ inputs.release_sha || 'a6c051df0ed28c864bde5e8239655ce3913bd233' }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
@@ -63,7 +63,7 @@ jobs:
       - name: Checkout exact reviewed release commit
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ inputs.release_sha || '81a8b08a9e6027ce83c8d20f7bee9cf5e5080939' }}
+          ref: ${{ inputs.release_sha || 'a6c051df0ed28c864bde5e8239655ce3913bd233' }}
           persist-credentials: false
       - name: Install encryption tools and validate source backup credentials
         shell: bash
@@ -81,7 +81,7 @@ jobs:
         env:
           SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
-          RELEASE_SHA: ${{ inputs.release_sha || '81a8b08a9e6027ce83c8d20f7bee9cf5e5080939' }}
+          RELEASE_SHA: ${{ inputs.release_sha || 'a6c051df0ed28c864bde5e8239655ce3913bd233' }}
         run: |
           set -euo pipefail
           umask 077
@@ -201,7 +201,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: newgame-v062-encrypted-production-backup-${{ inputs.release_sha || '81a8b08a9e6027ce83c8d20f7bee9cf5e5080939' }}
+          name: newgame-v062-encrypted-production-backup-${{ inputs.release_sha || 'a6c051df0ed28c864bde5e8239655ce3913bd233' }}
           path: evidence/newgame-v062-production-backup.dump.gpg
           retention-days: 7
           if-no-files-found: error
@@ -210,7 +210,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: newgame-v062-migration-rehearsal-evidence-${{ inputs.release_sha || '81a8b08a9e6027ce83c8d20f7bee9cf5e5080939' }}
+          name: newgame-v062-migration-rehearsal-evidence-${{ inputs.release_sha || 'a6c051df0ed28c864bde5e8239655ce3913bd233' }}
           path: |
             evidence/RESULT.txt
             evidence/SHA256SUMS
