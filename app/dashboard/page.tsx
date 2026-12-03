@@ -175,7 +175,7 @@ export default function DashboardPage() {
 
         {data.permissions.evaluations && <section className="dashboard-panel" aria-labelledby="criterion-evolution-title">
           <div className="dashboard-panel-heading"><h2 id="criterion-evolution-title">Evolução por critério e época</h2><span className="dashboard-panel-meta">Média das avaliações publicadas · escala 0–5</span></div>
-          {data.criterionEvolution.length ? <div className="dashboard-table-scroll"><table className="dashboard-table">
+          {data.criterionEvolution.length ? <div className="dashboard-table-scroll" role="region" aria-label="Tabela de evolução por critério e época" tabIndex={0}><table className="dashboard-table">
             <thead><tr><th>Época</th><th>Escalão</th><th>Critério</th><th>Média</th><th>Avaliações</th></tr></thead>
             <tbody>{data.criterionEvolution.map(item=><tr key={item.teamId+':'+item.season+':'+item.criterion}>
               <td>{item.season}</td><td>{data.teams.find(team=>team.id===item.teamId)?.name ?? '—'}</td><td>{item.criterion}</td>
@@ -186,7 +186,7 @@ export default function DashboardPage() {
 
         {data.permissions.playerStats && <section className="dashboard-panel">
           <div className="dashboard-panel-heading"><h2>Contribuição individual</h2><span className="dashboard-panel-meta">Minutos · golos · assistências</span></div>
-          {data.playerLeaders.length ? <div className="dashboard-table-scroll"><table className="dashboard-table">
+          {data.playerLeaders.length ? <div className="dashboard-table-scroll" role="region" aria-label="Tabela de contribuição individual" tabIndex={0}><table className="dashboard-table">
             <thead><tr><th>Atleta</th><th>Minutos</th><th>Golos</th><th>Assistências</th></tr></thead>
             <tbody>{data.playerLeaders.map((item) => <tr key={item.teamId + ':' + item.athleteId}>
               <td>{item.jerseyNumber ? '#' + item.jerseyNumber + ' ' : ''}{item.name}</td><td>{item.minutes}</td><td>{item.goals}</td><td>{item.assists}</td>
@@ -210,7 +210,7 @@ export default function DashboardPage() {
 
         {data.permissions.evaluations && data.permissions.athletes && <section className="dashboard-panel">
           <div className="dashboard-panel-heading"><h2>Avaliações recentes</h2><Link href="/avaliacoes">Ver avaliações <span aria-hidden="true">↗</span></Link></div>
-          {data.recent.length ? <div className="dashboard-table-scroll"><table className="dashboard-table">
+          {data.recent.length ? <div className="dashboard-table-scroll" role="region" aria-label="Tabela de avaliações recentes" tabIndex={0}><table className="dashboard-table">
             <thead><tr><th>Data</th><th>Estado</th><th>Ação</th></tr></thead>
             <tbody>{data.recent.map((item) => <tr key={item.id}>
               <td>{new Date(item.date).toLocaleDateString('pt-PT')}</td>
