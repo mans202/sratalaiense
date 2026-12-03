@@ -257,9 +257,21 @@ export default function MatchStrategyPage() {
     setSelectedAthlete(id);
   }
   function applyFormation(formation: string) {
-    const positions = buildFormationPositions(roster, starters, formation);
-    setStrategy(current => ({ ...current, formation, positions: [...current.positions.filter(position => !starters.includes(position.athleteId)), ...positions] }));
-    setMessage(positions.length ? 'Titulares posicionados automaticamente segundo o sistema ' + formation + '.' : 'Sistema tático atualizado. Os titulares serão posicionados automaticamente quando forem selecionados.');
+    setStrategy(current => {
+      // The strategy is the persisted source of truth for starters. Reading it
+      // inside the updater avoids using a stale React state closure when a role
+      // change and a formation change happen in quick succession.
+      const activeStarters = current.startingAthleteIds?.length ? current.startingAthleteIds : starters;
+      const positions = buildFormationPositions(roster, activeStarters, formation);
+      setStarters(activeStarters);
+      return {
+        ...current,
+        formation,
+        positions: [...current.positions.filter(position => !activeStarters.includes(position.athleteId)), ...positions],
+      };
+    });
+    const activeCount = strategy.startingAthleteIds?.length || starters.length;
+    setMessage(activeCount ? 'Titulares posicionados automaticamente segundo o sistema ' + formation + '.' : 'Sistema tático atualizado. Os titulares serão posicionados automaticamente quando forem selecionados.');
   }
   function positionFor(id: string, index: number): Position {
     return strategy.positions.find(item => item.athleteId === id) || { athleteId: id, x: 50, y: Math.min(92, 12 + index * 7) };
