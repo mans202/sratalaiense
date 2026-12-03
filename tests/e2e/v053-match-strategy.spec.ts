@@ -10,7 +10,7 @@ const principles = {
 };
 
 test.describe('v0.53 — preparação e estratégia de jogo', () => {
-  test('importa o modelo, monta titulares, desenha uma seta e guarda estratégia e convocatória', async ({ page }) => {
+  test('importa o modelo, monta titulares, desenha uma seta e guarda estratégia e convocatória', async ({ page }, testInfo) => {
     test.setTimeout(90000);
     let savedStrategy: any = null;
     let strategyCalls = 0;
