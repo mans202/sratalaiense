@@ -78,9 +78,23 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
     const notificationsResponse = await page.request.get('/api/notifications');
     expect(notificationsResponse.status(), await notificationsResponse.text()).toBe(200);
     const notificationPayload = await notificationsResponse.json();
-    expect(notificationPayload.notifications.some((item: { announcement: { title: string; body: string } }) =>
-      item.announcement.title.includes('Convocatória') && item.announcement.body.includes(opponent),
-    )).toBe(true);
+    const callupNotification = notificationPayload.notifications.find((item: {
+      kind: string; type: string; announcement: { title: string; body: string }; href: string | null;
+    }) => item.kind === 'activity' && item.type === 'CALLUP_PUBLISHED');
+    expect(callupNotification).toBeTruthy();
+    expect(callupNotification.announcement.title).toBe('Nova convocatória');
+    expect(callupNotification.announcement.body).not.toContain(opponent);
+    expect(callupNotification.href).toBe('/jogos');
+
+    const markCallupRead = await page.request.patch('/api/notifications', {
+      data: { id: callupNotification.id, kind: 'activity' },
+    });
+    expect(markCallupRead.status(), await markCallupRead.text()).toBe(200);
+    const unreadNotifications = await page.request.get('/api/notifications?filter=UNREAD');
+    expect(unreadNotifications.status(), await unreadNotifications.text()).toBe(200);
+    expect((await unreadNotifications.json()).notifications.some((item: { id: string }) =>
+      item.id === callupNotification.id,
+    )).toBe(false);
 
     await page.goto('/__test__/session?role=COORDINATOR');
     const completeResponse = await page.request.patch('/api/matches', {
