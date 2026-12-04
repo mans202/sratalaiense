@@ -587,8 +587,8 @@ model EmailDelivery {
   updatedAt DateTime @updatedAt
   attemptLog EmailAttempt[]
   events EmailDeliveryEvent[]
-  @@index([announcementId,recipientId])
-  @@index([activityNotificationId,recipientId])
+  @@unique([announcementId,recipientId])
+  @@unique([activityNotificationId,recipientId])
   @@index([status,nextAttemptAt])
   @@index([providerMessageId])
 }
