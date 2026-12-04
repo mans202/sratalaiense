@@ -274,6 +274,8 @@ export async function PATCH(req:NextRequest){
      clubId:old.clubId,
      teamId:old.teamId,
      athleteId,
+     sourceType:'MATCH',
+     sourceId:id,
      eventKey:'match-callup:'+id+':'+athleteId+':'+old.updatedAt.getTime(),
      type:'CALLUP_PUBLISHED',
      title:'Nova convocatória',
