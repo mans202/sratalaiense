@@ -243,6 +243,7 @@ jobs:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
           set -euo pipefail
+          mkdir -p evidence
           psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 <<'SQL' > evidence/historical-before.txt
           SELECT 'Announcement|' || count(*) || '|' || md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' ORDER BY t.id), '')) FROM "Announcement" t;
           SELECT 'Notification|' || count(*) || '|' || md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' ORDER BY t.id), '')) FROM "Notification" t;
