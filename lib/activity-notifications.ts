@@ -173,7 +173,7 @@ export async function emitTeamActivityNotification(
       !notification.user.isActive ||
       !notification.user.activityEmailEnabled ||
       !notification.user.email ||
-      !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(notification.user.email) ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(notification.user.email) ||
       notification.recipientContextVersion !== 1 ||
       !notification.sourceType ||
       !notification.sourceId ||
