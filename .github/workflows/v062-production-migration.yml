@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ops/v062-production-migration
+      - fix/v062-production-instance-identity
     paths:
       - .github/workflows/v062-production-migration.yml
   workflow_dispatch:
