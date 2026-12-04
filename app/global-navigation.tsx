@@ -60,7 +60,7 @@ export default async function GlobalNavigation() {
       account.push({ href: "/meus-atletas/documentos", icon: "documents", label: "Inscrições e documentos" });
     }
 
-    sports.push({ href: "/admin/desporto", icon: "teams", label: "Atletas e equipas" });
+    if (["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE", "COACH"].includes(user.role)) {\n      sports.push({ href: "/admin/desporto", icon: "teams", label: "Atletas e equipas" });\n    }
     if (["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE", "COACH"].includes(user.role)) {
       sports.push(
         { href: "/dashboard", icon: "dashboard", label: "Dashboard" },
