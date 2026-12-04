@@ -23,6 +23,8 @@ test("activity notifications resolve only active linked guardians and assigned c
     href: "/jogos", includeCoaches: true,
   });
   assert.equal(result.count, 3);
+  assert.equal(result.emailQueued, 0);
+  assert.deepEqual(result.emailDeliveryIds, []);
   assert.deepEqual((calls.createManyAndReturn as any).data.map((row: any) => row.userId), ["guardian-1", "guardian-2", "coach-1"]);
   assert.equal((calls.createMany as any).skipDuplicates, true);
   const rows = (calls.createMany as any).data;
