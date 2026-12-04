@@ -159,7 +159,13 @@ export async function emitTeamActivityNotification(
     },
   });
   const copy = emailCopy[input.type];
-  const actionUrl = new URL(input.href, appOrigin()).toString();
+  let actionUrl: string;
+  try {
+    actionUrl = new URL(input.href, appOrigin()).toString();
+  } catch {
+    console.error("[activity-email] origin_skipped", { category: "origin_configuration" });
+    return { count: inserted.length, emailQueued: 0, emailDeliveryIds: [] as string[] };
+  }
   let emailQueued = 0;
   const emailDeliveryIds: string[] = [];
   for (const notification of notificationRows) {
