@@ -30,12 +30,10 @@ ALTER TABLE "EmailDelivery"
   DROP CONSTRAINT IF EXISTS "EmailDelivery_announcementId_recipientId_key";
 
 CREATE UNIQUE INDEX "EmailDelivery_announcementId_recipientId_key"
-  ON "EmailDelivery"("announcementId", "recipientId")
-  WHERE "announcementId" IS NOT NULL;
+  ON "EmailDelivery"("announcementId", "recipientId");
 
 CREATE UNIQUE INDEX "EmailDelivery_activityNotificationId_recipientId_key"
-  ON "EmailDelivery"("activityNotificationId", "recipientId")
-  WHERE "activityNotificationId" IS NOT NULL;
+  ON "EmailDelivery"("activityNotificationId", "recipientId");
 
 CREATE INDEX "ActivityNotification_sourceType_sourceId_idx"
   ON "ActivityNotification"("sourceType", "sourceId");
