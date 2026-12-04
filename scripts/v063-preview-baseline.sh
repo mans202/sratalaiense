@@ -15,28 +15,40 @@ fi
 # Prove this is not the pinned production PostgreSQL cluster before any migration action.
 node --input-type=module <<'JS'
 import { PrismaClient } from "@prisma/client";
+import { writeFileSync } from "node:fs";
 const prisma = new PrismaClient();
 try {
-  const rows = await prisma.$queryRawUnsafe("SELECT system_identifier::text AS system_identifier FROM pg_control_system()");
-  const id = rows[0]?.system_identifier;
+  const identity = await prisma.$queryRawUnsafe("SELECT system_identifier::text AS system_identifier FROM pg_control_system()");
+  const id = identity[0]?.system_identifier;
   if (!id || id === "7698338815555760159") {
     throw new Error("Refusing to baseline a missing or production database identity.");
   }
-  console.log("Isolated Preview PostgreSQL identity verified.");
+  const tables = await prisma.$queryRawUnsafe("SELECT to_regclass('public.\"ActivityNotification\"')::text AS activity_table, to_regclass('public.\"_prisma_migrations\"')::text AS migrations_table");
+  if (!tables[0]?.activity_table) {
+    throw new Error("Refusing to baseline a database without the v0.62 ActivityNotification table.");
+  }
+  let applied = [];
+  if (tables[0].migrations_table) {
+    applied = await prisma.$queryRawUnsafe('SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL');
+  }
+  writeFileSync("/tmp/v063-preview-applied-migrations", applied.map(row => row.migration_name).join("\n"));
+  console.log("Isolated Preview PostgreSQL identity and v0.62 schema verified.");
 } finally {
   await prisma.$disconnect();
 }
 JS
 
-# This Preview database was provisioned from the v0.62 isolated QA snapshot.
-# Establish its existing v0.62 schema as the migration baseline without DDL,
+# Establish the existing v0.62 schema as a migration baseline without DDL,
 # then apply only the reviewed v0.63 migration through Prisma Migrate.
-for migration_dir in prisma/migrations/*; do
-  migration="${migration_dir##*/}"
+for migration_dir in prisma/migrations/*/; do
+  migration="${migration_dir%/}"
+  migration="${migration##*/}"
   if [[ "$migration" == "20261204120000_v063_activity_email_delivery" ]]; then
     continue
   fi
-  npx prisma migrate resolve --applied "$migration"
+  if ! grep -Fxq "$migration" /tmp/v063-preview-applied-migrations; then
+    npx prisma migrate resolve --applied "$migration"
+  fi
 done
 
 npx prisma migrate deploy
