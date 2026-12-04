@@ -74,7 +74,7 @@ Requisitos:
 - Criação da ActivityNotification e EmailDelivery elegível na mesma transação que cria a notificação interna.
 - Só enfileirar se EMAIL_DELIVERY_ENABLED=true, ACTIVITY_EMAIL_DELIVERY_ENABLED=true e preferência do destinatário ativa; a notificação interna nunca depende do email.
 - Reutilizar leases, idempotencyKey, EmailAttempt, backoff, UNKNOWN e proteção contra reenvio SMTP ambíguo.
-- Revalidar imediatamente antes do envio: utilizador ativo, email válido, preferência ativa, clube ativo e relação atual (GuardianLink para o atleta específico; CoachAssignment para a equipa específica; autorização e membership para staff).
+- Revalidar imediatamente antes do envio: utilizador ativo, email válido, preferência ativa, clube ativo e relação atual (GuardianLink para o atleta específico; CoachAssignment para a equipa específica; não ampliar para Staff sem regra de autorização existente).
 - Não inferir autorização apenas de clubId. Não enviar a treinadores/encarregados sem a relação concreta ainda válida.
 - Cancelar se origem foi removida/invalidada ou se a preferência/acesso deixou de existir.
 - Webhook Resend continua a atualizar a mesma EmailDelivery/EmailDeliveryEvent para qualquer origem.
