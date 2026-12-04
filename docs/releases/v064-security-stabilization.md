@@ -12,11 +12,13 @@ Fechar lacunas de autorização e privacidade antes da consolidação v1.0, sem 
 ## Auditoria inicial — achados confirmados
 1. O layout `/admin/desporto` já bloqueia GUARDIAN no servidor e a navegação global já oculta a entrada para esse perfil.
 2. Os endpoints administrativos `/api/admin/athletes`, `/api/admin/teams` e `/api/admin/assignments` ainda recorriam à permissão genérica de leitura de ATHLETES/TEAMS. Isso permitia que um Guardian chamasse diretamente APIs administrativas apesar do bloqueio da página. Em particular, a listagem de equipas incluía contagens de membros/treinadores.
-3. A área familiar `/meus-atletas` consulta diretamente os atletas ligados ao Guardian, pelo que a correção deve preservar esse percurso e não remover as permissões familiares gerais.
+3. A matriz de permissões configuráveis aceitava overrides que podiam elevar GUARDIAN acima das permissões familiares por omissão. A regra efetiva passa a permitir apenas restringir, nunca ampliar, o conjunto base do Guardian; a interface bloqueia as ações fora desse conjunto.
+4. A área familiar `/meus-atletas` consulta diretamente os atletas ligados ao Guardian, pelo que a correção deve preservar esse percurso e não remover as permissões familiares gerais.
 
 ## Implementação v0.64 — fase 1
 - Centralizar a allowlist dos perfis autorizados à administração desportiva.
-- Aplicar a allowlist no layout server-side e nas três APIs administrativas.
+- Aplicar a allowlist no layout server-side e nas APIs administrativas de atletas, equipas, associações, épocas, planeamento e modelo de jogo.
+- Impedir que overrides de clube elevem permissões de GUARDIAN para além das funções familiares de base.
 - Preservar os endpoints familiares e os acessos legítimos de SUPER_ADMIN, CLUB_MANAGER, ADMIN, COORDINATOR, ADMINISTRATIVE e COACH.
 - Adicionar testes unitários de papéis e E2E de acesso direto a rotas administrativas.
 
