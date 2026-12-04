@@ -44,6 +44,7 @@ async function createTrainingNotice(id: string, userId: string, guardian: boolea
 
 test("activity email worker revalidates GuardianLink and accepts only a currently linked recipient", async () => {
   const oldEnabled = process.env.EMAIL_DELIVERY_ENABLED;
+  const oldActivityEnabled = process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED;
   const oldPreference = await db.prisma.user.findUniqueOrThrow({ where: { id: "test-guardian" }, select: { activityEmailEnabled: true } });
   try {
     await db.prisma.user.update({ where: { id: "test-guardian" }, data: { activityEmailEnabled: true } });
@@ -52,6 +53,7 @@ test("activity email worker revalidates GuardianLink and accepts only a currentl
     });
     await createTrainingNotice("valid-guardian", "test-guardian", true);
     process.env.EMAIL_DELIVERY_ENABLED = "true";
+    process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = "true";
     let sent = 0;
     await processDelivery("worker-email-valid-guardian", async (message) => {
       sent += 1;
@@ -75,12 +77,15 @@ test("activity email worker revalidates GuardianLink and accepts only a currentl
   } finally {
     if (oldEnabled === undefined) delete process.env.EMAIL_DELIVERY_ENABLED;
     else process.env.EMAIL_DELIVERY_ENABLED = oldEnabled;
+    if (oldActivityEnabled === undefined) delete process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED;
+    else process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = oldActivityEnabled;
     await db.prisma.user.update({ where: { id: "test-guardian" }, data: { activityEmailEnabled: oldPreference.activityEmailEnabled } });
   }
 });
 
 test("activity email worker revalidates CoachAssignment for team events", async () => {
   const oldEnabled = process.env.EMAIL_DELIVERY_ENABLED;
+  const oldActivityEnabled = process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED;
   const oldPreference = await db.prisma.user.findUniqueOrThrow({ where: { id: "test-coach" }, select: { activityEmailEnabled: true } });
   try {
     await db.prisma.user.update({ where: { id: "test-coach" }, data: { activityEmailEnabled: true } });
@@ -106,6 +111,7 @@ test("activity email worker revalidates CoachAssignment for team events", async 
       },
     });
     process.env.EMAIL_DELIVERY_ENABLED = "true";
+    process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = "true";
     let sent = 0;
     await processDelivery("worker-email-valid-coach", async () => {
       sent += 1;
@@ -116,6 +122,8 @@ test("activity email worker revalidates CoachAssignment for team events", async 
   } finally {
     if (oldEnabled === undefined) delete process.env.EMAIL_DELIVERY_ENABLED;
     else process.env.EMAIL_DELIVERY_ENABLED = oldEnabled;
+    if (oldActivityEnabled === undefined) delete process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED;
+    else process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = oldActivityEnabled;
     await db.prisma.user.update({ where: { id: "test-coach" }, data: { activityEmailEnabled: oldPreference.activityEmailEnabled } });
   }
 });
