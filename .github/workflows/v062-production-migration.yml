@@ -5,6 +5,7 @@ on:
     branches:
       - ops/v062-production-migration
       - fix/v062-production-instance-identity
+      - fix/v062-backup-environment-secrets
     paths:
       - .github/workflows/v062-production-migration.yml
   workflow_dispatch:
@@ -30,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate-only:
-    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/ops/v062-production-migration' || github.ref == 'refs/heads/fix/v062-production-instance-identity') }}
+    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/ops/v062-production-migration' || github.ref == 'refs/heads/fix/v062-production-instance-identity' || github.ref == 'refs/heads/fix/v062-backup-environment-secrets') }}
     runs-on: ubuntu-24.04
     container: postgres:17-bookworm
     services:
