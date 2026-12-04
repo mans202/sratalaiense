@@ -10,6 +10,13 @@ on:
       - .github/workflows/v062-production-migration.yml
   workflow_dispatch:
     inputs:
+      operation:
+        description: "Choose backup-only rehearsal first; production migration is a separate operation"
+        required: true
+        type: choice
+        options:
+          - backup-only
+          - migrate
       release_sha:
         description: "Exact reviewed and rehearsed PR #212 head SHA"
         required: true
@@ -19,7 +26,7 @@ on:
         required: true
         type: string
       confirmation:
-        description: "Type APPLY_V062_PRODUCTION"
+        description: "Type BACKUP_ONLY_V062 for backup-only, or APPLY_V062_PRODUCTION for migration"
         required: true
         type: string
 permissions:
@@ -72,7 +79,7 @@ jobs:
           echo "PostgreSQL 17 system_identifier is stable per cluster and differs across independent clusters: PASS"
 
   backup:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V062_PRODUCTION' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && ((github.ref == 'refs/heads/fix/v062-backup-environment-secrets' && inputs.operation == 'backup-only' && inputs.confirmation == 'BACKUP_ONLY_V062') || (github.ref == 'refs/heads/main' && inputs.operation == 'migrate' && inputs.confirmation == 'APPLY_V062_PRODUCTION')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production-backup
@@ -175,23 +182,20 @@ jobs:
           echo "Fresh read-only production backup, AES256 encryption, byte-for-byte decrypt and isolated restore: PASS" > evidence/RESULT.txt
           echo "Reviewed release commit: $RELEASE_SHA" >> evidence/RESULT.txt
           echo "Backup workflow run: $GITHUB_RUN_ID" >> evidence/RESULT.txt
-          sha256sum evidence/newgame-v062-production-backup.dump.gpg > evidence/SHA256SUMS
+          (cd evidence && sha256sum newgame-v062-production-backup.dump.gpg > SHA256SUMS)
       - name: Upload fresh encrypted production backup before migration
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: newgame-v062-production-backup-before-migration-${{ inputs.release_sha }}
-          path: |
-            evidence/newgame-v062-production-backup.dump.gpg
-            evidence/SHA256SUMS
-            evidence/RESULT.txt
-          retention-days: 7
+          path: evidence/
+          retention-days: 30
           if-no-files-found: error
           compression-level: 0
 
   migrate:
     needs: backup
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V062_PRODUCTION' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.operation == 'migrate' && inputs.confirmation == 'APPLY_V062_PRODUCTION' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production-db
@@ -305,11 +309,21 @@ jobs:
           expected_identity="$EXPECTED_PRODUCTION_DATABASE|$EXPECTED_PRODUCTION_SYSTEM_IDENTIFIER"
           test "$production_identity" = "$expected_identity" || { echo "::error::Migration target is not the pinned production PostgreSQL database/cluster"; exit 1; }
           echo "Migration target matches the independently pinned production database and PostgreSQL system_identifier: PASS"
-      - name: Download verified fresh pre-migration backup
+      - name: Download and verify fresh pre-migration backup
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: newgame-v062-production-backup-before-migration-${{ inputs.release_sha }}
           path: pre-migration-backup
+      - name: Verify backup checksum and provenance before migration
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          cd pre-migration-backup
+          sha256sum --check SHA256SUMS
+          grep -Fx "Reviewed release commit: $RELEASE_SHA" RESULT.txt
+          grep -Fx "Fresh read-only production backup, AES256 encryption, byte-for-byte decrypt and isolated restore: PASS" RESULT.txt
       - name: Install exact reviewed dependencies
         shell: bash
         working-directory: release-source
@@ -345,6 +359,7 @@ jobs:
           FROM "Notification" t;
           SQL
           }
+          mkdir -p ../evidence
           snapshot > ../evidence/production-notices-before.txt
           psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL' > ../evidence/production-migrations-before.txt
           sha256sum prisma/migrations/20261203170000_v062_activity_notifications/migration.sql > ../evidence/production-migration-sha256.txt
