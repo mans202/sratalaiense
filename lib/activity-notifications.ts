@@ -117,7 +117,7 @@ export async function emitTeamActivityNotification(
   const recipients = [...contexts.entries()];
   if (!recipients.length) return { count: 0, emailQueued: 0 };
 
-  await tx.activityNotification.createMany({
+  const inserted = await tx.activityNotification.createManyAndReturn({
     data: recipients.map(([userId, context]) => ({
       userId,
       clubId: team.clubId,
@@ -134,16 +134,17 @@ export async function emitTeamActivityNotification(
       recipientContextVersion: 1,
     })),
     skipDuplicates: true,
+    select: { id: true, userId: true },
   });
 
-  // Do not generate historical or duplicate outbox rows. This query only finds
-  // notifications created for this event and uses the persisted recipient context.
-  if (process.env.EMAIL_DELIVERY_ENABLED !== "true") {
-    return { count: recipients.length, emailQueued: 0 };
+  // Only notifications inserted in this transaction may create new outbox rows.
+  // A replay of an old event never becomes a retroactive email.
+  if (process.env.EMAIL_DELIVERY_ENABLED !== "true" || !inserted.length) {
+    return { count: inserted.length, emailQueued: 0 };
   }
 
   const notificationRows = await tx.activityNotification.findMany({
-    where: { eventKey: input.eventKey, userId: { in: recipients.map(([userId]) => userId) } },
+    where: { id: { in: inserted.map((row) => row.id) } },
     select: {
       id: true,
       userId: true,
@@ -194,5 +195,5 @@ export async function emitTeamActivityNotification(
     });
     emailQueued += created.count;
   }
-  return { count: recipients.length, emailQueued };
+  return { count: inserted.length, emailQueued };
 }
