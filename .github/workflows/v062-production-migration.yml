@@ -107,8 +107,7 @@ jobs:
           set -euo pipefail
           [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$REHEARSAL_RUN_ID" =~ ^[0-9]+$ ]]
-          node --input-type=module <<'JS'
-          import { appendFileSync } from 'node:fs';
+          MERGE_SHA="$(node --input-type=module <<'JS'
           const headers={authorization:`Bearer ${process.env.GH_TOKEN}`,accept:'application/vnd.github+json'};
           const base='https://api.github.com/repos/mans202/sratalaiense';
           const prResponse=await fetch(base+'/pulls/212',{headers});
@@ -116,7 +115,7 @@ jobs:
           const pr=await prResponse.json();
           if(!pr.merged||pr.state!=='closed'||pr.base.ref!=='main'||pr.head.sha!==process.env.RELEASE_SHA||!pr.merge_commit_sha)
             throw new Error('PR #212 is not merged at the exact reviewed v0.62 SHA');
-          appendFileSync(process.env.GITHUB_ENV,`MERGE_SHA=${pr.merge_commit_sha}\n`);
+          const mergeSha=pr.merge_commit_sha;
           const runResponse=await fetch(base+'/actions/runs/'+process.env.REHEARSAL_RUN_ID,{headers});
           if(!runResponse.ok) throw new Error('Approved rehearsal run unavailable');
           const run=await runResponse.json();
@@ -134,7 +133,10 @@ jobs:
             if(!artifacts.some(a=>a.name===name&&!a.expired&&a.size_in_bytes>0))
               throw new Error('Required rehearsal artifact missing: '+name);
           }
+          console.log(mergeSha);
           JS
+          )"
+          [[ "$MERGE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not resolve the merged v0.62 commit SHA"; exit 1; }
           git merge-base --is-ancestor "$MERGE_SHA" "$GITHUB_SHA"
       - name: Download formal rehearsal evidence
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
