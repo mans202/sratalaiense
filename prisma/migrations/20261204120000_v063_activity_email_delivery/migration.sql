@@ -8,7 +8,20 @@ ALTER TABLE "ActivityNotification"
   ADD COLUMN "sourceId" VARCHAR(100),
   ADD COLUMN "teamId" VARCHAR(100),
   ADD COLUMN "guardianAthleteIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
-  ADD COLUMN "coachAssignmentTeamId" VARCHAR(100);
+  ADD COLUMN "coachAssignmentTeamId" VARCHAR(100),
+  ADD COLUMN "recipientContextVersion" INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE "ActivityNotification"
+  ADD CONSTRAINT "ActivityNotification_source_context_check"
+  CHECK (
+    ("recipientContextVersion" = 0 AND "sourceType" IS NULL AND "sourceId" IS NULL AND "teamId" IS NULL)
+    OR
+    ("recipientContextVersion" = 1
+      AND "sourceType" IN ('MATCH', 'TRAINING', 'EVALUATION')
+      AND "sourceId" IS NOT NULL
+      AND "teamId" IS NOT NULL
+      AND (cardinality("guardianAthleteIds") > 0 OR "coachAssignmentTeamId" = "teamId"))
+  );
 
 ALTER TABLE "EmailDelivery"
   ALTER COLUMN "announcementId" DROP NOT NULL,
