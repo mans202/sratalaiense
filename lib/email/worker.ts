@@ -52,6 +52,7 @@ async function activityRecipientAuthorized(job: {
     select: { id: true, clubId: true },
   });
   if (!team) return false;
+  if (multiClubEnabled() && (!notice.clubId || team.clubId !== notice.clubId)) return false;
   if (team.clubId && !(await prisma.club.findFirst({ where: { id: team.clubId, isActive: true }, select: { id: true } }))) return false;
 
   let guardianEligible = false;
@@ -97,9 +98,9 @@ async function activityRecipientAuthorized(job: {
     const [assignment, source] = await Promise.all([
       prisma.coachAssignment.findFirst({ where: { teamId: team.id, userId: job.recipientId }, select: { userId: true } }),
       notice.sourceType === "MATCH" && notice.type === "MATCH_CHANGED"
-        ? prisma.match.findFirst({ where: { id: notice.sourceId, teamId: team.id }, select: { id: true } })
+        ? prisma.match.findFirst({ where: { id: notice.sourceId, teamId: team.id, ...(team.clubId ? { clubId: team.clubId } : {}) }, select: { id: true } })
         : notice.sourceType === "TRAINING" && notice.type === "TRAINING_CHANGED"
-          ? prisma.trainingSession.findFirst({ where: { id: notice.sourceId, teamId: team.id }, select: { id: true } })
+          ? prisma.trainingSession.findFirst({ where: { id: notice.sourceId, teamId: team.id, ...(team.clubId ? { clubId: team.clubId } : {}) }, select: { id: true } })
           : Promise.resolve(null),
     ]);
     coachEligible = !!assignment && !!source;
