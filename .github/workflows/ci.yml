@@ -66,6 +66,8 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Validate Agent Skills metadata and structure
+        run: node scripts/validate-agent-skills.mjs
       - run: npx prisma validate
       - run: npm test
       - run: npm run test:integration
