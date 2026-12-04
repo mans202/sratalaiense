@@ -115,7 +115,7 @@ export async function emitTeamActivityNotification(
   }
 
   const recipients = [...contexts.entries()];
-  if (!recipients.length) return { count: 0, emailQueued: 0 };
+  if (!recipients.length) return { count: 0, emailQueued: 0, emailDeliveryIds: [] as string[] };
 
   const inserted = await tx.activityNotification.createManyAndReturn({
     data: recipients.map(([userId, context]) => ({
@@ -140,7 +140,7 @@ export async function emitTeamActivityNotification(
   // Only notifications inserted in this transaction may create new outbox rows.
   // A replay of an old event never becomes a retroactive email.
   if (process.env.EMAIL_DELIVERY_ENABLED !== "true" || !inserted.length) {
-    return { count: inserted.length, emailQueued: 0 };
+    return { count: inserted.length, emailQueued: 0, emailDeliveryIds: [] as string[] };
   }
 
   const notificationRows = await tx.activityNotification.findMany({
@@ -161,6 +161,7 @@ export async function emitTeamActivityNotification(
   const copy = emailCopy[input.type];
   const actionUrl = new URL(input.href, appOrigin()).toString();
   let emailQueued = 0;
+  const emailDeliveryIds: string[] = [];
   for (const notification of notificationRows) {
     if (
       !notification.user.isActive ||
@@ -179,7 +180,7 @@ export async function emitTeamActivityNotification(
       action: { label: copy.action, url: actionUrl },
       footer: "Recebeste esta mensagem porque ativaste os emails de notificações desportivas. A notificação completa está disponível na plataforma após iniciares sessão.",
     });
-    const created = await tx.emailDelivery.createMany({
+    const created = await tx.emailDelivery.createManyAndReturn({
       data: [{
         activityNotificationId: notification.id,
         recipientId: notification.userId,
@@ -192,8 +193,10 @@ export async function emitTeamActivityNotification(
         idempotencyKey: "activity/" + notification.id + "/" + notification.userId,
       }],
       skipDuplicates: true,
+      select: { id: true },
     });
-    emailQueued += created.count;
+    emailQueued += created.length;
+    emailDeliveryIds.push(...created.map((row) => row.id));
   }
-  return { count: inserted.length, emailQueued };
+  return { count: inserted.length, emailQueued, emailDeliveryIds };
 }
