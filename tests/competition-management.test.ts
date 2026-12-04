@@ -98,7 +98,8 @@ test('statistics dashboard filters the team metrics and athlete rows by valid co
   assert.match(matchStatsApi, /season:team\.season/);
   assert.match(matchStatsApi, /match:\{teamId,status:'COMPLETED'.*competitionId/);
   assert.match(statisticsPage, /Todas as competições/);
-  assert.match(statisticsPage, /Equipa \/ época/);
+  assert.match(statisticsPage, /Escalão \/ equipa/);
+  assert.match(statisticsPage, /Época/);
   assert.match(statisticsPage, /Média min\.\/jogo/);
 });
 
@@ -111,7 +112,8 @@ test('historical match participants remain included after leaving the current ro
 
 
 test('collective match report and tactical details are hidden from administrative-only role', () => {
-  assert.match(matchesApi, /canViewCollectiveReport=\['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH'\]/);
+  assert.match(matchesApi, /canViewCollectiveReport=canManagePostMatchAnalysis\(role\)/);
+  assert.match(matchesApi, /if\(!canManagePostMatchAnalysis\(reportRole\)\)/);
   assert.match(matchesApi, /collectiveReport:null,materialChecklist:null,strategy:null,canManageReport:false/);
   assert.match(matchesApi, /reportRole=scope\?\.role\?\?user\.role/);
   assert.match(matchesApi, /O relatório coletivo está reservado à equipa técnica/);
