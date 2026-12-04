@@ -26,7 +26,8 @@ export async function GET(req:NextRequest){
   prisma.matchPlayerStat.findMany({where:{match:{teamId,status:'COMPLETED',...(scope?{clubId:scope.clubId}:{}),...(competitionId?{competitionId}:{})},played:true},select:{athleteId:true,starter:true,minutes:true,goals:true,assists:true,rating:true,athlete:{select:{id:true,name:true,jerseyNumber:true}}}}),
  ]);
  const stats=summarizeAthleteSeasonStats(members.map(({athlete})=>athlete),rows);
- const completedMatches=await prisma.match.findMany({where:{teamId,status:'COMPLETED',...(scope?{clubId:scope.clubId}:{}),...(competitionId?{competitionId}:{})},select:{goalsFor:true,goalsAgainst:true}});
- const summary=summarizeTeamMatchStats(completedMatches);
- return NextResponse.json({stats,summary});
+ const completedMatches=await prisma.match.findMany({where:{teamId,status:'COMPLETED',goalsFor:{not:null},goalsAgainst:{not:null},...(scope?{clubId:scope.clubId}:{}),...(competitionId?{competitionId}:{})},select:{id:true,kickoff:true,opponent:true,isHome:true,goalsFor:true,goalsAgainst:true},orderBy:{kickoff:'asc'}});
+ const validResults=completedMatches.filter(match=>Number.isInteger(match.goalsFor)&&Number.isInteger(match.goalsAgainst));
+ const summary=summarizeTeamMatchStats(validResults);
+ return NextResponse.json({stats,summary,results:validResults});
 }

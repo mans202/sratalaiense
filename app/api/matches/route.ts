@@ -12,6 +12,7 @@ import {financeOriginAllowed} from '../../../lib/finance-origin';
 import {writeSportsAudit} from '../../../lib/sports-audit';
 import {canCallUpFromAnotherTeam,canCoachAccessSourceTeam} from '../../../lib/v055-policies';
 import {validateMatchStatusTransition} from '../../../lib/match-workflow';
+import {canManagePostMatchAnalysis} from '../../../lib/match-access-policy';
 
 /** Authorization never depends on the multi-club rollout flag. */
 async function secureClubScope(userId:string){
@@ -71,7 +72,7 @@ export async function GET(req:NextRequest){
   ? {clubId:selectedTeam!.clubId,isActive:true,memberships:{some:{team:{clubId:selectedTeam!.clubId}}}}
   : {isActive:true,...(scope?{clubId:scope.clubId}:{}),memberships:{some:{teamId:{in:allowedTeamIds}}}};
  const athletes=await prisma.athlete.findMany({where:athleteWhere,select:{id:true,name:true,jerseyNumber:true,isActive:true,memberships:{where:crossTeamSelection?{team:{clubId:selectedTeam!.clubId}}:{teamId:{in:allowedTeamIds}},select:{teamId:true,team:{select:{id:true,name:true,season:true,clubId:true}}}}},orderBy:{name:'asc'}});
- const canViewCollectiveReport=['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH'].includes(role);
+ const canViewCollectiveReport=canManagePostMatchAnalysis(role);
  const visibleMatches=matches.map(match=>canViewCollectiveReport
   ? {...match,canManageReport:true}
   : {...match,collectiveReport:null,materialChecklist:null,strategy:null,canManageReport:false});
@@ -219,7 +220,7 @@ export async function PATCH(req:NextRequest){
   }
   if(b.action==='report'){
    const reportRole=scope?.role??user.role;
-   if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH'].includes(reportRole))return NextResponse.json({error:'O relatório coletivo está reservado à equipa técnica.'},{status:403});
+   if(!canManagePostMatchAnalysis(reportRole))return NextResponse.json({error:'O relatório coletivo está reservado à equipa técnica.'},{status:403});
    if(old.status!=='COMPLETED')return NextResponse.json({error:'O relatório coletivo só pode ser fechado depois de terminar o jogo.'},{status:409});
    const checklist=b.materialChecklist;
    const report=b.collectiveReport;
