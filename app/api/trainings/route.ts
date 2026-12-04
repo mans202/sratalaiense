@@ -125,6 +125,8 @@ export async function PATCH(req:NextRequest){
    await emitTeamActivityNotification(tx,{
     clubId:old.clubId,
     teamId:old.teamId,
+    sourceType:'TRAINING',
+    sourceId:id,
     eventKey:'training-changed:'+id+':'+old.updatedAt.getTime(),
     type:'TRAINING_CHANGED',
     title:old.status!=='CANCELLED'&&data.status==='CANCELLED'?'Treino cancelado':'Alteração num treino',
