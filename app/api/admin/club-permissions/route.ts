@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
-import { ACTIONS, AREAS, ROLES, defaultPermission } from '../../../../lib/club-permissions';
+import { ACTIONS, AREAS, ROLES, defaultPermission, effectivePermission } from '../../../../lib/club-permissions';
 
 const denied=()=>NextResponse.json({error:'Acesso negado'},{status:403});
 const itemSchema=z.object({role:z.enum(ROLES),area:z.enum(AREAS),action:z.enum(ACTIONS),allowed:z.boolean()});
@@ -25,7 +25,7 @@ export async function GET(req:NextRequest) {
   prisma.clubPermissionAudit.findMany({where:{clubId:p.clubId},orderBy:{createdAt:'desc'},take:50,include:{actor:{select:{name:true,email:true}}}}),
  ]);
  const overrides=new Map(rules.map(x=>[`${x.role}:${x.area}:${x.action}`,x.allowed]));
- const permissions=ROLES.flatMap(role=>AREAS.flatMap(area=>ACTIONS.map(action=>({role,area,action,allowed:overrides.get(`${role}:${area}:${action}`)??defaultPermission(role,area,action)}))));
+ const permissions=ROLES.flatMap(role=>AREAS.flatMap(area=>ACTIONS.map(action=>({role,area,action,allowed:effectivePermission(role,area,action,overrides.get(role+':'+area+':'+action)),locked:role==='GUARDIAN'&&!defaultPermission(role,area,action)}))));
  return NextResponse.json({club,permissions,audit});
 }
 export async function PUT(req:NextRequest) {
@@ -39,6 +39,7 @@ export async function PUT(req:NextRequest) {
   if(seen.has(key))return NextResponse.json({error:'Permissão repetida'},{status:400});
   seen.add(key);
   if(x.role==='CLUB_MANAGER'&&x.area==='CLUB_SETTINGS'&&x.action==='MANAGE'&&!x.allowed)return NextResponse.json({error:'O responsável tem de manter acesso à gestão do clube'},{status:409});
+  if(x.role==='GUARDIAN'&&x.allowed&&!defaultPermission('GUARDIAN',x.area,x.action))return NextResponse.json({error:'O perfil de encarregado não pode receber permissões de administração ou gestão.'},{status:409});
  }
  const oldRows=await prisma.clubPermission.findMany({where:{clubId:p.clubId}});
  const old=new Map(oldRows.map(x=>[`${x.role}:${x.area}:${x.action}`,x.allowed]));

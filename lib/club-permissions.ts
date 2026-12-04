@@ -44,6 +44,13 @@ export function defaultPermission(role: MemberRole, area: Area, action: Action):
   if (area === 'TECHNICAL_COORDINATION') return action === 'VIEW' ? ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'].includes(role) : coordinators.includes(role) && ['CREATE','UPDATE','DELETE','MANAGE'].includes(action);
   return false;
 }
+export function effectivePermission(role: MemberRole, area: Area, action: Action, override?: boolean): boolean {
+  const baseline = defaultPermission(role, area, action);
+  // Club configuration may restrict Guardian defaults, but must never elevate this family-only role.
+  if (role === 'GUARDIAN' && !baseline) return false;
+  return override ?? baseline;
+}
+
 export async function canPerformClubAction(input: {userId:string; clubId:string|null|undefined; role:string; area:Area; action:Action; teamId?:string}): Promise<boolean> {
   const {userId,clubId,role,area,action,teamId}=input;
   if (!userId || !clubId) return false;
@@ -56,5 +63,5 @@ export async function canPerformClubAction(input: {userId:string; clubId:string|
     if (memberRole === 'GUARDIAN' && !await prisma.teamMembership.findFirst({where:{teamId,athlete:{clubId,guardians:{some:{userId}}}},select:{teamId:true}})) return false;
   }
   const override = await prisma.clubPermission.findUnique({where:{clubId_role_area_action:{clubId,role:memberRole,area,action}},select:{allowed:true}});
-  return override?.allowed ?? defaultPermission(memberRole,area,action);
+  return effectivePermission(memberRole,area,action,override?.allowed);
 }

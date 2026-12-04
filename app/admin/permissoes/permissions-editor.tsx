@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 type Club = { id: string; name: string };
 type Role = 'CLUB_MANAGER' | 'ADMIN' | 'COORDINATOR' | 'ADMINISTRATIVE' | 'COACH' | 'GUARDIAN';
-type Permission = { role: Role; area: string; action: string; allowed: boolean };
+type Permission = { role: Role; area: string; action: string; allowed: boolean; locked?: boolean };
 type Audit = { id: string; role: Role; area: string; action: string; previous: boolean | null; next: boolean; createdAt: string; actor: { name: string | null; email: string } };
 
 const roles: Role[] = ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN'];
@@ -85,7 +85,7 @@ export default function ClubPermissionsEditor({ clubs }: { clubs: Club[] }) {
               const protectedManager = role === 'CLUB_MANAGER' && area === 'CLUB_SETTINGS' && action === 'MANAGE';
               return <td key={role}><input type="checkbox"
                 aria-label={roleNames[role] + ' — ' + names[area] + ' — ' + names[action]}
-                checked={item?.allowed || false} disabled={busy || !item || protectedManager}
+                checked={item?.allowed || false} disabled={busy || !item || protectedManager || item.locked === true}
                 onChange={event => setPermissions(old => old.map(value => value === item ? { ...value, allowed: event.target.checked } : value))}
               /></td>;
             })}

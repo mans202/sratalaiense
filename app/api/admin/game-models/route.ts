@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/db';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
+import { canAccessSportsAdministration } from '../../../../lib/sports-admin-access';
 import { sessionContext } from '../../../../lib/session';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { validateTacticalGameModel } from '../../../../lib/tactical-game-model';
@@ -10,7 +11,7 @@ import type { Prisma } from '@prisma/client';
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 async function actor(action: 'VIEW' | 'UPDATE' = 'VIEW') {
   const session = await sessionContext();
-  if (!session || session.impersonator || !session.user.isActive) return null;
+  if (!session || session.impersonator || !session.user.isActive || !canAccessSportsAdministration(session.user.role)) return null;
   if (session.user.role === 'SUPER_ADMIN') return { userId: session.user.id, role: session.user.role, clubId: null as string | null, global: true, canEdit: true };
   const member = await currentClubScope(session.user.id);
   if (!member || !await canPerformClubAction({
