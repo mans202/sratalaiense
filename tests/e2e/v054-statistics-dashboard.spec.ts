@@ -28,6 +28,7 @@ test.describe('v0.54 — dashboard de estatísticas', () => {
         body: JSON.stringify({
           summary: { games: 4, wins: 3, draws: 0, losses: 1, goalsFor: 9, goalsAgainst: 4, goalDifference: 5, averageGoalsFor: 2.25, winRate: 75 },
           stats: [{ id: 'athlete-a', name: 'Atleta E2E', jerseyNumber: 8, games: 3, starts: 2, minutes: 180, goals: 4, assists: 2, averageRating: 7.5 }],
+          results: [{ id: 'match-e2e', kickoff: '2026-11-20T15:00:00.000Z', opponent: 'Adversário E2E', isHome: true, goalsFor: 3, goalsAgainst: 1 }],
         }),
       });
     });
@@ -36,6 +37,9 @@ test.describe('v0.54 — dashboard de estatísticas', () => {
     await expect(page.getByRole('heading', { name: 'Estatísticas', exact: true })).toBeVisible();
     await expect(page.getByText('Atleta E2E')).toBeVisible();
     await expect(page.getByText('75%')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Evolução de resultados' })).toBeVisible();
+    await expect(page.getByText('Adversário E2E')).toBeVisible();
+    await expect(page.getByText('3 – 1')).toBeVisible();
     const competition = page.getByLabel('Competição');
     await expect(competition.locator('option')).toHaveCount(3);
     await competition.selectOption('comp-a');
