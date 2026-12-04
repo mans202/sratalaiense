@@ -1,4 +1,5 @@
 import {NextRequest,NextResponse} from 'next/server';
+import {randomUUID} from 'node:crypto';
 import {prisma} from '../../../lib/db';
 import {emitTeamActivityNotification} from '../../../lib/activity-notifications';
 import {enqueueActivityDeliveryMail} from '../../../lib/email/queue';
@@ -202,7 +203,7 @@ export async function PATCH(req:NextRequest){
        athleteId,
        sourceType:'MATCH',
        sourceId:id,
-       eventKey:'match-callup:'+id+':'+athleteId+':'+old.updatedAt.getTime(),
+       eventKey:'match-callup:'+id+':'+athleteId+':'+randomUUID(),
        type:'CALLUP_PUBLISHED',
        title:'Nova convocatória',
        body:'O atleta associado à tua conta foi convocado. Consulta a área de jogos para ver os detalhes.',
@@ -280,7 +281,7 @@ export async function PATCH(req:NextRequest){
      athleteId,
      sourceType:'MATCH',
      sourceId:id,
-     eventKey:'match-callup:'+id+':'+athleteId+':'+old.updatedAt.getTime(),
+     eventKey:'match-callup:'+id+':'+athleteId+':'+randomUUID(),
      type:'CALLUP_PUBLISHED',
      title:'Nova convocatória',
      body:'O atleta associado à tua conta foi convocado. Consulta a área de jogos para ver os detalhes.',
