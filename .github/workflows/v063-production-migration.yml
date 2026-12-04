@@ -68,6 +68,7 @@ jobs:
           ref: ${{ inputs.release_sha }}
           persist-credentials: false
       - name: Install encryption tool
+        shell: bash
         run: |
           set -euo pipefail
           apt-get update -qq
