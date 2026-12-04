@@ -562,7 +562,7 @@ model EmailDelivery {
   announcementId String?
   announcement Announcement? @relation(fields:[announcementId],references:[id])
   activityNotificationId String?
-  activityNotification ActivityNotification? @relation(fields:[activityNotificationId],references:[id])
+  activityNotification ActivityNotification? @relation(fields:[activityNotificationId],references:[id],onDelete: Restrict)
   recipientId String
   recipientEmail String
   recipientName String?
