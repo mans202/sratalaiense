@@ -9,7 +9,7 @@ function fakeTx(overrides: Record<string, unknown> = {}) {
     teamMembership: { findMany: async (args: unknown) => { calls.membershipWhere = args; return [{ athleteId: "athlete-1" }, { athleteId: "athlete-2" }]; } },
     guardianLink: { findMany: async (args: unknown) => { calls.guardianWhere = args; return [{ userId: "guardian-1", athleteId: "athlete-1" }, { userId: "guardian-1", athleteId: "athlete-2" }, { userId: "guardian-2", athleteId: "athlete-2" }]; } },
     coachAssignment: { findMany: async (args: unknown) => { calls.coachWhere = args; return [{ userId: "coach-1" }]; } },
-    activityNotification: { createManyAndReturn: async (args: any) => { calls.createManyAndReturnAndReturn = args; return args.data.map((row: any, index: number) => ({ id: "activity-" + index, userId: row.userId })); } },
+    activityNotification: { createManyAndReturn: async (args: any) => { calls.createManyAndReturn = args; return args.data.map((row: any, index: number) => ({ id: "activity-" + index, userId: row.userId })); } },
     ...overrides,
   };
   return { tx: tx as any, calls };
@@ -25,7 +25,7 @@ test("activity notifications resolve only active linked guardians and assigned c
   assert.equal(result.count, 3);
   assert.equal(result.emailQueued, 0);
   assert.deepEqual(result.emailDeliveryIds, []);
-  assert.deepEqual((calls.createManyAndReturnAndReturn as any).data.map((row: any) => row.userId), ["guardian-1", "guardian-2", "coach-1"]);
+  assert.deepEqual((calls.createManyAndReturn as any).data.map((row: any) => row.userId), ["guardian-1", "guardian-2", "coach-1"]);
   assert.equal((calls.createManyAndReturn as any).skipDuplicates, true);
   const rows = (calls.createManyAndReturn as any).data;
   assert.deepEqual(rows[0].guardianAthleteIds, ["athlete-1", "athlete-2"]);
