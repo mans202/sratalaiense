@@ -16,12 +16,13 @@ on:
         required: true
         type: string
       mode:
-        description: "diagnose is read-only; apply runs the reviewed migration"
+        description: "diagnose checks ledger only; verify performs read-only data integrity checks; apply runs the reviewed migration"
         required: true
         type: choice
         default: diagnose
         options:
           - diagnose
+          - verify
           - apply
       confirmation:
         description: "Type APPLY_V0501_PRODUCTION"
@@ -35,7 +36,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   migrate:
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V0501_PRODUCTION' && (inputs.mode == 'diagnose' || inputs.mode == 'apply') }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V0501_PRODUCTION' && (inputs.mode == 'diagnose' || inputs.mode == 'verify' || inputs.mode == 'apply') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: production-db
