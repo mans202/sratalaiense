@@ -48,14 +48,8 @@ ALTER TABLE "EmailDelivery"
   ADD CONSTRAINT "EmailDelivery_exactly_one_source_check"
   CHECK (("announcementId" IS NOT NULL AND "activityNotificationId" IS NULL) OR ("announcementId" IS NULL AND "activityNotificationId" IS NOT NULL));
 
--- Replace the former unconditional unique constraint with source-specific uniqueness.
-ALTER TABLE "EmailDelivery"
-  DROP CONSTRAINT IF EXISTS "EmailDelivery_announcementId_recipientId_key";
-DROP INDEX IF EXISTS "EmailDelivery_announcementId_recipientId_key";
-
-CREATE UNIQUE INDEX "EmailDelivery_announcementId_recipientId_key"
-  ON "EmailDelivery"("announcementId", "recipientId");
-
+-- Keep the existing Announcement unique index untouched. PostgreSQL permits
+-- multiple NULL announcementId values; add an independent key for activity rows.
 CREATE UNIQUE INDEX "EmailDelivery_activityNotificationId_recipientId_key"
   ON "EmailDelivery"("activityNotificationId", "recipientId");
 
