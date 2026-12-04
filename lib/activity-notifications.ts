@@ -139,7 +139,7 @@ export async function emitTeamActivityNotification(
 
   // Only notifications inserted in this transaction may create new outbox rows.
   // A replay of an old event never becomes a retroactive email.
-  if (process.env.EMAIL_DELIVERY_ENABLED !== "true" || !inserted.length) {
+  if (process.env.EMAIL_DELIVERY_ENABLED !== "true" || process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED !== "true" || !inserted.length) {
     return { count: inserted.length, emailQueued: 0, emailDeliveryIds: [] as string[] };
   }
 
