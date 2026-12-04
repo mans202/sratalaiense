@@ -87,6 +87,10 @@ jobs:
           --health-cmd "pg_isready -U restore_test -d restore_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
+      - name: Set up Node.js 24 for GitHub API preflight
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
       - name: Validate approved release and rehearsal before accessing backup credentials
         shell: bash
         env:
@@ -154,17 +158,17 @@ jobs:
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
           restore_url='postgresql://restore_test:isolated_runner_only@restore:5432/restore_test'
-          PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' \\
+          PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' \
             pg_dump --dbname="$SOURCE_DATABASE_URL" --no-owner --no-acl --format=custom --file="$work/source.dump"
           pg_restore --list "$work/source.dump" >/dev/null
-          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \\
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
             --symmetric --cipher-algo AES256 --output evidence/newgame-v062-production-backup.dump.gpg "$work/source.dump"
-          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \\
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
             --output "$work/decrypted.dump" --decrypt evidence/newgame-v062-production-backup.dump.gpg
           cmp "$work/source.dump" "$work/decrypted.dump"
-          pg_restore --list "$work/decrypted.dump" | \\
+          pg_restore --list "$work/decrypted.dump" | \
             awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work/restore.list"
-          pg_restore --exit-on-error --single-transaction --no-owner --no-acl \\
+          pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
             --use-list="$work/restore.list" --dbname="$restore_url" "$work/decrypted.dump"
           unset SOURCE_DATABASE_URL BACKUP_PASSPHRASE
           echo "Fresh read-only production backup, AES256 encryption, byte-for-byte decrypt and isolated restore: PASS" > evidence/RESULT.txt
