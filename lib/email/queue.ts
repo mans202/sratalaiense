@@ -21,7 +21,7 @@ export async function enqueueNoticeMail(announcementId: string) {
 
 /** Enqueue a single durable activity email after its database transaction commits. */
 export async function enqueueActivityDeliveryMail(deliveryId: string) {
-  if (process.env.EMAIL_DELIVERY_ENABLED !== "true" || !deliveryId) return;
+  if (process.env.EMAIL_DELIVERY_ENABLED !== "true" || process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED !== "true" || !deliveryId) return;
   try {
     await send(
       "sra-notice-email",
