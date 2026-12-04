@@ -80,7 +80,9 @@ export async function createTestDatabase(options: { seedV063History?: boolean } 
       INSERT INTO "EmailDeliveryEvent" ("id","deliveryId","type","occurredAt","receivedAt")
       VALUES ('legacy-email-event','legacy-email','email.delivered','2026-10-22T10:00:00Z','2026-10-22T10:01:00Z');
     `);
-    await client.query(await readFile('prisma/migrations/20261204120000_v063_activity_email_delivery/migration.sql', 'utf8'));
+  }
+  await client.query(await readFile('prisma/migrations/20261204120000_v063_activity_email_delivery/migration.sql', 'utf8'));
+  if (options.seedV063History) {
     const preservedEmail = await client.query(`
       SELECT d.id,d."announcementId",d."recipientId",d."recipientEmail",d."idempotencyKey",d.status,d."providerMessageId",a."providerMessageId" AS attempt_provider,e.type
       FROM "EmailDelivery" d
