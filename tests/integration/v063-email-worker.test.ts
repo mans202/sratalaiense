@@ -2,10 +2,11 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createTestDatabase } from "../helpers/test-database";
 import { processDelivery } from "../../lib/email/worker";
+import { prisma } from "../../lib/db";
 
 let db: Awaited<ReturnType<typeof createTestDatabase>>;
 before(async () => { db = await createTestDatabase(); });
-after(async () => { await db?.close(); });
+after(async () => { await db?.close(); await prisma.$disconnect(); });
 
 async function createTrainingNotice(id: string, userId: string, guardian: boolean) {
   const notificationId = "worker-notice-" + id;
