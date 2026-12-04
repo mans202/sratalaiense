@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createTestDatabase } from "../helpers/test-database";
 
 let db: Awaited<ReturnType<typeof createTestDatabase>>;
-before(async () => { db = await createTestDatabase(); });
+before(async () => { db = await createTestDatabase({ seedV063History: true }); });
 after(async () => { await db?.close(); });
 
 test("v0.63 migration preserves Announcement email delivery, attempts and webhook history", async () => {
