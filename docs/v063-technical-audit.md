@@ -55,7 +55,7 @@ Esta auditoria não altera produção nem executa migrações.
 
 ## 4. Decisões técnicas necessárias antes da implementação
 
-1. **Contexto de destinatário:** preferir um modelo normalizado de contexto de destinatário ou campos explícitos que permitam distinguir GUARDIAN (com um ou mais athleteIds) de COACH (teamId). Não confiar apenas em clubId.
+1. **Contexto de destinatário:** persistir campos explícitos para Guardian (um ou mais athleteIds) e Coach (teamId). Os quatro emissores existentes não resolvem Staff; não aumentar a audiência sem nova regra de produto e autorização. Não confiar apenas em clubId.
 2. **Atomicidade:** refatorar `emitTeamActivityNotification` para criar a ActivityNotification e o registo EmailDelivery na mesma transação quando opt-in e envio permitido; falha de email nunca pode cancelar a notificação interna. A forma mais segura é gravar a outbox transacionalmente, sem depender de queue publish para persistência.
 3. **Duas origens:** `EmailDelivery` deve ter `announcementId?` e `activityNotificationId?`, exatamente uma origem; migrar a unique atual para constraints/índices parciais por origem/destinatário, preservando todos os registos Announcement.
 4. **Preferência:** opt-in individual com default false; não fazer backfill para true. Opt-out cancela PENDING/RETRY, não altera ACCEPTED/DELIVERED.
