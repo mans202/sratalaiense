@@ -174,3 +174,56 @@ test("activity email worker remains fail-closed when the activity feature flag i
     await db.prisma.user.update({ where: { id: "test-coach" }, data: { activityEmailEnabled: oldPreference.activityEmailEnabled } });
   }
 });
+
+
+test("activity email worker cancels a coach delivery when CoachAssignment was revoked before send", async () => {
+  const oldEnabled = process.env.EMAIL_DELIVERY_ENABLED;
+  const oldActivityEnabled = process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED;
+  const oldPreference = await db.prisma.user.findUniqueOrThrow({ where: { id: "test-coach" }, select: { activityEmailEnabled: true } });
+  try {
+    await db.prisma.user.update({ where: { id: "test-coach" }, data: { activityEmailEnabled: true } });
+    await db.prisma.trainingSession.create({
+      data: { id: "worker-training-revoked-coach", teamId: "team-a", startsAt: new Date("2026-12-08T10:00:00Z"), durationMinutes: 90 },
+    });
+    await db.prisma.activityNotification.create({
+      data: {
+        id: "worker-notice-revoked-coach", userId: "test-coach", eventKey: "worker-event-revoked-coach",
+        type: "TRAINING_CHANGED", title: "Treino alterado", body: "Consulta o calendário.", href: "/treinos",
+        sourceType: "TRAINING", sourceId: "worker-training-revoked-coach", teamId: "team-a",
+        guardianAthleteIds: [], coachAssignmentTeamId: "team-a", recipientContextVersion: 1,
+      },
+    });
+    await db.prisma.emailDelivery.create({
+      data: {
+        id: "worker-email-revoked-coach", activityNotificationId: "worker-notice-revoked-coach", recipientId: "test-coach",
+        recipientEmail: "coach@example.invalid", subject: "Treino alterado", body: "Consulta o calendário.",
+        htmlBody: "<p>Consulta o calendário.</p>", textBody: "Consulta o calendário.",
+        idempotencyKey: "worker-key-revoked-coach",
+      },
+    });
+    // Revoke the concrete team assignment after the notification/outbox exists but before processing.
+    await db.prisma.coachAssignment.delete({ where: { userId_teamId: { userId: "test-coach", teamId: "team-a" } } });
+    process.env.EMAIL_DELIVERY_ENABLED = "true";
+    process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = "true";
+    let sent = 0;
+    await processDelivery("worker-email-revoked-coach", async () => {
+      sent += 1;
+      return { provider: "mock", messageId: "must-not-send" };
+    });
+    const result = await db.prisma.emailDelivery.findUniqueOrThrow({ where: { id: "worker-email-revoked-coach" } });
+    assert.equal(sent, 0);
+    assert.equal(result.status, "CANCELLED");
+    assert.equal(result.lastErrorCode, "ACTIVITY_RECIPIENT_NOT_AUTHORIZED");
+  } finally {
+    await db.prisma.coachAssignment.upsert({
+      where: { userId_teamId: { userId: "test-coach", teamId: "team-a" } },
+      create: { userId: "test-coach", teamId: "team-a" },
+      update: {},
+    });
+    if (oldEnabled === undefined) delete process.env.EMAIL_DELIVERY_ENABLED;
+    else process.env.EMAIL_DELIVERY_ENABLED = oldEnabled;
+    if (oldActivityEnabled === undefined) delete process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED;
+    else process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = oldActivityEnabled;
+    await db.prisma.user.update({ where: { id: "test-coach" }, data: { activityEmailEnabled: oldPreference.activityEmailEnabled } });
+  }
+});
