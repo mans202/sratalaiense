@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { currentUser } from "../../../../../lib/session";
-import { prisma } from "../../../../../lib/db";
-import { NoticeError } from "../../../../../lib/announcement-policy";
-import { mutationGuard, noticeFailure } from "../../../../../lib/notice-http";
+import { currentUser } from "../../../../lib/session";
+import { prisma } from "../../../../lib/db";
+import { NoticeError } from "../../../../lib/announcement-policy";
+import { mutationGuard, noticeFailure } from "../../../../lib/notice-http";
 
 export async function GET() {
   try {
