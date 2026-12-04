@@ -1,3 +1,4 @@
+BEGIN;
 -- v0.63: extend the existing email outbox to activity notifications.
 -- Existing Announcement deliveries and all delivery history are retained.
 ALTER TABLE "User"
@@ -66,3 +67,5 @@ CREATE INDEX "ActivityNotification_teamId_createdAt_idx"
 
 -- Existing ActivityNotification rows deliberately receive no email deliveries.
 -- activityEmailEnabled defaults to FALSE for every existing and future user.
+
+COMMIT;
