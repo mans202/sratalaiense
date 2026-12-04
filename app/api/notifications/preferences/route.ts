@@ -3,6 +3,7 @@ import { currentUser } from "../../../../lib/session";
 import { prisma } from "../../../../lib/db";
 import { NoticeError } from "../../../../lib/announcement-policy";
 import { mutationGuard, noticeFailure } from "../../../../lib/notice-http";
+import { setActivityEmailPreference } from "../../../../lib/activity-email-preferences";
 
 export async function GET() {
   try {
@@ -31,30 +32,12 @@ export async function PATCH(req: NextRequest) {
     if (!body || typeof body.activityEmailEnabled !== "boolean")
       throw new NoticeError("Preferência inválida.", 400);
 
-    const updated = await prisma.$transaction(async (tx) => {
-      const account = await tx.user.updateMany({
-        where: { id: user.id, isActive: true },
-        data: { activityEmailEnabled: body.activityEmailEnabled },
-      });
-      if (!account.count) throw new NoticeError("Conta não encontrada.", 404);
-      let cancelled = 0;
-      if (!body.activityEmailEnabled) {
-        const result = await tx.emailDelivery.updateMany({
-          where: {
-            recipientId: user.id,
-            activityNotificationId: { not: null },
-            status: { in: ["PENDING", "RETRY"] },
-          },
-          data: {
-            status: "CANCELLED",
-            leaseToken: null,
-            leaseUntil: null,
-            lastErrorCode: "RECIPIENT_OPTED_OUT",
-          },
-        });
-        cancelled = result.count;
-      }
-      return { activityEmailEnabled: body.activityEmailEnabled, cancelled };
+    const updated = await prisma.$transaction((tx) =>
+      setActivityEmailPreference(tx, user.id, body.activityEmailEnabled),
+    ).catch((error: unknown) => {
+      if (error instanceof Error && error.message === "ACCOUNT_NOT_FOUND")
+        throw new NoticeError("Conta não encontrada.", 404);
+      throw error;
     });
     return NextResponse.json(updated, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
