@@ -45,7 +45,7 @@ async function activityRecipientAuthorized(job: {
     where: { id: job.recipientId, email: job.recipientEmail, isActive: true, activityEmailEnabled: true },
     select: { id: true },
   });
-  if (!user || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(job.recipientEmail)) return false;
+  if (!user || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(job.recipientEmail)) return false;
 
   const team = await prisma.team.findFirst({
     where: { id: notice.teamId, ...(notice.clubId ? { clubId: notice.clubId } : {}) },
