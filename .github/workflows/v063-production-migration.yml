@@ -235,10 +235,37 @@ jobs:
           const pending=dirs.filter(name=>!applied.includes(name));
           if(pending.length!==1||pending[0]!==target) throw new Error('Unexpected production pending migrations: '+pending.join(', '));
           JS
+      - name: Snapshot historical notification data before migration
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 <<'SQL' > evidence/historical-before.txt
+          SELECT 'Announcement|' || count(*) || '|' || md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' ORDER BY t.id), '')) FROM "Announcement" t;
+          SELECT 'Notification|' || count(*) || '|' || md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' ORDER BY t.id), '')) FROM "Notification" t;
+          SELECT 'ActivityNotification|' || count(*) || '|' || md5(coalesce(string_agg(md5((to_jsonb(t) - ARRAY['sourceType','sourceId','teamId','guardianAthleteIds','coachAssignmentTeamId','recipientContextVersion']::text[])::text), '' ORDER BY t.id), '')) FROM "ActivityNotification" t;
+          SELECT 'EmailDelivery|' || count(*) || '|' || md5(coalesce(string_agg(md5((to_jsonb(t) - 'activityNotificationId')::text), '' ORDER BY t.id), '')) FROM "EmailDelivery" t;
+          SQL
+          cat evidence/historical-before.txt
       - name: Apply only the reviewed additive v0.63 migration
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: npx prisma migrate deploy
+      - name: Verify historical notification data unchanged after migration
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 <<'SQL' > evidence/historical-after.txt
+          SELECT 'Announcement|' || count(*) || '|' || md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' ORDER BY t.id), '')) FROM "Announcement" t;
+          SELECT 'Notification|' || count(*) || '|' || md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' ORDER BY t.id), '')) FROM "Notification" t;
+          SELECT 'ActivityNotification|' || count(*) || '|' || md5(coalesce(string_agg(md5((to_jsonb(t) - ARRAY['sourceType','sourceId','teamId','guardianAthleteIds','coachAssignmentTeamId','recipientContextVersion']::text[])::text), '' ORDER BY t.id), '')) FROM "ActivityNotification" t;
+          SELECT 'EmailDelivery|' || count(*) || '|' || md5(coalesce(string_agg(md5((to_jsonb(t) - 'activityNotificationId')::text), '' ORDER BY t.id), '')) FROM "EmailDelivery" t;
+          SQL
+          diff -u evidence/historical-before.txt evidence/historical-after.txt
+          echo "Historical Announcement, Notification, ActivityNotification and EmailDelivery records preserved: PASS"
       - name: Verify production migration and safe defaults
         shell: bash
         env:
