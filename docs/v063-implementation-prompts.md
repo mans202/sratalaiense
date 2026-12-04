@@ -46,7 +46,7 @@ Requisitos:
 - ActivityNotification recebe apenas o contexto mínimo necessário para revalidar destinatário no worker.
 - Não criar entregas retroativas para ActivityNotification existentes.
 - Constraints CHECK para exatamente uma origem e índices para dispatch/retry.
-- Sem DROP, truncate, reset, backfill de opt-in ou alteração destrutiva.
+- Sem DROP de tabelas/colunas, truncate, reset, backfill de opt-in ou eliminação de dados. É permitido apenas tornar `EmailDelivery.announcementId` nullable (`DROP NOT NULL`) para suportar a segunda origem, mantendo intactos todos os registos e o índice único Announcement existente.
 - Criar teste de migração/integração que prove preservação de Announcement, Notification, ActivityNotification e EmailDelivery.
 - Atualizar Prisma Client e validar migrations em PostgreSQL isolado.
 
