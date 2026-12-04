@@ -170,7 +170,10 @@ jobs:
           backup_epoch="$(date -u -d "$(sed -n 's/^Backup UTC: //p' evidence/RESTORE_VERIFIED.txt)" +%s)"
           now_epoch="$(date -u +%s)"
           age="$((now_epoch-backup_epoch))"
-          test "$age" -ge 0 && test "$age" -le 3600 || { echo "::error::Fresh backup is older than 60 minutes; rerun the workflow"; exit 1; }
+          if (( age < 0 || age > 3600 )); then
+            echo "::error::Fresh backup is older than 60 minutes; rerun the workflow"
+            exit 1
+          fi
           echo "Fresh, restorable backup artifact verified (age: ${age}s): PASS"
       - name: Set up Node.js 24
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
