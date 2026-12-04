@@ -40,10 +40,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - name: Set up Node.js 24
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24'
       - name: Validate exact merged PR #220 release SHA
         shell: bash
         env:
@@ -169,6 +165,10 @@ jobs:
           age="$((now_epoch-backup_epoch))"
           test "$age" -ge 0 && test "$age" -le 3600 || { echo "::error::Fresh backup is older than 60 minutes; rerun the workflow"; exit 1; }
           echo "Fresh, restorable backup artifact verified (age: ${age}s): PASS"
+      - name: Set up Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
       - name: Validate exact merged PR #220 release SHA
         shell: bash
         env:
