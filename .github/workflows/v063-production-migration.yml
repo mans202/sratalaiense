@@ -99,7 +99,7 @@ jobs:
           pg_restore --list "$work/decrypted.dump" | awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work/restore.list"
           pg_restore --exit-on-error --single-transaction --no-owner --no-acl --use-list="$work/restore.list" --dbname="$restore_url" "$work/decrypted.dump"
           printf 'Release SHA: %s\nBackup UTC: %s\nProduction source identity: postgres|7698338815555760159\nAES-256 encryption, byte-for-byte decryption and isolated PostgreSQL 17 restore: PASS\n' "$RELEASE_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > evidence/RESTORE_VERIFIED.txt
-          sha256sum evidence/newgame-v063-production-backup.dump.gpg > evidence/SHA256SUMS
+          (cd evidence && sha256sum newgame-v063-production-backup.dump.gpg > SHA256SUMS)
       - name: Verify and rehearse the only pending v0.63 migration on the isolated copy
         shell: bash
         env:
