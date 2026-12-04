@@ -176,6 +176,10 @@ export async function processDelivery(
       }),
     ]);
   };
+  if (job.activityNotification && process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED !== "true") {
+    await finish("CANCELLED", { lastErrorCode: "ACTIVITY_EMAIL_DELIVERY_DISABLED" });
+    return;
+  }
   if (job.announcement) {
     if (multiClubEnabled()) {
       const clubId = job.announcement.clubId;
