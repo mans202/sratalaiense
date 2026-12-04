@@ -36,7 +36,7 @@ Não criar uma segunda fila, segundo worker, nem outro sistema de templates ou t
 - Tornar a relação a Announcement opcional e adicionar relação opcional à ActivityNotification; cada entrega tem exatamente uma origem.
 - Adicionar chave única por origem/destinatário e manter `idempotencyKey` globalmente única.
 - Adicionar preferências de email de atividade por utilizador, com default `false`.
-- Persistir contexto mínimo de destinatário na ActivityNotification (equipa, atleta quando aplicável e tipo de relação: GUARDIAN/COACH/STAFF) para revalidar a autorização no momento do envio.
+- Persistir contexto mínimo de destinatário na ActivityNotification: equipa, sourceType/sourceId, lista de athleteIds para Guardian e equipa de CoachAssignment para Coach. Os quatro emissores atuais só resolvem Guardians e Coaches; não alargar a audiência a Staff nesta release.
 - Migração exclusivamente aditiva: sem apagar/reescrever entregas antigas; sem backfill de emails para notificações anteriores à release.
 - Ensaiar a migração numa cópia isolada da base de dados de produção e provar preservação de Announcement, Notification, ActivityNotification e EmailDelivery existentes.
 
@@ -44,7 +44,7 @@ Não criar uma segunda fila, segundo worker, nem outro sistema de templates ou t
 
 - Guardian: revalidar a ligação GuardianLink ao atleta concreto no momento do envio; nunca incluir dados de outro atleta, notas internas ou conteúdo privado.
 - Coach: revalidar CoachAssignment à equipa concreta no momento do envio.
-- Staff: revalidar associação ativa ao clube e autorização para a área relacionada.
+- Staff: não é destinatário dos quatro eventos atuais; não criar entregas para Staff sem um emissor e uma regra de autorização explícitos.
 - Revalidar utilizador ativo, email válido, clube ativo e preferência ativa imediatamente antes do envio.
 - Não confiar em IDs, destinatários, email ou preferências enviados pelo browser.
 - Desativar/cancelar entregas pendentes se a preferência for desligada ou se a relação de acesso deixar de existir.
@@ -67,7 +67,7 @@ Não criar uma segunda fila, segundo worker, nem outro sistema de templates ou t
 4. Reprocessar eventos, filas ou webhooks não duplica entregas nem envios.
 5. Falhas temporárias respeitam backoff; falhas permanentes não entram em retry infinito.
 6. Um lease SMTP ambíguo nunca provoca reenvio cego.
-7. Guardian, Coach e Staff são revalidados com relações atuais e limites do clube.
+7. Guardian e Coach (destinatários atuais) são revalidados com relações atuais e limites do clube; Staff não é acrescentado como novo destinatário.
 8. Alterar a relação, desativar utilizador/clube ou retirar preferência cancela o envio pendente.
 9. Templates não expõem observações privadas, notas internas ou dados de terceiros.
 10. Links só apontam para o domínio oficial e o destino revalida autorização.
