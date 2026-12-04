@@ -173,30 +173,48 @@ export async function emitTeamActivityNotification(
       !notification.teamId ||
       (!notification.guardianAthleteIds.length && !notification.coachAssignmentTeamId)
     ) continue;
-    const content = institutionalEmail({
-      title: copy.subject,
-      body: copy.body,
-      recipientName: notification.user.name,
-      action: { label: copy.action, url: actionUrl },
-      footer: "Recebeste esta mensagem porque ativaste os emails de notificações desportivas. A notificação completa está disponível na plataforma após iniciares sessão.",
-    });
-    const created = await tx.emailDelivery.createManyAndReturn({
-      data: [{
-        activityNotificationId: notification.id,
-        recipientId: notification.userId,
-        recipientEmail: notification.user.email,
-        recipientName: notification.user.name,
-        subject: copy.subject,
+    let content: { html: string; text: string };
+    try {
+      content = institutionalEmail({
+        title: copy.subject,
         body: copy.body,
-        htmlBody: content.html,
-        textBody: content.text,
-        idempotencyKey: "activity/" + notification.id + "/" + notification.userId,
-      }],
-      skipDuplicates: true,
-      select: { id: true },
-    });
-    emailQueued += created.length;
-    emailDeliveryIds.push(...created.map((row) => row.id));
+        recipientName: notification.user.name,
+        action: { label: copy.action, url: actionUrl },
+        footer: "Recebeste esta mensagem porque ativaste os emails de notificações desportivas. A notificação completa está disponível na plataforma após iniciares sessão.",
+      });
+    } catch {
+      // A template/configuration problem must never roll back the in-app notice.
+      console.error("[activity-email] template_skipped", { category: "template_configuration" });
+      continue;
+    }
+
+    // Isolate each optional outbox insert. If email persistence fails, roll back
+    // only this savepoint and keep the in-app ActivityNotification transaction.
+    await tx.$executeRawUnsafe("SAVEPOINT activity_email_outbox");
+    try {
+      const created = await tx.emailDelivery.createManyAndReturn({
+        data: [{
+          activityNotificationId: notification.id,
+          recipientId: notification.userId,
+          recipientEmail: notification.user.email,
+          recipientName: notification.user.name,
+          subject: copy.subject,
+          body: copy.body,
+          htmlBody: content.html,
+          textBody: content.text,
+          idempotencyKey: "activity/" + notification.id + "/" + notification.userId,
+        }],
+        skipDuplicates: true,
+        select: { id: true },
+      });
+      await tx.$executeRawUnsafe("RELEASE SAVEPOINT activity_email_outbox");
+      emailQueued += created.length;
+      emailDeliveryIds.push(...created.map((row) => row.id));
+    } catch {
+      await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT activity_email_outbox");
+      await tx.$executeRawUnsafe("RELEASE SAVEPOINT activity_email_outbox");
+      console.error("[activity-email] outbox_insert_skipped", { category: "outbox_persistence" });
+    }
   }
   return { count: inserted.length, emailQueued, emailDeliveryIds };
 }
