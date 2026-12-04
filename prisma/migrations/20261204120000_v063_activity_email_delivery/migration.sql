@@ -19,6 +19,12 @@ ALTER TABLE "ActivityNotification"
     ("recipientContextVersion" = 1
       AND "sourceType" IS NOT NULL
       AND "sourceType" IN ('MATCH', 'TRAINING', 'EVALUATION')
+      AND (
+        ("type" = 'CALLUP_PUBLISHED' AND "sourceType" = 'MATCH')
+        OR ("type" = 'EVALUATION_PUBLISHED' AND "sourceType" = 'EVALUATION')
+        OR ("type" = 'MATCH_CHANGED' AND "sourceType" = 'MATCH')
+        OR ("type" = 'TRAINING_CHANGED' AND "sourceType" = 'TRAINING')
+      )
       AND "sourceId" IS NOT NULL
       AND "teamId" IS NOT NULL
       AND ("coachAssignmentTeamId" IS NULL OR "coachAssignmentTeamId" = "teamId")
