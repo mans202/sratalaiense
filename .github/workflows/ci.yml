@@ -3,7 +3,7 @@ name: CI — focused release verification
 on:
   workflow_dispatch:
   push:
-    branches: [main, "stabilization/**", "feat/v0.20-**"]
+    branches: [main, "stabilization/**", "feat/v0.20-**", "feat/v063-activity-email-delivery"]
     paths:
       - 'app/**'
       - 'components/**'
@@ -16,6 +16,7 @@ on:
       - 'next.config.*'
       - 'playwright.config.*'
       - 'tsconfig.json'
+      - '.github/workflows/ci.yml'
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
