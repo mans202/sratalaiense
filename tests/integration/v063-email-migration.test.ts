@@ -51,6 +51,24 @@ test("v0.63 source and recipient-context constraints reject ambiguous outbox row
   const count = await db.client.query('SELECT count(*)::int AS count FROM "EmailDelivery" WHERE "activityNotificationId"=$1', ["activity-for-context-test"]);
   assert.equal(count.rows[0].count, 1);
 
+  // The original Announcement uniqueness remains, and ActivityNotification has its own key.
+  await assert.rejects(
+    db.client.query(`
+      INSERT INTO "EmailDelivery"
+        ("id","announcementId","recipientId","recipientEmail","subject","body","htmlBody","textBody","idempotencyKey","createdAt","updatedAt")
+      VALUES ('duplicate-announcement-email','legacy-notice','test-admin','admin@example.invalid','Duplicado','x','<p>x</p>','x','duplicate-announcement-key',NOW(),NOW())
+    `),
+    (error: unknown) => !!error && typeof error === "object" && "code" in error && String(error.code) === "23505",
+  );
+  await assert.rejects(
+    db.client.query(`
+      INSERT INTO "EmailDelivery"
+        ("id","activityNotificationId","recipientId","recipientEmail","subject","body","htmlBody","textBody","idempotencyKey","createdAt","updatedAt")
+      VALUES ('duplicate-activity-email','activity-for-context-test','test-guardian','guardian@example.invalid','Duplicado','x','<p>x</p>','x','duplicate-activity-key',NOW(),NOW())
+    `),
+    (error: unknown) => !!error && typeof error === "object" && "code" in error && String(error.code) === "23505",
+  );
+
   await assert.rejects(
     db.client.query(`
       INSERT INTO "EmailDelivery"
