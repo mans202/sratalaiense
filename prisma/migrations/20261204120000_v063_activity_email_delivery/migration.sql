@@ -27,6 +27,7 @@ ALTER TABLE "ActivityNotification"
 
 ALTER TABLE "EmailDelivery"
   ALTER COLUMN "announcementId" DROP NOT NULL,
+  ALTER COLUMN "announcementVersion" SET DEFAULT 1,
   ADD COLUMN "activityNotificationId" TEXT;
 
 ALTER TABLE "EmailDelivery"
