@@ -4,12 +4,13 @@ import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
+import { canAccessSportsAdministration } from '../../../../lib/sports-admin-access';
 import { validatePlanningCycle, type PlanningCycleKind } from '../../../../lib/sports-planning';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 async function scope() {
   const session = await sessionContext();
-  if (!session || session.impersonator || !session.user.isActive) return null;
+  if (!session || session.impersonator || !session.user.isActive || !canAccessSportsAdministration(session.user.role)) return null;
   if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null as string | null, role: 'SUPER_ADMIN', userId: session.user.id };
   const membership = await currentClubScope(session.user.id);
   if (!membership) return null;
