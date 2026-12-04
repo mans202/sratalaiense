@@ -96,12 +96,10 @@ test("deliverMail fails closed without explicit enablement, including production
 });
 
 
-test("production email action origins are restricted to official New Game domains", async () => {
+test("activity email action origins are restricted to official New Game domains", async () => {
   const { activityAppOrigin } = await import("../lib/email/template");
-  const env = process.env as unknown as Record<string, string | undefined>;
-  const original = { nodeEnv: env.NODE_ENV, appUrl: process.env.APP_URL };
+  const original = process.env.APP_URL;
   try {
-    env.NODE_ENV = "production";
     process.env.APP_URL = "https://www.newgameacademy.app";
     assert.equal(activityAppOrigin(), "https://www.newgameacademy.app");
     process.env.APP_URL = "https://newgameacademy.app";
@@ -109,9 +107,7 @@ test("production email action origins are restricted to official New Game domain
     process.env.APP_URL = "https://sratalaiense.vercel.app";
     assert.throws(() => activityAppOrigin(), /Unapproved activity email application origin/);
   } finally {
-    if (original.nodeEnv === undefined) delete env.NODE_ENV;
-    else env.NODE_ENV = original.nodeEnv;
-    if (original.appUrl === undefined) delete process.env.APP_URL;
-    else process.env.APP_URL = original.appUrl;
+    if (original === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = original;
   }
 });
