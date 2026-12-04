@@ -1,6 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
 import {emitTeamActivityNotification} from '../../../lib/activity-notifications';
+import {enqueueActivityDeliveryMail} from '../../../lib/email/queue';
 import {sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
 import {canPerformClubAction} from '../../../lib/club-permissions';
@@ -119,10 +120,11 @@ export async function PATCH(req:NextRequest){
   old.startsAt.getTime() !== data.startsAt.getTime() ||
   old.location !== data.location ||
   old.status !== data.status;
+ const activityDeliveryIds: string[] = [];
  const session=await prisma.$transaction(async tx=>{
   const saved=await tx.trainingSession.update({where:{id},data});
   if(relevantChange){
-   await emitTeamActivityNotification(tx,{
+   const emitted=await emitTeamActivityNotification(tx,{
     clubId:old.clubId,
     teamId:old.teamId,
     sourceType:'TRAINING',
@@ -134,9 +136,11 @@ export async function PATCH(req:NextRequest){
     href:'/treinos',
     includeCoaches:true,
    });
+   activityDeliveryIds.push(...emitted.emailDeliveryIds);
   }
   return saved;
  });
+ await Promise.all(activityDeliveryIds.map(enqueueActivityDeliveryMail));
  return NextResponse.json({session});
  }catch(e){return mutationError(e)}
 }
