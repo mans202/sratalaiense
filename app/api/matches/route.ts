@@ -198,6 +198,8 @@ export async function PATCH(req:NextRequest){
        clubId:team.clubId,
        teamId:old.teamId,
        athleteId,
+       sourceType:'MATCH',
+       sourceId:id,
        eventKey:'match-callup:'+id+':'+athleteId+':'+old.updatedAt.getTime(),
        type:'CALLUP_PUBLISHED',
        title:'Nova convocatória',
@@ -307,6 +309,8 @@ export async function PATCH(req:NextRequest){
     await emitTeamActivityNotification(tx,{
      clubId:team.clubId,
      teamId:old.teamId,
+     sourceType:'MATCH',
+     sourceId:id,
      eventKey:'match-changed:'+id+':'+old.updatedAt.getTime(),
      type:'MATCH_CHANGED',
      title:'Alteração num jogo',
