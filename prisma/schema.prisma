@@ -54,6 +54,7 @@ model User {
   sentAnnouncements Announcement[] @relation("AnnouncementAuthor")
   notifications Notification[]
   activityNotifications ActivityNotification[]
+  activityEmailEnabled Boolean @default(false)
   financeRecordedPayments FinancePayment[] @relation("FinancePaymentRecorder")
   submittedFinancePayments FinancePayment[] @relation("FinancePaymentSubmitter")
   validatedFinancePayments FinancePayment[] @relation("FinancePaymentValidator")
@@ -508,6 +509,12 @@ model ActivityNotification {
   body String @db.VarChar(500)
   href String @db.VarChar(300)
   readAt DateTime?
+  sourceType String? @db.VarChar(24)
+  sourceId String? @db.VarChar(100)
+  teamId String? @db.VarChar(100)
+  guardianAthleteIds String[] @default([])
+  coachAssignmentTeamId String? @db.VarChar(100)
+  deliveries EmailDelivery[]
   createdAt DateTime @default(now())
   @@unique([userId, eventKey])
   @@index([userId, readAt, createdAt])
@@ -549,8 +556,10 @@ model AnnouncementRevision {
 
 model EmailDelivery {
   id String @id @default(cuid())
-  announcementId String
-  announcement Announcement @relation(fields:[announcementId],references:[id])
+  announcementId String?
+  announcement Announcement? @relation(fields:[announcementId],references:[id])
+  activityNotificationId String?
+  activityNotification ActivityNotification? @relation(fields:[activityNotificationId],references:[id])
   recipientId String
   recipientEmail String
   recipientName String?
@@ -558,7 +567,7 @@ model EmailDelivery {
   body String @db.Text
   htmlBody String @db.Text
   textBody String @db.Text
-  announcementVersion Int
+  announcementVersion Int @default(1)
   idempotencyKey String @unique
   status EmailDeliveryStatus @default(PENDING)
   attempts Int @default(0)
@@ -578,7 +587,8 @@ model EmailDelivery {
   updatedAt DateTime @updatedAt
   attemptLog EmailAttempt[]
   events EmailDeliveryEvent[]
-  @@unique([announcementId,recipientId])
+  @@index([announcementId,recipientId])
+  @@index([activityNotificationId,recipientId])
   @@index([status,nextAttemptAt])
   @@index([providerMessageId])
 }
