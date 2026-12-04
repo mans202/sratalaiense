@@ -560,7 +560,7 @@ model AnnouncementRevision {
 model EmailDelivery {
   id String @id @default(cuid())
   announcementId String?
-  announcement Announcement? @relation(fields:[announcementId],references:[id])
+  announcement Announcement? @relation(fields:[announcementId],references:[id],onDelete: Restrict)
   activityNotificationId String?
   activityNotification ActivityNotification? @relation(fields:[activityNotificationId],references:[id],onDelete: Restrict)
   recipientId String
