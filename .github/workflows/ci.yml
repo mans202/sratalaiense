@@ -3,7 +3,7 @@ name: CI — focused release verification
 on:
   workflow_dispatch:
   push:
-    branches: [main, "stabilization/**", "feat/v0.20-**", "feat/v063-activity-email-delivery"]
+    branches: [main, "stabilization/**", "feat/v0.20-**", "feat/v063-activity-email-delivery", "feat/v066-post-match-statistics"]
     paths:
       - 'app/**'
       - 'components/**'
