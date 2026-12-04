@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { startLocalPostgres } from "./local-postgres.mjs";
-export async function createTestDatabase() {
+export async function createTestDatabase(options: { seedV063History?: boolean } = {}) {
   const configured = process.env.SRA_TEST_DATABASE_URL;
   if (configured) {
     const url = new URL(configured);
@@ -68,31 +68,34 @@ export async function createTestDatabase() {
   await client.query(await readFile('prisma/migrations/20261202120000_v058_opponent_venues/migration.sql', 'utf8'));
   // v0.62 activity notifications are additive; retain and verify legacy notice receipts.
   await client.query(await readFile('prisma/migrations/20261203170000_v062_activity_notifications/migration.sql', 'utf8'));
-  // Seed representative pre-v0.63 activity and email history before applying the new additive migration.
-  await client.query(`
-    INSERT INTO "ActivityNotification" ("id","userId","clubId","eventKey","type","title","body","href","createdAt")
-    VALUES ('legacy-activity','test-admin',NULL,'legacy:event','MATCH_CHANGED','Jogo alterado','Conteúdo histórico','/jogos','2026-12-03T10:00:00Z');
-    INSERT INTO "EmailDelivery" ("id","announcementId","recipientId","recipientEmail","subject","body","htmlBody","textBody","announcementVersion","idempotencyKey","status","attempts","maxAttempts","provider","providerMessageId","acceptedAt","createdAt","updatedAt")
-    VALUES ('legacy-email','legacy-notice','test-admin','admin@example.invalid','Aviso anterior','Histórico','<p>Histórico</p>','Histórico',1,'legacy-email-key','ACCEPTED',1,5,'resend','legacy-provider-id','2026-10-22T10:00:00Z','2026-10-22T09:00:00Z','2026-10-22T10:00:00Z');
-    INSERT INTO "EmailAttempt" ("id","deliveryId","number","idempotencyKey","outcome","providerMessageId","startedAt","finishedAt")
-    VALUES ('legacy-email-attempt','legacy-email',1,'legacy-email-key','ACCEPTED','legacy-provider-id','2026-10-22T09:00:00Z','2026-10-22T10:00:00Z');
-    INSERT INTO "EmailDeliveryEvent" ("id","deliveryId","type","occurredAt","receivedAt")
-    VALUES ('legacy-email-event','legacy-email','email.delivered','2026-10-22T10:00:00Z','2026-10-22T10:01:00Z');
-  `);
-  await client.query(await readFile('prisma/migrations/20261204120000_v063_activity_email_delivery/migration.sql', 'utf8'));
-  const preservedEmail = await client.query(`
-    SELECT d.id,d."announcementId",d."recipientId",d."recipientEmail",d."idempotencyKey",d.status,d."providerMessageId",a."providerMessageId" AS attempt_provider,e.type
-    FROM "EmailDelivery" d
-    JOIN "EmailAttempt" a ON a."deliveryId"=d.id
-    JOIN "EmailDeliveryEvent" e ON e."deliveryId"=d.id
-    WHERE d.id='legacy-email'
-  `);
-  if (preservedEmail.rows.length !== 1 || preservedEmail.rows[0].status !== 'ACCEPTED' || preservedEmail.rows[0].attempt_provider !== 'legacy-provider-id' || preservedEmail.rows[0].type !== 'email.delivered') {
-    throw new Error("v0.63 migration did not preserve legacy email delivery history");
-  }
-  const oldActivity = await client.query('SELECT id,"recipientContextVersion","sourceType" FROM "ActivityNotification" WHERE id=\'legacy-activity\'');
-  if (oldActivity.rows.length !== 1 || oldActivity.rows[0].recipientContextVersion !== 0 || oldActivity.rows[0].sourceType !== null) {
-    throw new Error("v0.63 migration must not backfill old activity context or queue retroactive email");
+  if (options.seedV063History) {
+    // Seed representative pre-v0.63 activity and email history before applying the new additive migration.
+    await client.query(`
+      INSERT INTO "ActivityNotification" ("id","userId","clubId","eventKey","type","title","body","href","createdAt")
+      VALUES ('legacy-activity','test-admin',NULL,'legacy:event','MATCH_CHANGED','Jogo alterado','Conteúdo histórico','/jogos','2026-12-03T10:00:00Z');
+      INSERT INTO "EmailDelivery" ("id","announcementId","recipientId","recipientEmail","subject","body","htmlBody","textBody","announcementVersion","idempotencyKey","status","attempts","maxAttempts","provider","providerMessageId","acceptedAt","createdAt","updatedAt")
+      VALUES ('legacy-email','legacy-notice','test-admin','admin@example.invalid','Aviso anterior','Histórico','<p>Histórico</p>','Histórico',1,'legacy-email-key','ACCEPTED',1,5,'resend','legacy-provider-id','2026-10-22T10:00:00Z','2026-10-22T09:00:00Z','2026-10-22T10:00:00Z');
+      INSERT INTO "EmailAttempt" ("id","deliveryId","number","idempotencyKey","outcome","providerMessageId","startedAt","finishedAt")
+      VALUES ('legacy-email-attempt','legacy-email',1,'legacy-email-key','ACCEPTED','legacy-provider-id','2026-10-22T09:00:00Z','2026-10-22T10:00:00Z');
+      INSERT INTO "EmailDeliveryEvent" ("id","deliveryId","type","occurredAt","receivedAt")
+      VALUES ('legacy-email-event','legacy-email','email.delivered','2026-10-22T10:00:00Z','2026-10-22T10:01:00Z');
+    `);
+    await client.query(await readFile('prisma/migrations/20261204120000_v063_activity_email_delivery/migration.sql', 'utf8'));
+    const preservedEmail = await client.query(`
+      SELECT d.id,d."announcementId",d."recipientId",d."recipientEmail",d."idempotencyKey",d.status,d."providerMessageId",a."providerMessageId" AS attempt_provider,e.type
+      FROM "EmailDelivery" d
+      JOIN "EmailAttempt" a ON a."deliveryId"=d.id
+      JOIN "EmailDeliveryEvent" e ON e."deliveryId"=d.id
+      WHERE d.id='legacy-email'
+    `);
+    if (preservedEmail.rows.length !== 1 || preservedEmail.rows[0].status !== 'ACCEPTED' || preservedEmail.rows[0].attempt_provider !== 'legacy-provider-id' || preservedEmail.rows[0].type !== 'email.delivered') {
+      throw new Error("v0.63 migration did not preserve legacy email delivery history");
+    }
+    const oldActivity = await client.query('SELECT id,"recipientContextVersion","sourceType" FROM "ActivityNotification" WHERE id=\'legacy-activity\'');
+    if (oldActivity.rows.length !== 1 || oldActivity.rows[0].recipientContextVersion !== 0 || oldActivity.rows[0].sourceType !== null) {
+      throw new Error("v0.63 migration must not backfill old activity context or queue retroactive email");
+    }
+  
   }
   const preservedNotice = await client.query(
     'SELECT count(*)::int AS count FROM "Notification" WHERE id=\'legacy-notification\' AND "announcementId"=\'legacy-notice\' AND "readAt"=\'2026-10-21T12:00:00Z\'::timestamptz',
