@@ -258,7 +258,14 @@ export async function drainNoticeMail(announcementId?: string) {
   const now = new Date();
   const where = {
     ...(announcementId ? { announcementId } : {}),
-    ...(multiClubEnabled() ? { announcement: { clubId: { not: null } } } : {}),
+    ...(multiClubEnabled() ? {
+      AND: [{
+        OR: [
+          { announcement: { clubId: { not: null } } },
+          { activityNotification: { clubId: { not: null } } },
+        ],
+      }],
+    } : {}),
     OR: [
       {
         status: { in: ["PENDING", "RETRY"] as ("PENDING" | "RETRY")[] },
@@ -277,7 +284,14 @@ export async function drainNoticeMail(announcementId?: string) {
   const pending = await prisma.emailDelivery.count({
     where: {
       ...(announcementId ? { announcementId } : {}),
-      ...(multiClubEnabled() ? { announcement: { clubId: { not: null } } } : {}),
+      ...(multiClubEnabled() ? {
+        AND: [{
+          OR: [
+            { announcement: { clubId: { not: null } } },
+            { activityNotification: { clubId: { not: null } } },
+          ],
+        }],
+      } : {}),
       status: { in: ["PENDING", "RETRY", "PROCESSING"] },
     },
   });
