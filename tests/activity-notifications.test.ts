@@ -72,11 +72,13 @@ test("optional activity email outbox failure does not roll back the in-app notif
   const original = {
     enabled: process.env.EMAIL_DELIVERY_ENABLED,
     activity: process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED,
+    appUrl: process.env.APP_URL,
   };
   const savepoints: string[] = [];
   try {
     process.env.EMAIL_DELIVERY_ENABLED = "true";
     process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = "true";
+    process.env.APP_URL = "https://www.newgameacademy.app";
     const { tx } = fakeTx({
       activityNotification: {
         createManyAndReturn: async (args: any) => args.data.map((row: any) => ({ id: "created-notice", userId: row.userId })),
@@ -116,5 +118,7 @@ test("optional activity email outbox failure does not roll back the in-app notif
     else process.env.EMAIL_DELIVERY_ENABLED = original.enabled;
     if (original.activity === undefined) delete process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED;
     else process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = original.activity;
+    if (original.appUrl === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = original.appUrl;
   }
 });
