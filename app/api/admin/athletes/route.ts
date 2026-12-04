@@ -4,10 +4,11 @@ import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction, type Action } from '../../../../lib/club-permissions';
+import { canAccessSportsAdministration } from '../../../../lib/sports-admin-access';
 
 async function access(action: Action = 'VIEW') {
  const session = await sessionContext();
- if (!session || session.impersonator || !session.user.isActive) return null;
+ if (!session || session.impersonator || !session.user.isActive || !canAccessSportsAdministration(session.user.role)) return null;
  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null, canEdit: true, userId:session.user.id, role:'SUPER_ADMIN' };
  const scope = await currentClubScope(session.user.id);
  if (!scope || !await canPerformClubAction({userId:session.user.id,clubId:scope.clubId,role:scope.role,area:'ATHLETES',action})) return null;
