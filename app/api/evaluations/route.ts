@@ -141,6 +141,8 @@ export async function PATCH(req:NextRequest) {
           clubId: evaluation.clubId,
           teamId: evaluation.teamId,
           athleteId: evaluation.athleteId,
+          sourceType: 'EVALUATION',
+          sourceId: id,
           eventKey: 'evaluation-published:' + id,
           type: 'EVALUATION_PUBLISHED',
           title: 'Nova avaliação publicada',
