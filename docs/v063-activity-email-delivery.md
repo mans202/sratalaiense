@@ -1,8 +1,8 @@
 # v0.63 — Emails de atividade
 
-Estado: planeamento técnico iniciado em `feat/v063-activity-email-delivery`.
+Estado: implementação em curso em `feat/v063-activity-email-delivery`; validação automatizada ainda pendente.
 Base: `main` em `d53428aafb2bba0b7df35d692a05f1b3e5817da2` (v0.62 publicada).
-Produção: sem alterações nesta fase.
+Produção: sem alterações nesta fase. Nenhum PR foi aberto, nenhum deployment/migração de produção foi executado e nenhuma configuração Vercel/secrets foi alterada.
 
 ## Objetivo
 
