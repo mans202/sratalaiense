@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { institutionalEmail, appOrigin } from "./email/template";
+import { institutionalEmail, activityAppOrigin } from "./email/template";
 
 export type ActivityEventType =
   | "CALLUP_PUBLISHED"
@@ -160,8 +160,10 @@ export async function emitTeamActivityNotification(
   });
   const copy = emailCopy[input.type];
   let actionUrl: string;
+  let activityOrigin: string;
   try {
-    actionUrl = new URL(input.href, appOrigin()).toString();
+    activityOrigin = activityAppOrigin();
+    actionUrl = new URL(input.href, activityOrigin).toString();
   } catch {
     console.error("[activity-email] origin_skipped", { category: "origin_configuration" });
     return { count: inserted.length, emailQueued: 0, emailDeliveryIds: [] as string[] };
@@ -188,6 +190,7 @@ export async function emitTeamActivityNotification(
         recipientName: notification.user.name,
         action: { label: copy.action, url: actionUrl },
         footer: "Recebeste esta mensagem porque ativaste os emails de notificações desportivas. A notificação completa está disponível na plataforma após iniciares sessão.",
+        origin: activityOrigin,
       });
     } catch {
       // A template/configuration problem must never roll back the in-app notice.
