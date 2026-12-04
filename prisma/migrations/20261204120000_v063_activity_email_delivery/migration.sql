@@ -45,7 +45,7 @@ ALTER TABLE "EmailDelivery"
 -- Exactly one source per delivery. Existing rows all retain announcementId.
 ALTER TABLE "EmailDelivery"
   ADD CONSTRAINT "EmailDelivery_exactly_one_source_check"
-  CHECK (("announcementId" IS NOT NULL)::int + ("activityNotificationId" IS NOT NULL)::int = 1);
+  CHECK (("announcementId" IS NOT NULL AND "activityNotificationId" IS NULL) OR ("announcementId" IS NULL AND "activityNotificationId" IS NOT NULL));
 
 -- Replace the former unconditional unique constraint with source-specific uniqueness.
 ALTER TABLE "EmailDelivery"
