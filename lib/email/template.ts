@@ -19,6 +19,11 @@ export function appOrigin() {
     url.hash
   )
     throw new Error("Invalid application origin");
+  if (
+    process.env.NODE_ENV === "production" &&
+    !["https://newgameacademy.app", "https://www.newgameacademy.app"].includes(url.origin)
+  )
+    throw new Error("Unapproved production application origin");
   return url.origin;
 }
 export type InstitutionalEmail = {
