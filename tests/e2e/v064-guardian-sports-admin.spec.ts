@@ -22,3 +22,12 @@ test('v0.64 Guardian cannot call administrative sports APIs directly', async ({ 
     expect(response.status(), endpoint).toBe(403);
   }
 });
+
+test('v0.64 Guardian navigation does not expose sports administration on desktop or mobile', async ({ page }, info) => {
+  await page.goto('/__test__/session?role=GUARDIAN');
+  await page.goto('/meus-atletas');
+  if (info.project.name === 'mobile') await page.getByRole('button', { name: 'Abrir menu' }).click();
+  const sidebar = page.locator('#sra-mobile-navigation');
+  await expect(sidebar.locator('a[href^="/admin/desporto"]')).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'Os meus atletas' })).toBeVisible();
+});
