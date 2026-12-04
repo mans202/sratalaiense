@@ -86,6 +86,7 @@ jobs:
           tests/e2e/v054-statistics-dashboard.spec.ts
           tests/e2e/v056-dashboard.spec.ts
           tests/e2e/v060-integrated-flow.spec.ts
+          tests/e2e/v063-activity-email-preferences.spec.ts
           --project=desktop --project=tablet --project=mobile --workers=1
         timeout-minutes: 15
       - name: Run athlete status, dashboard API and tenant HTTP E2E once on desktop
