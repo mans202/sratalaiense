@@ -17,7 +17,7 @@ for (const path of [
 
 test('v0.64 Guardian cannot call administrative sports APIs directly', async ({ page }) => {
   await page.goto('/__test__/session?role=GUARDIAN');
-  for (const endpoint of ['/api/admin/athletes', '/api/admin/teams', '/api/admin/assignments']) {
+  for (const endpoint of ['/api/admin/athletes', '/api/admin/teams', '/api/admin/assignments', '/api/admin/seasons', '/api/admin/game-models']) {
     const response = await page.request.get(endpoint);
     expect(response.status(), endpoint).toBe(403);
   }
