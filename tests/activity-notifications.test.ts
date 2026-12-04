@@ -122,3 +122,34 @@ test("optional activity email outbox failure does not roll back the in-app notif
     else process.env.APP_URL = original.appUrl;
   }
 });
+
+
+test("replayed activity event never creates retroactive email deliveries", async () => {
+  const original = {
+    enabled: process.env.EMAIL_DELIVERY_ENABLED,
+    activity: process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED,
+  };
+  try {
+    process.env.EMAIL_DELIVERY_ENABLED = "true";
+    process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = "true";
+    const { tx } = fakeTx({
+      activityNotification: {
+        createManyAndReturn: async () => [],
+        findMany: async () => { throw new Error("replayed event must not query or create email rows"); },
+      },
+    });
+    const result = await emitTeamActivityNotification(tx, {
+      clubId: "club-1", teamId: "team-1", sourceType: "MATCH", sourceId: "match-1",
+      eventKey: "match-1:already-created", type: "MATCH_CHANGED",
+      title: "Jogo alterado", body: "Consulta o calendário.", href: "/jogos",
+    });
+    assert.equal(result.count, 0);
+    assert.equal(result.emailQueued, 0);
+    assert.deepEqual(result.emailDeliveryIds, []);
+  } finally {
+    if (original.enabled === undefined) delete process.env.EMAIL_DELIVERY_ENABLED;
+    else process.env.EMAIL_DELIVERY_ENABLED = original.enabled;
+    if (original.activity === undefined) delete process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED;
+    else process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = original.activity;
+  }
+});
