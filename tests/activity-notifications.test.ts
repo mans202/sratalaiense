@@ -103,7 +103,7 @@ test("optional activity email outbox failure does not roll back the in-app notif
     const result = await emitTeamActivityNotification(tx, {
       clubId: "club-1", teamId: "team-1", sourceType: "MATCH", sourceId: "match-1",
       eventKey: "match-1:email-failure", type: "MATCH_CHANGED",
-      title: "Jogo alterado", body: "Consulta o calendário.", href: "/jogos",
+      title: "Jogo alterado", body: "Consulta o calendário.", href: "/jogos", includeCoaches: true,
     });
     assert.equal(result.count, 3);
     assert.equal(result.emailQueued, 0);
