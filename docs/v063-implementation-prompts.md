@@ -10,7 +10,7 @@ Documento de âmbito: `docs/v063-activity-email-delivery.md`
 - Trabalha exclusivamente na branch indicada. Não alteres `main`.
 - Antes de editar, lê o âmbito v0.63 e os ficheiros relacionados; segue os padrões existentes.
 - Não faças merge, deploy, migração em produção, alteração de secrets, nem ativação de SMTP/Resend.
-- Mantém `EMAIL_DELIVERY_ENABLED=false` em CI, Preview e produção.
+- Mantém `EMAIL_DELIVERY_ENABLED=false` em CI, Preview e produção conforme a instrução de release; adicionalmente, `ACTIVITY_EMAIL_DELIVERY_ENABLED=false` por omissão. Não alteres secrets Vercel.
 - Não envies emails reais. Usa mocks/fakes nos testes.
 - Não cries uma segunda fila, worker, template engine ou webhook.
 - Preserva integralmente o fluxo de email de Announcement e os dados históricos.
@@ -72,7 +72,7 @@ Generaliza a infraestrutura existente para duas origens (Announcement e Activity
 
 Requisitos:
 - Criação da ActivityNotification e EmailDelivery elegível na mesma transação que cria a notificação interna.
-- Só enfileirar se EMAIL_DELIVERY_ENABLED=true e preferência do destinatário ativa; a notificação interna nunca depende do email.
+- Só enfileirar se EMAIL_DELIVERY_ENABLED=true, ACTIVITY_EMAIL_DELIVERY_ENABLED=true e preferência do destinatário ativa; a notificação interna nunca depende do email.
 - Reutilizar leases, idempotencyKey, EmailAttempt, backoff, UNKNOWN e proteção contra reenvio SMTP ambíguo.
 - Revalidar imediatamente antes do envio: utilizador ativo, email válido, preferência ativa, clube ativo e relação atual (GuardianLink para o atleta específico; CoachAssignment para a equipa específica; autorização e membership para staff).
 - Não inferir autorização apenas de clubId. Não enviar a treinadores/encarregados sem a relação concreta ainda válida.
@@ -108,7 +108,7 @@ Valida:
 - E2E desktop/tablet/mobile, WCAG 2.2 AA.
 - Segurança multi-clube e isolamento de GuardianLink/CoachAssignment.
 - Preservação de emails de Announcement e de dados existentes.
-- Confirma que EMAIL_DELIVERY_ENABLED permanece false em CI/Preview/produção e que não houve envio real.
+- Confirma que EMAIL_DELIVERY_ENABLED e ACTIVITY_EMAIL_DELIVERY_ENABLED permanecem false em CI/Preview/produção e que não houve envio real.
 - Confirma que não há migração executada na produção.
 
 Corrige falhas reais, sem retries cegos. Publica relatório com comandos, resultados, skips, artefactos e limitações. Só depois abre PR em Draft para `main`; não faças merge nem deploy.
