@@ -7,7 +7,7 @@ function fakeTx(overrides: Record<string, unknown> = {}) {
   const tx = {
     team: { findFirst: async (args: unknown) => { calls.teamWhere = args; return { id: "team-1", clubId: "club-1" }; } },
     teamMembership: { findMany: async (args: unknown) => { calls.membershipWhere = args; return [{ athleteId: "athlete-1" }, { athleteId: "athlete-2" }]; } },
-    guardianLink: { findMany: async (args: unknown) => { calls.guardianWhere = args; return [{ userId: "guardian-1" }, { userId: "guardian-1" }, { userId: "guardian-2" }]; } },
+    guardianLink: { findMany: async (args: unknown) => { calls.guardianWhere = args; return [{ userId: "guardian-1", athleteId: "athlete-1" }, { userId: "guardian-1", athleteId: "athlete-2" }, { userId: "guardian-2", athleteId: "athlete-2" }]; } },
     coachAssignment: { findMany: async (args: unknown) => { calls.coachWhere = args; return [{ userId: "coach-1" }]; } },
     activityNotification: { createMany: async (args: unknown) => { calls.createMany = args; return { count: 3 }; } },
     ...overrides,
@@ -25,6 +25,12 @@ test("activity notifications resolve only active linked guardians and assigned c
   assert.equal(result.count, 3);
   assert.deepEqual((calls.createMany as any).data.map((row: any) => row.userId), ["guardian-1", "guardian-2", "coach-1"]);
   assert.equal((calls.createMany as any).skipDuplicates, true);
+  const rows = (calls.createMany as any).data;
+  assert.deepEqual(rows[0].guardianAthleteIds, ["athlete-1", "athlete-2"]);
+  assert.equal(rows[0].coachAssignmentTeamId, null);
+  assert.deepEqual(rows[2].guardianAthleteIds, []);
+  assert.equal(rows[2].coachAssignmentTeamId, "team-1");
+  assert.equal(rows[0].recipientContextVersion, 1);
   assert.deepEqual((calls.teamWhere as any).where, { id: "team-1", clubId: "club-1" });
   assert.deepEqual((calls.guardianWhere as any).where.user, { isActive: true });
   assert.deepEqual((calls.coachWhere as any).where, { teamId: "team-1", user: { isActive: true } });
