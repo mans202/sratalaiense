@@ -79,7 +79,7 @@ jobs:
           echo "PostgreSQL 17 system_identifier is stable per cluster and differs across independent clusters: PASS"
 
   backup:
-    if: ${{ github.event_name == 'workflow_dispatch' && ((github.ref == 'refs/heads/fix/v062-backup-environment-secrets' && inputs.operation == 'backup-only' && inputs.confirmation == 'BACKUP_ONLY_V062') || (github.ref == 'refs/heads/main' && inputs.operation == 'migrate' && inputs.confirmation == 'APPLY_V062_PRODUCTION')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' && ((github.ref == 'refs/heads/main' && inputs.operation == 'backup-only' && inputs.confirmation == 'BACKUP_ONLY_V062') || (github.ref == 'refs/heads/main' && inputs.operation == 'migrate' && inputs.confirmation == 'APPLY_V062_PRODUCTION')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production-backup
