@@ -514,6 +514,7 @@ model ActivityNotification {
   teamId String? @db.VarChar(100)
   guardianAthleteIds String[] @default([])
   coachAssignmentTeamId String? @db.VarChar(100)
+  recipientContextVersion Int @default(0)
   deliveries EmailDelivery[]
   createdAt DateTime @default(now())
   @@unique([userId, eventKey])
