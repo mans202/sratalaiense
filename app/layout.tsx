@@ -1,4 +1,5 @@
 import { publicAssets } from "../lib/public-assets";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import "./design-system.css";
 import GlobalNavigation from "./global-navigation";
@@ -24,6 +25,7 @@ export default function RootLayout({
 {children}
           </main>
         </div>
+        <SpeedInsights />
       </body>
     </html>
   );
