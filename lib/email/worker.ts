@@ -253,11 +253,12 @@ export async function processDelivery(
     });
   }
 }
-export async function drainNoticeMail(announcementId?: string) {
+export async function drainNoticeMail(announcementId?: string, deliveryId?: string) {
   if (process.env.EMAIL_DELIVERY_ENABLED !== "true") return { pending: false };
   const now = new Date();
   const where = {
     ...(announcementId ? { announcementId } : {}),
+    ...(deliveryId ? { id: deliveryId } : {}),
     ...(multiClubEnabled() ? {
       AND: [{
         OR: [
@@ -284,6 +285,7 @@ export async function drainNoticeMail(announcementId?: string) {
   const pending = await prisma.emailDelivery.count({
     where: {
       ...(announcementId ? { announcementId } : {}),
+      ...(deliveryId ? { id: deliveryId } : {}),
       ...(multiClubEnabled() ? {
         AND: [{
           OR: [
