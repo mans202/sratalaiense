@@ -30,7 +30,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate-only:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/ops/v062-production-migration' }}
+    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/ops/v062-production-migration' || github.ref == 'refs/heads/fix/v062-production-instance-identity') }}
     runs-on: ubuntu-24.04
     container: postgres:17-bookworm
     services:
