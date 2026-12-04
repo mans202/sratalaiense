@@ -29,7 +29,7 @@ ALTER TABLE "ActivityNotification"
       AND "sourceId" IS NOT NULL
       AND "teamId" IS NOT NULL
       AND ("coachAssignmentTeamId" IS NULL OR "coachAssignmentTeamId" = "teamId")
-      AND (cardinality("guardianAthleteIds") > 0 OR "coachAssignmentTeamId" = "teamId"))
+      AND (cardinality("guardianAthleteIds") > 0 OR ("coachAssignmentTeamId" IS NOT NULL AND "coachAssignmentTeamId" = "teamId"))
   );
 
 ALTER TABLE "EmailDelivery"
