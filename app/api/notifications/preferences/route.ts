@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { currentUser } from "../../../../lib/session";
+import { sessionContext } from "../../../../lib/session";
 import { prisma } from "../../../../lib/db";
 import { NoticeError } from "../../../../lib/announcement-policy";
 import { mutationGuard, noticeFailure } from "../../../../lib/notice-http";
@@ -7,8 +7,10 @@ import { setActivityEmailPreference } from "../../../../lib/activity-email-prefe
 
 export async function GET() {
   try {
-    const user = await currentUser();
-    if (!user) throw new NoticeError("Inicia sessão para consultar as preferências.", 401);
+    const session = await sessionContext();
+    if (!session) throw new NoticeError("Inicia sessão para consultar as preferências.", 401);
+    if (session.impersonator) throw new NoticeError("Não podes alterar preferências durante a impersonação.", 403);
+    const user = session.user;
     const record = await prisma.user.findFirst({
       where: { id: user.id, isActive: true },
       select: { activityEmailEnabled: true },
@@ -25,8 +27,10 @@ export async function GET() {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const user = await currentUser();
-    if (!user) throw new NoticeError("Inicia sessão para alterar as preferências.", 401);
+    const session = await sessionContext();
+    if (!session) throw new NoticeError("Inicia sessão para alterar as preferências.", 401);
+    if (session.impersonator) throw new NoticeError("Não podes alterar preferências durante a impersonação.", 403);
+    const user = session.user;
     mutationGuard(req);
     const body = await req.json().catch(() => null);
     if (!body || typeof body.activityEmailEnabled !== "boolean")
