@@ -137,7 +137,16 @@ jobs:
           JS
           )"
           [[ "$MERGE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not resolve the merged v0.62 commit SHA"; exit 1; }
-          git merge-base --is-ancestor "$MERGE_SHA" "$GITHUB_SHA"
+          GITHUB_SHA="$GITHUB_SHA" MERGE_SHA="$MERGE_SHA" node --input-type=module <<'JS'
+          const headers={authorization:`Bearer ${process.env.GH_TOKEN}`,accept:'application/vnd.github+json'};
+          const base='https://api.github.com/repos/mans202/sratalaiense';
+          const response=await fetch(base+'/compare/'+process.env.MERGE_SHA+'...'+process.env.GITHUB_SHA,{headers});
+          if(!response.ok) throw new Error('Unable to verify merge commit ancestry through GitHub compare API');
+          const comparison=await response.json();
+          if(!['ahead','identical'].includes(comparison.status)||comparison.merge_base_commit?.sha!==process.env.MERGE_SHA)
+            throw new Error('The merged v0.62 commit is not an ancestor of the workflow commit');
+          console.log('Verified merge commit ancestry via GitHub API');
+          JS
       - name: Download formal rehearsal evidence
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
