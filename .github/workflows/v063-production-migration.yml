@@ -36,6 +36,14 @@ jobs:
           --health-cmd "pg_isready -U restore_test -d restore_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
+      - name: Set up Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Set up Node.js 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
       - name: Validate exact merged PR #220 release SHA
         shell: bash
         env:
@@ -138,6 +146,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: production-db
+    container: postgres:17-bookworm
     steps:
       - name: Download the exact backup artifact produced by the preceding job
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
