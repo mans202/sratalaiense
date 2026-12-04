@@ -9,7 +9,7 @@ export function escapeHtml(value: string) {
   );
 }
 export function appOrigin() {
-  const url = new URL(process.env.APP_URL || "https://sratalaiense.vercel.app");
+  const url = new URL(process.env.APP_URL || "https://www.newgameacademy.app");
   if (
     url.protocol !== "https:" ||
     url.username ||
