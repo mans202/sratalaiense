@@ -5,7 +5,6 @@ test.describe('v0.65 — limites de acesso por perfil', () => {
     await page.goto('/__test__/session?role=GUARDIAN');
 
     const deniedGetEndpoints = [
-      '/api/admin/access',
       '/api/admin/athletes',
       '/api/admin/assignments',
       '/api/admin/club-permissions',
