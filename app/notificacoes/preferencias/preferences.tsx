@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 export default function NotificationPreferences() {
   const [enabled, setEnabled] = useState(false);
@@ -32,7 +32,7 @@ export default function NotificationPreferences() {
     return () => controller.abort();
   }, []);
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError("");
