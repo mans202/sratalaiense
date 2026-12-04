@@ -31,9 +31,43 @@ jobs:
   validate-only:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/ops/v062-production-migration' }}
     runs-on: ubuntu-24.04
+    container: postgres:17-bookworm
+    services:
+      identity_a:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: identity_test
+          POSTGRES_PASSWORD: identity_test_only
+          POSTGRES_DB: identity_test
+        options: >-
+          --health-cmd "pg_isready -U identity_test -d identity_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      identity_b:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: identity_test
+          POSTGRES_PASSWORD: identity_test_only
+          POSTGRES_DB: identity_test
+        options: >-
+          --health-cmd "pg_isready -U identity_test -d identity_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
-      - name: Confirm workflow syntax path is accepted without production credentials
-        run: echo "Workflow parsed by GitHub Actions; production migration job is disabled for this branch."
+      - name: Test PostgreSQL cluster identity guard against two isolated instances
+        shell: bash
+        run: |
+          set -euo pipefail
+          a_url='postgresql://identity_test:identity_test_only@identity_a:5432/identity_test'
+          b_url='postgresql://identity_test:identity_test_only@identity_b:5432/identity_test'
+          a_id="$(psql "$a_url" -XAt -v ON_ERROR_STOP=1 -c 'SELECT system_identifier::text FROM pg_control_system()')"
+          a_again="$(psql "$a_url" -XAt -v ON_ERROR_STOP=1 -c 'SELECT system_identifier::text FROM pg_control_system()')"
+          b_id="$(psql "$b_url" -XAt -v ON_ERROR_STOP=1 -c 'SELECT system_identifier::text FROM pg_control_system()')"
+          test -n "$a_id" && test -n "$b_id"
+          test "$a_id" = "$a_again"
+          if test "$a_id" = "$b_id"; then
+            echo "::error::Identity guard test failed to distinguish independent PostgreSQL clusters"
+            exit 1
+          fi
+          echo "PostgreSQL 17 system_identifier is stable per cluster and differs across independent clusters: PASS"
 
   migrate:
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V062_PRODUCTION' }}
@@ -125,12 +159,14 @@ jobs:
           ref: ${{ inputs.release_sha }}
           path: release-source
           persist-credentials: false
-      - name: Install encryption tools and validate production credentials
+      - name: Install encryption tools and verify exact production PostgreSQL cluster identity
         shell: bash
         env:
           SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
           PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
+          EXPECTED_PRODUCTION_SYSTEM_IDENTIFIER: "7698338815555760159"
+          EXPECTED_PRODUCTION_DATABASE: "postgres"
         run: |
           set -euo pipefail
           apt-get update -qq
@@ -138,10 +174,15 @@ jobs:
           test -n "$SOURCE_DATABASE_URL" || { echo "::error::SRA_BACKUP_DATABASE_URL missing"; exit 1; }
           test -n "$PRODUCTION_DATABASE_URL" || { echo "::error::PRODUCTION_DATABASE_URL missing"; exit 1; }
           test "${#BACKUP_PASSPHRASE}" -ge 32 || { echo "::error::Backup passphrase too short"; exit 1; }
-          source_database="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$SOURCE_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT current_database()')"
-          production_database="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$PRODUCTION_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c 'SELECT current_database()')"
-          test "$source_database" = "$production_database" || { echo "::error::Backup source and production migration target are different databases"; exit 1; }
-          echo "Backup source and production migration target database names match."
+          [[ "$EXPECTED_PRODUCTION_SYSTEM_IDENTIFIER" =~ ^[0-9]{10,20}$ ]] || { echo "::error::Pinned production PostgreSQL system identifier is invalid"; exit 1; }
+          identity_query="SELECT current_database() || '|' || system_identifier::text FROM pg_control_system()"
+          source_identity="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$SOURCE_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "$identity_query")"
+          production_identity="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$PRODUCTION_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "$identity_query")"
+          expected_identity="$EXPECTED_PRODUCTION_DATABASE|$EXPECTED_PRODUCTION_SYSTEM_IDENTIFIER"
+          test "$source_identity" = "$expected_identity" || { echo "::error::Backup source is not the pinned production PostgreSQL database/cluster"; exit 1; }
+          test "$production_identity" = "$expected_identity" || { echo "::error::Migration target is not the pinned production PostgreSQL database/cluster"; exit 1; }
+          test "$source_identity" = "$production_identity" || { echo "::error::Backup source and migration target PostgreSQL identities differ"; exit 1; }
+          echo "Backup source and migration target both match the independently pinned production database name and PostgreSQL system_identifier: PASS"
       - name: Create and restore a fresh encrypted production backup
         shell: bash
         env:
