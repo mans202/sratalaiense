@@ -70,7 +70,122 @@ jobs:
           fi
           echo "PostgreSQL 17 system_identifier is stable per cluster and differs across independent clusters: PASS"
 
+  backup:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V062_PRODUCTION' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: production-backup
+    container: postgres:17-bookworm
+    services:
+      restore:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: restore_test
+          POSTGRES_PASSWORD: isolated_runner_only
+          POSTGRES_DB: restore_test
+        options: >-
+          --health-cmd "pg_isready -U restore_test -d restore_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - name: Validate approved release and rehearsal before accessing backup credentials
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          REHEARSAL_RUN_ID: ${{ inputs.rehearsal_run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$REHEARSAL_RUN_ID" =~ ^[0-9]+$ ]]
+          node --input-type=module <<'JS'
+          const headers={authorization:`Bearer ${process.env.GH_TOKEN}`,accept:'application/vnd.github+json'};
+          const base='https://api.github.com/repos/mans202/sratalaiense';
+          const prResponse=await fetch(base+'/pulls/212',{headers});
+          if(!prResponse.ok) throw new Error('Unable to verify merged PR #212');
+          const pr=await prResponse.json();
+          if(!pr.merged||pr.state!=='closed'||pr.base.ref!=='main'||pr.head.sha!==process.env.RELEASE_SHA)
+            throw new Error('PR #212 is not merged at the exact reviewed v0.62 SHA');
+          const runResponse=await fetch(base+'/actions/runs/'+process.env.REHEARSAL_RUN_ID,{headers});
+          if(!runResponse.ok) throw new Error('Approved rehearsal run unavailable');
+          const run=await runResponse.json();
+          if(run.event!=='push'||run.head_branch!=='main'||run.conclusion!=='success'||
+             run.path!=='.github/workflows/v062-migration-rehearsal.yml'||
+             run.head_sha!=='496277b7272d6e676cdd7b2651ef930a5c537453')
+            throw new Error('Successful v0.62 isolated rehearsal on main is required');
+          const artifactResponse=await fetch(base+'/actions/runs/'+process.env.REHEARSAL_RUN_ID+'/artifacts',{headers});
+          if(!artifactResponse.ok) throw new Error('Rehearsal artifacts unavailable');
+          const artifacts=(await artifactResponse.json()).artifacts||[];
+          for(const name of [
+            'newgame-v062-encrypted-production-backup-'+process.env.RELEASE_SHA,
+            'newgame-v062-migration-rehearsal-evidence-'+process.env.RELEASE_SHA
+          ]) {
+            if(!artifacts.some(a=>a.name===name&&!a.expired&&a.size_in_bytes>0))
+              throw new Error('Required rehearsal artifact missing: '+name);
+          }
+          JS
+      - name: Install encryption tools and verify production backup source identity
+        shell: bash
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
+          EXPECTED_PRODUCTION_SYSTEM_IDENTIFIER: "7698338815555760159"
+          EXPECTED_PRODUCTION_DATABASE: "postgres"
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y --no-install-recommends gnupg >/dev/null
+          test -n "$SOURCE_DATABASE_URL" || { echo "::error::SRA_BACKUP_DATABASE_URL missing from production-backup environment"; exit 1; }
+          test "${#BACKUP_PASSPHRASE}" -ge 32 || { echo "::error::SRA_BACKUP_PASSPHRASE missing or too short in production-backup environment"; exit 1; }
+          identity_query="SELECT current_database() || '|' || system_identifier::text FROM pg_control_system()"
+          source_identity="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$SOURCE_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "$identity_query")"
+          expected_identity="$EXPECTED_PRODUCTION_DATABASE|$EXPECTED_PRODUCTION_SYSTEM_IDENTIFIER"
+          test "$source_identity" = "$expected_identity" || { echo "::error::Backup source is not the pinned production PostgreSQL database/cluster"; exit 1; }
+          echo "Backup source matches the independently pinned production database and PostgreSQL system_identifier: PASS"
+      - name: Create and restore a fresh encrypted production backup
+        shell: bash
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p evidence
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          restore_url='postgresql://restore_test:isolated_runner_only@restore:5432/restore_test'
+          PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' \\
+            pg_dump --dbname="$SOURCE_DATABASE_URL" --no-owner --no-acl --format=custom --file="$work/source.dump"
+          pg_restore --list "$work/source.dump" >/dev/null
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \\
+            --symmetric --cipher-algo AES256 --output evidence/newgame-v062-production-backup.dump.gpg "$work/source.dump"
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \\
+            --output "$work/decrypted.dump" --decrypt evidence/newgame-v062-production-backup.dump.gpg
+          cmp "$work/source.dump" "$work/decrypted.dump"
+          pg_restore --list "$work/decrypted.dump" | \\
+            awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work/restore.list"
+          pg_restore --exit-on-error --single-transaction --no-owner --no-acl \\
+            --use-list="$work/restore.list" --dbname="$restore_url" "$work/decrypted.dump"
+          unset SOURCE_DATABASE_URL BACKUP_PASSPHRASE
+          echo "Fresh read-only production backup, AES256 encryption, byte-for-byte decrypt and isolated restore: PASS" > evidence/RESULT.txt
+          echo "Reviewed release commit: $RELEASE_SHA" >> evidence/RESULT.txt
+          echo "Backup workflow run: $GITHUB_RUN_ID" >> evidence/RESULT.txt
+          sha256sum evidence/newgame-v062-production-backup.dump.gpg > evidence/SHA256SUMS
+      - name: Upload fresh encrypted production backup before migration
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: newgame-v062-production-backup-before-migration-${{ inputs.release_sha }}
+          path: |
+            evidence/newgame-v062-production-backup.dump.gpg
+            evidence/SHA256SUMS
+            evidence/RESULT.txt
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
+
   migrate:
+    needs: backup
     if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V062_PRODUCTION' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -171,71 +286,25 @@ jobs:
           ref: ${{ inputs.release_sha }}
           path: release-source
           persist-credentials: false
-      - name: Install encryption tools and verify exact production PostgreSQL cluster identity
+      - name: Verify exact production migration target identity
         shell: bash
         env:
-          SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
           PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
-          BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
           EXPECTED_PRODUCTION_SYSTEM_IDENTIFIER: "7698338815555760159"
           EXPECTED_PRODUCTION_DATABASE: "postgres"
         run: |
           set -euo pipefail
-          apt-get update -qq
-          apt-get install -y --no-install-recommends gnupg >/dev/null
-          test -n "$SOURCE_DATABASE_URL" || { echo "::error::SRA_BACKUP_DATABASE_URL missing"; exit 1; }
-          test -n "$PRODUCTION_DATABASE_URL" || { echo "::error::PRODUCTION_DATABASE_URL missing"; exit 1; }
-          test "${#BACKUP_PASSPHRASE}" -ge 32 || { echo "::error::Backup passphrase too short"; exit 1; }
-          [[ "$EXPECTED_PRODUCTION_SYSTEM_IDENTIFIER" =~ ^[0-9]{10,20}$ ]] || { echo "::error::Pinned production PostgreSQL system identifier is invalid"; exit 1; }
+          test -n "$PRODUCTION_DATABASE_URL" || { echo "::error::PRODUCTION_DATABASE_URL missing from production-db environment"; exit 1; }
           identity_query="SELECT current_database() || '|' || system_identifier::text FROM pg_control_system()"
-          source_identity="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$SOURCE_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "$identity_query")"
           production_identity="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$PRODUCTION_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "$identity_query")"
           expected_identity="$EXPECTED_PRODUCTION_DATABASE|$EXPECTED_PRODUCTION_SYSTEM_IDENTIFIER"
-          test "$source_identity" = "$expected_identity" || { echo "::error::Backup source is not the pinned production PostgreSQL database/cluster"; exit 1; }
           test "$production_identity" = "$expected_identity" || { echo "::error::Migration target is not the pinned production PostgreSQL database/cluster"; exit 1; }
-          test "$source_identity" = "$production_identity" || { echo "::error::Backup source and migration target PostgreSQL identities differ"; exit 1; }
-          echo "Backup source and migration target both match the independently pinned production database name and PostgreSQL system_identifier: PASS"
-      - name: Create and restore a fresh encrypted production backup
-        shell: bash
-        env:
-          SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
-          BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
-          RELEASE_SHA: ${{ inputs.release_sha }}
-        run: |
-          set -euo pipefail
-          umask 077
-          mkdir -p evidence
-          work="$(mktemp -d)"
-          trap 'rm -rf "$work"' EXIT
-          restore_url='postgresql://restore_test:isolated_runner_only@restore:5432/restore_test'
-          PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' \
-            pg_dump --dbname="$SOURCE_DATABASE_URL" --no-owner --no-acl --format=custom --file="$work/source.dump"
-          pg_restore --list "$work/source.dump" >/dev/null
-          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
-            --symmetric --cipher-algo AES256 --output evidence/newgame-v062-production-backup.dump.gpg "$work/source.dump"
-          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
-            --output "$work/decrypted.dump" --decrypt evidence/newgame-v062-production-backup.dump.gpg
-          cmp "$work/source.dump" "$work/decrypted.dump"
-          pg_restore --list "$work/decrypted.dump" | \
-            awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work/restore.list"
-          pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
-            --use-list="$work/restore.list" --dbname="$restore_url" "$work/decrypted.dump"
-          unset SOURCE_DATABASE_URL BACKUP_PASSPHRASE
-          echo "Fresh read-only production backup, AES256 encryption, byte-for-byte decrypt and isolated restore: PASS" > evidence/RESULT.txt
-          echo "Reviewed release commit: $RELEASE_SHA" >> evidence/RESULT.txt
-          echo "Production migration workflow run: $GITHUB_RUN_ID" >> evidence/RESULT.txt
-          sha256sum evidence/newgame-v062-production-backup.dump.gpg > evidence/SHA256SUMS
-      - name: Upload fresh encrypted production backup before migration
-        if: success()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          echo "Migration target matches the independently pinned production database and PostgreSQL system_identifier: PASS"
+      - name: Download verified fresh pre-migration backup
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: newgame-v062-production-backup-before-migration-${{ inputs.release_sha }}
-          path: |
-            evidence/newgame-v062-production-backup.dump.gpg
-            evidence/SHA256SUMS
-          retention-days: 7
-          if-no-files-found: error
-          compression-level: 0
+          path: pre-migration-backup
       - name: Install exact reviewed dependencies
         shell: bash
         working-directory: release-source
