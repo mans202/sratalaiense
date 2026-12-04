@@ -202,7 +202,7 @@ test("activity email worker cancels a coach delivery when CoachAssignment was re
       },
     });
     // Revoke the concrete team assignment after the notification/outbox exists but before processing.
-    await db.prisma.coachAssignment.delete({ where: { userId_teamId: { userId: "test-coach", teamId: "team-a" } } });
+    await db.prisma.coachAssignment.delete({ where: { teamId_userId: { teamId: "team-a", userId: "test-coach" } } });
     process.env.EMAIL_DELIVERY_ENABLED = "true";
     process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = "true";
     let sent = 0;
@@ -216,7 +216,7 @@ test("activity email worker cancels a coach delivery when CoachAssignment was re
     assert.equal(result.lastErrorCode, "ACTIVITY_RECIPIENT_NOT_AUTHORIZED");
   } finally {
     await db.prisma.coachAssignment.upsert({
-      where: { userId_teamId: { userId: "test-coach", teamId: "team-a" } },
+      where: { teamId_userId: { teamId: "team-a", userId: "test-coach" } },
       create: { userId: "test-coach", teamId: "team-a" },
       update: {},
     });
