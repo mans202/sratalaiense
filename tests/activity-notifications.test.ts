@@ -66,3 +66,55 @@ test("rejects a team outside the requested club", async () => {
     type: "MATCH_CHANGED", title: "x", body: "y", href: "/jogos",
   }), /outside the authorized club/);
 });
+
+
+test("optional activity email outbox failure does not roll back the in-app notification", async () => {
+  const original = {
+    enabled: process.env.EMAIL_DELIVERY_ENABLED,
+    activity: process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED,
+  };
+  const savepoints: string[] = [];
+  try {
+    process.env.EMAIL_DELIVERY_ENABLED = "true";
+    process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = "true";
+    const { tx } = fakeTx({
+      activityNotification: {
+        createManyAndReturn: async (args: any) => args.data.map((row: any) => ({ id: "created-notice", userId: row.userId })),
+        findMany: async () => [{
+          id: "created-notice",
+          userId: "guardian-1",
+          type: "MATCH_CHANGED",
+          recipientContextVersion: 1,
+          sourceType: "MATCH",
+          sourceId: "match-1",
+          teamId: "team-1",
+          guardianAthleteIds: ["athlete-1"],
+          coachAssignmentTeamId: null,
+          user: { email: "guardian@example.invalid", name: "Encarregado", isActive: true, activityEmailEnabled: true },
+        }],
+      },
+      emailDelivery: {
+        createManyAndReturn: async () => { throw new Error("synthetic outbox failure"); },
+      },
+      $executeRawUnsafe: async (sql: string) => { savepoints.push(sql); return 0; },
+    });
+    const result = await emitTeamActivityNotification(tx, {
+      clubId: "club-1", teamId: "team-1", sourceType: "MATCH", sourceId: "match-1",
+      eventKey: "match-1:email-failure", type: "MATCH_CHANGED",
+      title: "Jogo alterado", body: "Consulta o calendário.", href: "/jogos",
+    });
+    assert.equal(result.count, 3);
+    assert.equal(result.emailQueued, 0);
+    assert.deepEqual(result.emailDeliveryIds, []);
+    assert.deepEqual(savepoints, [
+      "SAVEPOINT activity_email_outbox",
+      "ROLLBACK TO SAVEPOINT activity_email_outbox",
+      "RELEASE SAVEPOINT activity_email_outbox",
+    ]);
+  } finally {
+    if (original.enabled === undefined) delete process.env.EMAIL_DELIVERY_ENABLED;
+    else process.env.EMAIL_DELIVERY_ENABLED = original.enabled;
+    if (original.activity === undefined) delete process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED;
+    else process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED = original.activity;
+  }
+});
