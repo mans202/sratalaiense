@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { defaultPermission } from '../lib/club-permissions';
+import { ACTIONS, AREAS, defaultPermission, effectivePermission } from '../lib/club-permissions';
 
 test('coordinator has the expected club-management and technical permissions', () => {
   assert.equal(defaultPermission('COORDINATOR', 'USERS', 'VIEW'), true);
@@ -72,4 +72,18 @@ test('coach athlete administration list is restricted to assigned team membershi
   assert.match(source, /include:scopedInclude/);
   assert.match(source, /const updateInclude=scope\.role==='COACH'/);
   assert.match(source, /include:updateInclude/);
+});
+
+test('Guardian permission overrides can restrict defaults but cannot elevate the family role', () => {
+  for (const area of AREAS) {
+    for (const action of ACTIONS) {
+      const baseline = defaultPermission('GUARDIAN', area, action);
+      assert.equal(effectivePermission('GUARDIAN', area, action, true), baseline, area + ':' + action);
+      assert.equal(effectivePermission('GUARDIAN', area, action, false), false, area + ':' + action);
+    }
+  }
+  assert.equal(effectivePermission('GUARDIAN', 'ATHLETES', 'VIEW'), true);
+  assert.equal(effectivePermission('GUARDIAN', 'FINANCE', 'CREATE'), true);
+  assert.equal(effectivePermission('GUARDIAN', 'USERS', 'MANAGE', true), false);
+  assert.equal(effectivePermission('GUARDIAN', 'PLANNING', 'VIEW', true), false);
 });
