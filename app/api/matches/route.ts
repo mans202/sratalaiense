@@ -1,6 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {prisma} from '../../../lib/db';
 import {emitTeamActivityNotification} from '../../../lib/activity-notifications';
+import {enqueueActivityDeliveryMail} from '../../../lib/email/queue';
 import {Prisma} from '@prisma/client';
 import {currentUser,sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
@@ -175,6 +176,7 @@ export async function PATCH(req:NextRequest){
      return NextResponse.json({error:'Atleta ou equipa de origem inválidos para esta convocatória.'},{status:403});
     sourceByAthlete.set(athleteId,membership.team);
    }
+   const activityDeliveryIds: string[] = [];
    const match=await prisma.$transaction(async tx=>{
     const updatedMatch=await tx.match.update({where:{id},data:{strategy:b.strategy}});
     const allAffectedIds=new Set([...existingPlayers.map(player=>player.athleteId),...requestedCallups]);
@@ -194,7 +196,7 @@ export async function PATCH(req:NextRequest){
       await writeSportsAudit(tx,{clubId:team.clubId,actorId:user.id,entityType:'MATCH_CALLUP',entityId:id+':'+athleteId,action:calledUp?(previous?.calledUp?'STRATEGY_UPDATED':'CALLED_UP'):'REMOVED_FROM_CALLUP',before:previous?{...previous}:null,after:{...updated},metadata:{matchId:id,matchTeamId:old.teamId,sourceTeamId,sourceTeamName:sourceTeam?.name||null}});
      }
      if(calledUp&&!previous?.calledUp){
-      await emitTeamActivityNotification(tx,{
+      const emitted=await emitTeamActivityNotification(tx,{
        clubId:team.clubId,
        teamId:old.teamId,
        athleteId,
@@ -206,10 +208,12 @@ export async function PATCH(req:NextRequest){
        body:'O atleta associado à tua conta foi convocado. Consulta a área de jogos para ver os detalhes.',
        href:'/jogos',
       });
+      activityDeliveryIds.push(...emitted.emailDeliveryIds);
      }
     }
     return updatedMatch;
    });
+   await Promise.all(activityDeliveryIds.map(enqueueActivityDeliveryMail));
    return NextResponse.json({match});
   }
   if(b.action==='report'){
@@ -270,7 +274,7 @@ export async function PATCH(req:NextRequest){
     return updated;
    });
    if(data.calledUp&&!previous?.calledUp){
-    await prisma.$transaction(tx=>emitTeamActivityNotification(tx,{
+    const emitted=await prisma.$transaction(tx=>emitTeamActivityNotification(tx,{
      clubId:old.clubId,
      teamId:old.teamId,
      athleteId,
@@ -282,6 +286,7 @@ export async function PATCH(req:NextRequest){
      body:'O atleta associado à tua conta foi convocado. Consulta a área de jogos para ver os detalhes.',
      href:'/jogos',
     }));
+    await Promise.all(emitted.emailDeliveryIds.map(enqueueActivityDeliveryMail));
    }
    return NextResponse.json({player});
   }
@@ -305,10 +310,11 @@ export async function PATCH(req:NextRequest){
    old.venueId !== (matchData.venueId ?? null) ||
    old.venue !== (matchData.venue ?? null) ||
    old.status !== matchData.status;
+  const activityDeliveryIds: string[] = [];
   const match=await prisma.$transaction(async tx=>{
    const saved=await tx.match.update({where:{id},data:{...matchData,opponentClubId:clubId,clubId:team.clubId}});
    if(relevantChange){
-    await emitTeamActivityNotification(tx,{
+    const emitted=await emitTeamActivityNotification(tx,{
      clubId:team.clubId,
      teamId:old.teamId,
      sourceType:'MATCH',
@@ -320,9 +326,11 @@ export async function PATCH(req:NextRequest){
      href:'/jogos',
      includeCoaches:true,
     });
+    activityDeliveryIds.push(...emitted.emailDeliveryIds);
    }
    return saved;
   });
+  await Promise.all(activityDeliveryIds.map(enqueueActivityDeliveryMail));
   return NextResponse.json({match});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400})}
 }
