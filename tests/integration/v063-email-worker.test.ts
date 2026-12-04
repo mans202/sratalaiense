@@ -1,0 +1,121 @@
+import test, { before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createTestDatabase } from "../helpers/test-database";
+import { processDelivery } from "../../lib/email/worker";
+
+let db: Awaited<ReturnType<typeof createTestDatabase>>;
+before(async () => { db = await createTestDatabase(); });
+after(async () => { await db?.close(); });
+
+async function createTrainingNotice(id: string, userId: string, guardian: boolean) {
+  const notificationId = "worker-notice-" + id;
+  await db.prisma.activityNotification.create({
+    data: {
+      id: notificationId,
+      userId,
+      clubId: null,
+      eventKey: "worker-event-" + id,
+      type: "TRAINING_CHANGED",
+      title: "Treino alterado",
+      body: "Consulta o calendário.",
+      href: "/treinos",
+      sourceType: "TRAINING",
+      sourceId: "worker-training",
+      teamId: "team-a",
+      guardianAthleteIds: guardian ? ["athlete-a"] : [],
+      coachAssignmentTeamId: guardian ? null : "team-a",
+      recipientContextVersion: 1,
+    },
+  });
+  await db.prisma.emailDelivery.create({
+    data: {
+      id: "worker-email-" + id,
+      activityNotificationId: notificationId,
+      recipientId: userId,
+      recipientEmail: guardian ? "guardian@example.invalid" : "coach@example.invalid",
+      subject: "Treino alterado",
+      body: "Consulta o calendário.",
+      htmlBody: "<p>Consulta o calendário.</p>",
+      textBody: "Consulta o calendário.",
+      idempotencyKey: "worker-key-" + id,
+    },
+  });
+}
+
+test("activity email worker revalidates GuardianLink and accepts only a currently linked recipient", async () => {
+  const oldEnabled = process.env.EMAIL_DELIVERY_ENABLED;
+  const oldPreference = await db.prisma.user.findUniqueOrThrow({ where: { id: "test-guardian" }, select: { activityEmailEnabled: true } });
+  try {
+    await db.prisma.user.update({ where: { id: "test-guardian" }, data: { activityEmailEnabled: true } });
+    await db.prisma.trainingSession.create({
+      data: { id: "worker-training", teamId: "team-a", startsAt: new Date("2026-12-05T10:00:00Z"), durationMinutes: 90 },
+    });
+    await createTrainingNotice("valid-guardian", "test-guardian", true);
+    process.env.EMAIL_DELIVERY_ENABLED = "true";
+    let sent = 0;
+    await processDelivery("worker-email-valid-guardian", async (message) => {
+      sent += 1;
+      assert.equal(message.to, "guardian@example.invalid");
+      return { provider: "mock", messageId: "mock-guardian-accepted" };
+    });
+    assert.equal(sent, 1);
+    assert.equal((await db.prisma.emailDelivery.findUniqueOrThrow({ where: { id: "worker-email-valid-guardian" } })).status, "ACCEPTED");
+
+    await createTrainingNotice("revoked-guardian", "test-guardian", true);
+    await db.prisma.guardianLink.delete({ where: { userId_athleteId: { userId: "test-guardian", athleteId: "athlete-a" } } });
+    sent = 0;
+    await processDelivery("worker-email-revoked-guardian", async () => {
+      sent += 1;
+      return { provider: "mock", messageId: "must-not-send" };
+    });
+    const revoked = await db.prisma.emailDelivery.findUniqueOrThrow({ where: { id: "worker-email-revoked-guardian" } });
+    assert.equal(sent, 0);
+    assert.equal(revoked.status, "CANCELLED");
+    assert.equal(revoked.lastErrorCode, "ACTIVITY_RECIPIENT_NOT_AUTHORIZED");
+  } finally {
+    if (oldEnabled === undefined) delete process.env.EMAIL_DELIVERY_ENABLED;
+    else process.env.EMAIL_DELIVERY_ENABLED = oldEnabled;
+    await db.prisma.user.update({ where: { id: "test-guardian" }, data: { activityEmailEnabled: oldPreference.activityEmailEnabled } });
+  }
+});
+
+test("activity email worker revalidates CoachAssignment for team events", async () => {
+  const oldEnabled = process.env.EMAIL_DELIVERY_ENABLED;
+  const oldPreference = await db.prisma.user.findUniqueOrThrow({ where: { id: "test-coach" }, select: { activityEmailEnabled: true } });
+  try {
+    await db.prisma.user.update({ where: { id: "test-coach" }, data: { activityEmailEnabled: true } });
+    await db.prisma.trainingSession.create({
+      data: { id: "worker-training-coach", teamId: "team-a", startsAt: new Date("2026-12-06T10:00:00Z"), durationMinutes: 90 },
+    });
+    // The source is intentionally a real team training so the worker can verify both source and assignment.
+    const notificationId = "worker-notice-valid-coach";
+    await db.prisma.activityNotification.create({
+      data: {
+        id: notificationId, userId: "test-coach", eventKey: "worker-event-valid-coach",
+        type: "TRAINING_CHANGED", title: "Treino alterado", body: "Consulta o calendário.", href: "/treinos",
+        sourceType: "TRAINING", sourceId: "worker-training-coach", teamId: "team-a",
+        guardianAthleteIds: [], coachAssignmentTeamId: "team-a", recipientContextVersion: 1,
+      },
+    });
+    await db.prisma.emailDelivery.create({
+      data: {
+        id: "worker-email-valid-coach", activityNotificationId: notificationId, recipientId: "test-coach",
+        recipientEmail: "coach@example.invalid", subject: "Treino alterado", body: "Consulta o calendário.",
+        htmlBody: "<p>Consulta o calendário.</p>", textBody: "Consulta o calendário.",
+        idempotencyKey: "worker-key-valid-coach",
+      },
+    });
+    process.env.EMAIL_DELIVERY_ENABLED = "true";
+    let sent = 0;
+    await processDelivery("worker-email-valid-coach", async () => {
+      sent += 1;
+      return { provider: "mock", messageId: "mock-coach-accepted" };
+    });
+    assert.equal(sent, 1);
+    assert.equal((await db.prisma.emailDelivery.findUniqueOrThrow({ where: { id: "worker-email-valid-coach" } })).status, "ACCEPTED");
+  } finally {
+    if (oldEnabled === undefined) delete process.env.EMAIL_DELIVERY_ENABLED;
+    else process.env.EMAIL_DELIVERY_ENABLED = oldEnabled;
+    await db.prisma.user.update({ where: { id: "test-coach" }, data: { activityEmailEnabled: oldPreference.activityEmailEnabled } });
+  }
+});
