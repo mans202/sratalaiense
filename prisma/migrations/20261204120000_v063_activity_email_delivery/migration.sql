@@ -17,9 +17,11 @@ ALTER TABLE "ActivityNotification"
     ("recipientContextVersion" = 0 AND "sourceType" IS NULL AND "sourceId" IS NULL AND "teamId" IS NULL)
     OR
     ("recipientContextVersion" = 1
+      AND "sourceType" IS NOT NULL
       AND "sourceType" IN ('MATCH', 'TRAINING', 'EVALUATION')
       AND "sourceId" IS NOT NULL
       AND "teamId" IS NOT NULL
+      AND ("coachAssignmentTeamId" IS NULL OR "coachAssignmentTeamId" = "teamId")
       AND (cardinality("guardianAthleteIds") > 0 OR "coachAssignmentTeamId" = "teamId"))
   );
 
@@ -41,6 +43,7 @@ ALTER TABLE "EmailDelivery"
 -- Replace the former unconditional unique constraint with source-specific uniqueness.
 ALTER TABLE "EmailDelivery"
   DROP CONSTRAINT IF EXISTS "EmailDelivery_announcementId_recipientId_key";
+DROP INDEX IF EXISTS "EmailDelivery_announcementId_recipientId_key";
 
 CREATE UNIQUE INDEX "EmailDelivery_announcementId_recipientId_key"
   ON "EmailDelivery"("announcementId", "recipientId");
