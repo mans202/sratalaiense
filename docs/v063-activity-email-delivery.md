@@ -17,7 +17,7 @@ Não criar uma segunda fila, segundo worker, nem outro sistema de templates ou t
 - `lib/email/template.ts`: templates HTML/texto, escaping e validação da origem dos links.
 - `lib/mail.ts`: SMTP/Resend e fail-closed através de `EMAIL_DELIVERY_ENABLED`.
 - `app/api/email/worker`, `app/api/queues/email` e webhook Resend.
-- A configuração de produção continua desligada até aprovação expressa dos gates de email.
+- A configuração de produção continua desligada até aprovação expressa dos gates de email. Os emails de atividade exigem adicionalmente `ACTIVITY_EMAIL_DELIVERY_ENABLED=true`; esta flag fica ausente/desligada por omissão e não é configurada nesta release.
 
 ## Âmbito funcional
 
@@ -56,7 +56,7 @@ Não criar uma segunda fila, segundo worker, nem outro sistema de templates ou t
 - Manter processamento idempotente e concorrência protegida por lease.
 - Preservar estados ACCEPTED/DELIVERED/BOUNCED/FAILED/UNKNOWN/CANCELLED.
 - Reutilizar o webhook Resend e o registo EmailDeliveryEvent para ambos os tipos.
-- O envio continua fechado por omissão: `EMAIL_DELIVERY_ENABLED=false` em desenvolvimento, CI, Preview e produção até configuração e aprovação expressa.
+- O envio de atividade exige simultaneamente `EMAIL_DELIVERY_ENABLED=true`, `ACTIVITY_EMAIL_DELIVERY_ENABLED=true` e preferência individual ativa. `ACTIVITY_EMAIL_DELIVERY_ENABLED=false` por omissão em desenvolvimento, CI, Preview e produção; nenhuma flag ou secret Vercel é alterada nesta fase.
 - Testes usam provider mock/fake; nunca SMTP/Resend real nem destinatários reais.
 
 ## Critérios de aceitação
