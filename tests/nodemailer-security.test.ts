@@ -94,3 +94,20 @@ test("deliverMail fails closed without explicit enablement, including production
     }
   }
 });
+
+
+test("activity email action origins are restricted to official New Game domains", async () => {
+  const { activityAppOrigin } = await import("../lib/email/template");
+  const original = process.env.APP_URL;
+  try {
+    process.env.APP_URL = "https://www.newgameacademy.app";
+    assert.equal(activityAppOrigin(), "https://www.newgameacademy.app");
+    process.env.APP_URL = "https://newgameacademy.app";
+    assert.equal(activityAppOrigin(), "https://newgameacademy.app");
+    process.env.APP_URL = "https://sratalaiense.vercel.app";
+    assert.throws(() => activityAppOrigin(), /Unapproved activity email application origin/);
+  } finally {
+    if (original === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = original;
+  }
+});

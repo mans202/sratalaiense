@@ -1,0 +1,31 @@
+name: v0.63 production migration workflow lint
+
+on:
+  push:
+    branches:
+      - feat/v063-activity-email-delivery
+    paths:
+      - .github/workflows/v063-production-migration.yml
+      - .github/workflows/v063-migration-workflow-lint.yml
+  pull_request:
+    paths:
+      - .github/workflows/v063-production-migration.yml
+      - .github/workflows/v063-migration-workflow-lint.yml
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    name: Validate protected production migration workflow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run actionlint
+        run: |
+          set -euo pipefail
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/v063-production-migration.yml

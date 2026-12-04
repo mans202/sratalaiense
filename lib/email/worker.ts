@@ -23,6 +23,90 @@ export function outcomeForFailure(
   }
   return "UNKNOWN" as const;
 }
+
+async function activityRecipientAuthorized(job: {
+  recipientId: string;
+  recipientEmail: string;
+  activityNotification: {
+    id: string;
+    clubId: string | null;
+    type: string;
+    sourceType: string | null;
+    sourceId: string | null;
+    teamId: string | null;
+    guardianAthleteIds: string[];
+    coachAssignmentTeamId: string | null;
+    recipientContextVersion: number;
+  } | null;
+}) {
+  const notice = job.activityNotification;
+  if (!notice || notice.recipientContextVersion !== 1 || !notice.sourceType || !notice.sourceId || !notice.teamId) return false;
+  const user = await prisma.user.findFirst({
+    where: { id: job.recipientId, email: job.recipientEmail, isActive: true, activityEmailEnabled: true },
+    select: { id: true },
+  });
+  if (!user || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(job.recipientEmail)) return false;
+
+  const team = await prisma.team.findFirst({
+    where: { id: notice.teamId, ...(notice.clubId ? { clubId: notice.clubId } : {}) },
+    select: { id: true, clubId: true },
+  });
+  if (!team) return false;
+  if (multiClubEnabled() && (!notice.clubId || team.clubId !== notice.clubId)) return false;
+  if (team.clubId && !(await prisma.club.findFirst({ where: { id: team.clubId, isActive: true }, select: { id: true } }))) return false;
+
+  let guardianEligible = false;
+  if (notice.guardianAthleteIds.length) {
+    const linked = await prisma.guardianLink.findMany({
+      where: {
+        userId: job.recipientId,
+        athleteId: { in: notice.guardianAthleteIds },
+        athlete: { isActive: true, ...(team.clubId ? { clubId: team.clubId } : {}) },
+      },
+      select: { athleteId: true },
+    });
+    const linkedIds = linked.map((row) => row.athleteId);
+    if (linkedIds.length) {
+      if (notice.type === "CALLUP_PUBLISHED" && notice.sourceType === "MATCH") {
+        guardianEligible = !!await prisma.matchPlayerStat.findFirst({
+          where: { matchId: notice.sourceId, athleteId: { in: linkedIds }, calledUp: true, match: { teamId: team.id, ...(team.clubId ? { clubId: team.clubId } : {}) } },
+          select: { athleteId: true },
+        });
+      } else if (notice.type === "EVALUATION_PUBLISHED" && notice.sourceType === "EVALUATION") {
+        guardianEligible = !!await prisma.evaluation.findFirst({
+          where: { id: notice.sourceId, athleteId: { in: linkedIds }, teamId: team.id, status: "PUBLISHED", deletedAt: null, ...(team.clubId ? { clubId: team.clubId } : {}) },
+          select: { id: true },
+        });
+      } else if (notice.type === "MATCH_CHANGED" && notice.sourceType === "MATCH") {
+        const [membership, match] = await Promise.all([
+          prisma.teamMembership.findFirst({ where: { teamId: team.id, athleteId: { in: linkedIds } }, select: { athleteId: true } }),
+          prisma.match.findFirst({ where: { id: notice.sourceId, teamId: team.id, ...(team.clubId ? { clubId: team.clubId } : {}) }, select: { id: true } }),
+        ]);
+        guardianEligible = !!membership && !!match;
+      } else if (notice.type === "TRAINING_CHANGED" && notice.sourceType === "TRAINING") {
+        const [membership, training] = await Promise.all([
+          prisma.teamMembership.findFirst({ where: { teamId: team.id, athleteId: { in: linkedIds } }, select: { athleteId: true } }),
+          prisma.trainingSession.findFirst({ where: { id: notice.sourceId, teamId: team.id, ...(team.clubId ? { clubId: team.clubId } : {}) }, select: { id: true } }),
+        ]);
+        guardianEligible = !!membership && !!training;
+      }
+    }
+  }
+
+  let coachEligible = false;
+  if (notice.coachAssignmentTeamId === team.id) {
+    const [assignment, source] = await Promise.all([
+      prisma.coachAssignment.findFirst({ where: { teamId: team.id, userId: job.recipientId }, select: { userId: true } }),
+      notice.sourceType === "MATCH" && notice.type === "MATCH_CHANGED"
+        ? prisma.match.findFirst({ where: { id: notice.sourceId, teamId: team.id, ...(team.clubId ? { clubId: team.clubId } : {}) }, select: { id: true } })
+        : notice.sourceType === "TRAINING" && notice.type === "TRAINING_CHANGED"
+          ? prisma.trainingSession.findFirst({ where: { id: notice.sourceId, teamId: team.id, ...(team.clubId ? { clubId: team.clubId } : {}) }, select: { id: true } })
+          : Promise.resolve(null),
+    ]);
+    coachEligible = !!assignment && !!source;
+  }
+  return guardianEligible || coachEligible;
+}
 export async function processDelivery(
   id: string,
   sendMail: (
@@ -50,7 +134,16 @@ export async function processDelivery(
   if (!claim.count) return;
   const job = await prisma.emailDelivery.findUniqueOrThrow({
     where: { id },
-    include: { announcement: { select: { status: true, deletedAt: true, clubId: true } } },
+    include: {
+      announcement: { select: { status: true, deletedAt: true, clubId: true } },
+      activityNotification: {
+        select: {
+          id: true, clubId: true, type: true, sourceType: true, sourceId: true,
+          teamId: true, guardianAthleteIds: true, coachAssignmentTeamId: true,
+          recipientContextVersion: true,
+        },
+      },
+    },
   });
   const attempt = await prisma.emailAttempt.create({
     data: {
@@ -84,27 +177,36 @@ export async function processDelivery(
       }),
     ]);
   };
-  if (multiClubEnabled()) {
-    const clubId = job.announcement.clubId;
-    const membership = clubId ? await prisma.clubMembership.findFirst({
-      where: { clubId, userId: job.recipientId, isActive: true, club: { isActive: true } },
-      select: { userId: true },
-    }) : null;
-    const club = clubId ? await prisma.club.findFirst({ where: { id: clubId, isActive: true }, select: { id: true } }) : null;
-    if (!recipientTenantEligible(!!membership, !!club)) {
+  if (job.activityNotification && process.env.ACTIVITY_EMAIL_DELIVERY_ENABLED !== "true") {
+    await finish("CANCELLED", { lastErrorCode: "ACTIVITY_EMAIL_DELIVERY_DISABLED" });
+    return;
+  }
+  if (job.announcement) {
+    if (multiClubEnabled()) {
+      const clubId = job.announcement.clubId;
+      const membership = clubId ? await prisma.clubMembership.findFirst({
+        where: { clubId, userId: job.recipientId, isActive: true, club: { isActive: true } },
+        select: { userId: true },
+      }) : null;
+      const club = clubId ? await prisma.club.findFirst({ where: { id: clubId, isActive: true }, select: { id: true } }) : null;
+      if (!recipientTenantEligible(!!membership, !!club)) {
+        await finish("CANCELLED");
+        return;
+      }
+    }
+    if (
+      job.announcement.deletedAt ||
+      job.announcement.status !== "PUBLISHED" ||
+      !(await prisma.user.findFirst({
+        where: { id: job.recipientId, isActive: true },
+        select: { id: true },
+      }))
+    ) {
       await finish("CANCELLED");
       return;
     }
-  }
-  if (
-    job.announcement.deletedAt ||
-    job.announcement.status !== "PUBLISHED" ||
-    !(await prisma.user.findFirst({
-      where: { id: job.recipientId, isActive: true },
-      select: { id: true },
-    }))
-  ) {
-    await finish("CANCELLED");
+  } else if (!(await activityRecipientAuthorized(job))) {
+    await finish("CANCELLED", { lastErrorCode: "ACTIVITY_RECIPIENT_NOT_AUTHORIZED" });
     return;
   }
   if (
@@ -156,12 +258,20 @@ export async function processDelivery(
     });
   }
 }
-export async function drainNoticeMail(announcementId?: string) {
+export async function drainNoticeMail(announcementId?: string, deliveryId?: string) {
   if (process.env.EMAIL_DELIVERY_ENABLED !== "true") return { pending: false };
   const now = new Date();
   const where = {
     ...(announcementId ? { announcementId } : {}),
-    ...(multiClubEnabled() ? { announcement: { clubId: { not: null } } } : {}),
+    ...(deliveryId ? { id: deliveryId } : {}),
+    ...(multiClubEnabled() ? {
+      AND: [{
+        OR: [
+          { announcement: { clubId: { not: null } } },
+          { activityNotification: { clubId: { not: null } } },
+        ],
+      }],
+    } : {}),
     OR: [
       {
         status: { in: ["PENDING", "RETRY"] as ("PENDING" | "RETRY")[] },
@@ -180,7 +290,15 @@ export async function drainNoticeMail(announcementId?: string) {
   const pending = await prisma.emailDelivery.count({
     where: {
       ...(announcementId ? { announcementId } : {}),
-      ...(multiClubEnabled() ? { announcement: { clubId: { not: null } } } : {}),
+      ...(deliveryId ? { id: deliveryId } : {}),
+      ...(multiClubEnabled() ? {
+        AND: [{
+          OR: [
+            { announcement: { clubId: { not: null } } },
+            { activityNotification: { clubId: { not: null } } },
+          ],
+        }],
+      } : {}),
       status: { in: ["PENDING", "RETRY", "PROCESSING"] },
     },
   });

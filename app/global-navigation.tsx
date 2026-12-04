@@ -47,6 +47,7 @@ export default async function GlobalNavigation() {
     account.push(
       { href: "/area-reservada", icon: "home", label: "Área reservada" },
       { href: "/notificacoes", icon: "notifications", label: "Notificações" },
+      { href: "/notificacoes/preferencias", icon: "notifications", label: "Preferências de email" },
     );
     if (["GUARDIAN", "SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE"].includes(user.role)) {
       account.push({

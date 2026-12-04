@@ -6,6 +6,7 @@ import { canPerformClubAction, type Action } from '../../../lib/club-permissions
 import { canPublishEvaluation } from '../../../lib/evaluation-policy';
 import { writeSportsAudit } from '../../../lib/sports-audit';
 import { emitTeamActivityNotification } from '../../../lib/activity-notifications';
+import { enqueueActivityDeliveryMail } from '../../../lib/email/queue';
 import { canReopenEvaluation } from '../../../lib/v055-policies';
 import { canCreateEvaluationInTeam } from '../../../lib/evaluation-team-policy';
 import { evaluationCriteria, fieldPositions } from '../../../lib/evaluation-criteria';
@@ -133,23 +134,28 @@ export async function PATCH(req:NextRequest) {
   if(b?.status==='PUBLISHED'&&evaluation.status==='DRAFT'){
     const scores=await prisma.evaluationScore.findMany({where:{evaluationId:id},select:{criterion:true,score:true}});
     if(!validateEvaluationScores(scores))return NextResponse.json({error:'Completa os 26 critérios atuais antes de publicar. As avaliações históricas com o critério motor combinado mantêm a validação original.'},{status:400});
+    const activityDeliveryIds: string[] = [];
     const published=await prisma.$transaction(async tx=>{
       const saved=await tx.evaluation.update({where:{id},data:{status:'PUBLISHED'},include:{scores:true}});
       await writeSportsAudit(tx,{clubId:evaluation.clubId,actorId:user.id,entityType:'EVALUATION',entityId:id,action:'PUBLISHED',before:evaluation,after:saved,metadata:{teamId:evaluation.teamId}});
       if (evaluation.teamId) {
-        await emitTeamActivityNotification(tx, {
+        const emitted=await emitTeamActivityNotification(tx, {
           clubId: evaluation.clubId,
           teamId: evaluation.teamId,
           athleteId: evaluation.athleteId,
+          sourceType: 'EVALUATION',
+          sourceId: id,
           eventKey: 'evaluation-published:' + id,
           type: 'EVALUATION_PUBLISHED',
           title: 'Nova avaliação publicada',
           body: 'Foi publicada uma nova avaliação desportiva. Consulta a área do atleta para ver os detalhes.',
           href: '/atleta',
         });
+        activityDeliveryIds.push(...emitted.emailDeliveryIds);
       }
       return saved;
     });
+    await Promise.all(activityDeliveryIds.map(enqueueActivityDeliveryMail));
     return NextResponse.json({evaluation:published});
   }
   return NextResponse.json({error:'Transição de estado inválida'},{status:400});
