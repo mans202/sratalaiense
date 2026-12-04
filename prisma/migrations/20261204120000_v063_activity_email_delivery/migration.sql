@@ -1,0 +1,47 @@
+-- v0.63: extend the existing email outbox to activity notifications.
+-- Existing Announcement deliveries and all delivery history are retained.
+ALTER TABLE "User"
+  ADD COLUMN "activityEmailEnabled" BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE "ActivityNotification"
+  ADD COLUMN "sourceType" VARCHAR(24),
+  ADD COLUMN "sourceId" VARCHAR(100),
+  ADD COLUMN "teamId" VARCHAR(100),
+  ADD COLUMN "guardianAthleteIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN "coachAssignmentTeamId" VARCHAR(100);
+
+ALTER TABLE "EmailDelivery"
+  ALTER COLUMN "announcementId" DROP NOT NULL,
+  ADD COLUMN "activityNotificationId" TEXT;
+
+ALTER TABLE "EmailDelivery"
+  ADD CONSTRAINT "EmailDelivery_activityNotificationId_fkey"
+  FOREIGN KEY ("activityNotificationId")
+  REFERENCES "ActivityNotification"("id")
+  ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Exactly one source per delivery. Existing rows all retain announcementId.
+ALTER TABLE "EmailDelivery"
+  ADD CONSTRAINT "EmailDelivery_exactly_one_source_check"
+  CHECK (("announcementId" IS NOT NULL)::int + ("activityNotificationId" IS NOT NULL)::int = 1);
+
+-- Replace the former unconditional unique constraint with source-specific uniqueness.
+ALTER TABLE "EmailDelivery"
+  DROP CONSTRAINT IF EXISTS "EmailDelivery_announcementId_recipientId_key";
+
+CREATE UNIQUE INDEX "EmailDelivery_announcementId_recipientId_key"
+  ON "EmailDelivery"("announcementId", "recipientId")
+  WHERE "announcementId" IS NOT NULL;
+
+CREATE UNIQUE INDEX "EmailDelivery_activityNotificationId_recipientId_key"
+  ON "EmailDelivery"("activityNotificationId", "recipientId")
+  WHERE "activityNotificationId" IS NOT NULL;
+
+CREATE INDEX "ActivityNotification_sourceType_sourceId_idx"
+  ON "ActivityNotification"("sourceType", "sourceId");
+
+CREATE INDEX "ActivityNotification_teamId_createdAt_idx"
+  ON "ActivityNotification"("teamId", "createdAt");
+
+-- Existing ActivityNotification rows deliberately receive no email deliveries.
+-- activityEmailEnabled defaults to FALSE for every existing and future user.
