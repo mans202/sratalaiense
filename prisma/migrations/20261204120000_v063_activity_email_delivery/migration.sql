@@ -34,7 +34,7 @@ ALTER TABLE "EmailDelivery"
   ADD CONSTRAINT "EmailDelivery_activityNotificationId_fkey"
   FOREIGN KEY ("activityNotificationId")
   REFERENCES "ActivityNotification"("id")
-  ON DELETE CASCADE ON UPDATE CASCADE;
+  ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- Exactly one source per delivery. Existing rows all retain announcementId.
 ALTER TABLE "EmailDelivery"
