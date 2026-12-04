@@ -2,6 +2,11 @@ import type { Role } from './permissions';
 
 export type ClubMembershipScope = Readonly<{ clubId: string; userId: string; role: Role; isActive: boolean }>;
 
+/** Account and tenant roles must agree; mismatches fail closed. */
+export function membershipRoleMatchesUser(userRole: Role, membershipRole: Role): boolean {
+  return userRole === membershipRole;
+}
+
 /** Fail closed: never use a caller-supplied club ID as authorization. */
 export function resolveClubMembership(userId: string, requestedClubId: string, memberships: readonly ClubMembershipScope[]): ClubMembershipScope | null {
   if (!userId || !requestedClubId) return null;
