@@ -18,7 +18,7 @@ function fakeTx(overrides: Record<string, unknown> = {}) {
 test("activity notifications resolve only active linked guardians and assigned coaches", async () => {
   const { tx, calls } = fakeTx();
   const result = await emitTeamActivityNotification(tx, {
-    clubId: "club-1", teamId: "team-1", eventKey: "match-1:v1",
+    clubId: "club-1", teamId: "team-1", sourceType: "MATCH", sourceId: "match-1", eventKey: "match-1:v1",
     type: "MATCH_CHANGED", title: "Jogo alterado", body: "Consulta o calendário.",
     href: "/jogos", includeCoaches: true,
   });
@@ -33,7 +33,7 @@ test("activity notifications resolve only active linked guardians and assigned c
 test("athlete-scoped events only resolve guardians linked to that athlete", async () => {
   const { tx, calls } = fakeTx();
   await emitTeamActivityNotification(tx, {
-    clubId: "club-1", teamId: "team-1", athleteId: "athlete-1",
+    clubId: "club-1", teamId: "team-1", sourceType: "EVALUATION", sourceId: "evaluation-1", athleteId: "athlete-1",
     eventKey: "evaluation-1:published", type: "EVALUATION_PUBLISHED",
     title: "Avaliação publicada", body: "Consulta a área do atleta.", href: "/atleta",
   });
@@ -44,7 +44,7 @@ test("athlete-scoped events only resolve guardians linked to that athlete", asyn
 test("rejects external or protocol-relative destinations", async () => {
   const { tx } = fakeTx();
   await assert.rejects(() => emitTeamActivityNotification(tx, {
-    clubId: "club-1", teamId: "team-1", eventKey: "unsafe",
+    clubId: "club-1", teamId: "team-1", sourceType: "MATCH", sourceId: "match-unsafe", eventKey: "unsafe",
     type: "MATCH_CHANGED", title: "x", body: "y", href: "//evil.example",
   }), /relative application paths/);
 });
@@ -54,7 +54,7 @@ test("rejects a team outside the requested club", async () => {
     team: { findFirst: async () => null },
   });
   await assert.rejects(() => emitTeamActivityNotification(tx, {
-    clubId: "other-club", teamId: "team-1", eventKey: "cross-club",
+    clubId: "other-club", teamId: "team-1", sourceType: "MATCH", sourceId: "match-cross", eventKey: "cross-club",
     type: "MATCH_CHANGED", title: "x", body: "y", href: "/jogos",
   }), /outside the authorized club/);
 });
