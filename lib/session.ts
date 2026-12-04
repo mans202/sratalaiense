@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { SignJWT, jwtVerify } from 'jose';
 import { prisma } from './db';
+import { membershipRoleMatchesUser } from './tenant-policy';
 
 const cookieName = 'sra_session';
 function secret() {
@@ -30,7 +31,7 @@ export async function sessionContext() {
     if (user.role !== 'SUPER_ADMIN') {
       const memberships = await prisma.clubMembership.findMany({ where: { userId: user.id, isActive: true, club: { isActive: true } }, include: { club: { select: { isActive: true } } } });
       // Inactive memberships are historical records, not active tenant associations.
-      if (memberships.length !== 1) return null;
+      if (memberships.length !== 1 || !membershipRoleMatchesUser(user.role, memberships[0].role)) return null;
     }
     const impersonatorId = typeof payload.impersonatorId === 'string' ? payload.impersonatorId : null;
     if (!impersonatorId) return { user, impersonator: null };
