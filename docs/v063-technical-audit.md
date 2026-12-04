@@ -39,9 +39,9 @@ Esta auditoria não altera produção nem executa migrações.
 - `ActivityNotification` só guarda `userId`, `clubId`, `eventKey`, `type`, `title`, `body`, `href`, timestamps e readAt. Não guarda o recurso de origem, teamId, athleteId, nem o tipo de relação do destinatário.
 - `emitTeamActivityNotification` resolve guardianRows e coachRows para uma lista de userIds deduplicada; perde a distinção entre guardian e coach e não persiste qual atleta justifica a notificação.
 - Para MATCH_CHANGED e TRAINING_CHANGED, um guardian pode estar ligado a mais de um atleta da equipa. Um único ActivityNotification por user/event não permite revalidar com rigor o âmbito de atletas sem persistir o conjunto concreto de athleteIds elegíveis ou uma relação normalizada.
-- `EmailDelivery.announcementId` é obrigatório e existe unique(announcementId, recipientId). O worker carrega Announcement obrigatoriamente e só sabe revalidar o contexto de Announcement. Não pode ser reutilizado para ActivityNotification sem uma alteração explícita do modelo e worker.
-- A preferência por email não existe no modelo User.
-- A árvore de páginas não mostra uma área genérica de perfil/definições do utilizador. Apenas foi encontrado `app/definir-password` e o editor de perfil de atleta. A preferência deverá ser adicionada a uma área de conta/definições existente após inspecionar navegação e padrões de UI; não assumir que existe um perfil genérico.
+- `EmailDelivery.announcementId` é obrigatório e existe unique(announcementId, recipientId). O worker carregava Announcement obrigatoriamente; a implementação da branch generaliza-o para a origem ActivityNotification e revalida o contexto persistido. Não pode ser reutilizado para ActivityNotification sem uma alteração explícita do modelo e worker.
+- A preferência por email não existe no modelo User. A nova flag `ACTIVITY_EMAIL_DELIVERY_ENABLED` deve manter-se false por omissão, como segundo bloqueio além de `EMAIL_DELIVERY_ENABLED`.
+- A árvore de páginas não mostra uma área genérica de perfil/definições do utilizador. Foi adicionada a rota explícita `/notificacoes/preferencias` e ligação na navegação de conta.
 
 ## 3. Infraestrutura de email a preservar
 
@@ -73,4 +73,4 @@ Esta auditoria não altera produção nem executa migrações.
 
 ## 6. Próximo passo recomendado
 
-Implementar primeiro o modelo de contexto de destinatário e a extensão aditiva de EmailDelivery, com testes de migração. Não iniciar UI ou envio até o contrato de dados e a revalidação de autorização estarem testados.
+O contrato adotado guarda sourceType/sourceId/teamId, guardianAthleteIds, coachAssignmentTeamId e recipientContextVersion. A preferência é opt-in; outbox criada na mesma transação; queue dispatch só após commit. Staff não é atualmente destinatário dos quatro eventos existentes e não foi acrescentado ao resolver, para não ampliar silenciosamente a audiência.
