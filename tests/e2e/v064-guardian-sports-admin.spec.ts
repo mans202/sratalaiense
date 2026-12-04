@@ -14,3 +14,11 @@ for (const path of [
     await expect(page).toHaveURL(/\/area-reservada(?:\?|$)/);
   });
 }
+
+test('v0.64 Guardian cannot call administrative sports APIs directly', async ({ page }) => {
+  await page.goto('/__test__/session?role=GUARDIAN');
+  for (const endpoint of ['/api/admin/athletes', '/api/admin/teams', '/api/admin/assignments']) {
+    const response = await page.request.get(endpoint);
+    expect(response.status(), endpoint).toBe(403);
+  }
+});
