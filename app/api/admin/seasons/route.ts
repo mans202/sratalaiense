@@ -5,10 +5,11 @@ import { currentClubScope } from '../../../../lib/tenant-context';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { isValidSportsSeason } from '../../../../lib/sports-season';
 import { canPerformClubAction, type Action } from '../../../../lib/club-permissions';
+import { canAccessSportsAdministration } from '../../../../lib/sports-admin-access';
 
 async function scopeForSeasons(action: Action = 'VIEW') {
   const session = await sessionContext();
-  if (!session || session.impersonator || !session.user.isActive) return null;
+  if (!session || session.impersonator || !session.user.isActive || !canAccessSportsAdministration(session.user.role)) return null;
   if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null as string | null, canWrite: true };
   const club = await currentClubScope(session.user.id);
   if (!club) return null;
