@@ -520,6 +520,8 @@ model ActivityNotification {
   @@unique([userId, eventKey])
   @@index([userId, readAt, createdAt])
   @@index([clubId, createdAt])
+  @@index([sourceType, sourceId])
+  @@index([teamId, createdAt])
 }
 
 
