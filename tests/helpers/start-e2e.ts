@@ -314,6 +314,7 @@ async function main() {
     ADMINISTRATIVE: "test-administrative",
     COACH: "test-coach",
     GUARDIAN: "test-guardian",
+    GUARDIAN_OTHER: "test-other-guardian",
     INACTIVE: "test-inactive",
   };
   const server = createServer(async (req, res) => {
