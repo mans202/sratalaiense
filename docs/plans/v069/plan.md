@@ -1,22 +1,23 @@
 # v0.69 — Correções técnicas e integridade
 
-Estado: planeado  
-Dependência: Plano 00 concluído.
+Estado: alterações integradas no `main`; regressão incluída na validação da v0.71.
+Base de referência: código existente em 5 de dezembro de 2026.
 
-## Âmbito
-1. Atualizar a hierarquia de ciclos após criar/associar treinos sem reload manual.
-2. Corrigir a contagem de treinos por ciclo; a API não pode apresentar um máximo de 50 como total real. Implementar count/paginação ou rótulo explícito de limite.
-3. Alinhar a navegação com permissões efetivas configuradas por clube, preservando SUPER_ADMIN, impersonation e acesso direto autorizado.
-4. Corrigir a retenção de documentos privados para que a eliminação do Blob não possa deixar um registo DB válido a apontar para ficheiro inexistente. Preferir fluxo durável pós-commit/outbox ou mecanismo equivalente com retry idempotente.
+## Âmbito e reconciliação
 
-## Testes obrigatórios
-- Teste de escrita/leitura real da associação de treino e atualização imediata da UI.
-- Mais de 50 treinos num ciclo e contagem correta.
-- Matriz de permissões de navegação por papel, clube e override; confirmar também autorização server-side.
-- Falha de transação, falha Blob, retry e idempotência da retenção.
-- Regressão tenant/coach e desktop/mobile.
+1. **Atualização do planeamento:** a página incrementa `cyclesRevision` após criar treinos e associar treinos a microciclos; a consulta dos ciclos depende dessa revisão.
+2. **Contagem de treinos:** a API calcula o total real através de `_count.trainings` e devolve `trainingCount`. A lista incluída é limitada aos 50 mais recentes; a UI apresenta o total e informa quando só mostra os 50.
+3. **Navegação por permissões:** `app/global-navigation.tsx` consulta `currentClubScope` e `canPerformClubAction` para filtrar as áreas desportivas pela permissão efetiva de visualização.
+4. **Retenção Blob/DB:** `app/api/family/documents/retention/route.ts` marca o documento expirado numa transação antes de chamar `del()`; só limpa `blobPath` depois da eliminação do objeto. Se a eliminação falhar, a referência fica disponível para retry.
+
+## Validação pendente nesta reconciliação
+
+- Confirmar por testes automatizados que os quatro fluxos acima se mantêm.
+- Testar ciclo com mais de 50 treinos: total exato, lista limitada e mensagem explícita.
+- Testar permissões efetivas e isolamento por clube em navegação e endpoints.
+- Simular falha de transação, falha Blob e retry idempotente.
+- Não declarar esta release funcionalmente validada apenas por inspeção estática.
 
 ## Dados e publicação
-- Sem migração se for possível; qualquer alteração de schema exige justificativa, Preview DB isolada, backup/restauro ensaiado e plano de rollback.
-- CI, Preview, revisão do diff e smoke tests antes do merge.
-- Publicar e verificar produção antes de iniciar v0.70.
+
+As alterações Prisma não são necessárias para o comportamento descrito. Qualquer alteração futura de schema exige Preview DB isolada, backup cifrado, ensaio de restauro e plano de rollback.
