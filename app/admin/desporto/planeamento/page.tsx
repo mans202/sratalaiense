@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import './planning.css';
 
 type Team = { id: string; name: string; season: string; clubName: string };
-type Cycle = { id: string; kind: 'MACRO'|'MESO'|'MICRO'; name: string; startsAt: string; endsAt: string; parentId: string|null; objectives: string|null };
+type Cycle = { id: string; kind: 'MACRO'|'MESO'|'MICRO'; name: string; startsAt: string; endsAt: string; parentId: string|null; objectives: string|null; trainings: { id: string; startsAt: string; durationMinutes: number; status: 'PLANNED'|'COMPLETED'|'CANCELLED' }[] };
 const kindNames = { MACRO: 'Macrociclo', MESO: 'Mesociclo', MICRO: 'Microciclo' };
 export default function PlanningPage() {
   const [teams, setTeams] = useState<Team[]>([]);
@@ -165,12 +165,53 @@ export default function PlanningPage() {
     </section>}
     <section className="planning-cycles"><div className="planning-section-heading"><div><span className="planning-kicker">ESTRUTURA DA ÉPOCA</span><h2>Ciclos da equipa</h2></div></div>
     {!loading && !cycles.length && <p>Sem ciclos registados. Cria um macrociclo para começar.</p>}
-    <div className="planning-cycle-grid">
-      {cycles.map(c => <article className={"planning-cycle-card planning-cycle--"+c.kind.toLowerCase()} key={c.id}>
-        <small>{kindNames[c.kind]}</small><h3>{c.name}</h3>
-        <p><time dateTime={c.startsAt.slice(0,10)}>{c.startsAt.slice(0,10)}</time> — <time dateTime={c.endsAt.slice(0,10)}>{c.endsAt.slice(0,10)}</time></p>
-        {c.objectives && <p>{c.objectives}</p>}
-        {canWrite && <button type="button" onClick={() => editCycle(c)}>Editar ciclo</button>}
+    <div className="planning-cycle-tree">
+      {cycles.filter(c => c.kind === 'MACRO').map(macro => {
+        const mesocycles = cycles.filter(c => c.kind === 'MESO' && c.parentId === macro.id);
+        return <article className="planning-macro-node" key={macro.id}>
+          <div className="planning-cycle-card planning-cycle--macro">
+            <small>{kindNames.MACRO}</small><h3>{macro.name}</h3>
+            <p><time dateTime={macro.startsAt.slice(0,10)}>{macro.startsAt.slice(0,10)}</time> — <time dateTime={macro.endsAt.slice(0,10)}>{macro.endsAt.slice(0,10)}</time></p>
+            {macro.objectives && <p>{macro.objectives}</p>}
+            {canWrite && <button type="button" onClick={() => editCycle(macro)}>Editar ciclo</button>}
+          </div>
+          <div className="planning-meso-children">
+            {mesocycles.map(meso => {
+              const microcycles = cycles.filter(c => c.kind === 'MICRO' && c.parentId === meso.id);
+              return <section className="planning-meso-node" key={meso.id}>
+                <div className="planning-cycle-card planning-cycle--meso">
+                  <small>{kindNames.MESO}</small><h3>{meso.name}</h3>
+                  <p><time dateTime={meso.startsAt.slice(0,10)}>{meso.startsAt.slice(0,10)}</time> — <time dateTime={meso.endsAt.slice(0,10)}>{meso.endsAt.slice(0,10)}</time></p>
+                  {meso.objectives && <p>{meso.objectives}</p>}
+                  {canWrite && <button type="button" onClick={() => editCycle(meso)}>Editar ciclo</button>}
+                </div>
+                <div className="planning-micro-children">
+                  {microcycles.map(micro => <article className="planning-cycle-card planning-cycle--micro" key={micro.id}>
+                    <small>{kindNames.MICRO}</small><h3>{micro.name}</h3>
+                    <p><time dateTime={micro.startsAt.slice(0,10)}>{micro.startsAt.slice(0,10)}</time> — <time dateTime={micro.endsAt.slice(0,10)}>{micro.endsAt.slice(0,10)}</time></p>
+                    {micro.objectives && <p>{micro.objectives}</p>}
+                    <p className="planning-cycle-training-count">{micro.trainings.length} {micro.trainings.length === 1 ? 'treino associado' : 'treinos associados'}</p>
+                    {micro.trainings.length > 0 && <ul className="planning-cycle-training-list">
+                      {micro.trainings.map(training => <li key={training.id}>
+                        <time dateTime={training.startsAt}>{new Date(training.startsAt).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'})}</time>
+                        <span>{training.durationMinutes} min</span>
+                        <span>{training.status === 'COMPLETED' ? 'Concluído' : training.status === 'CANCELLED' ? 'Cancelado' : 'Planeado'}</span>
+                      </li>)}
+                    </ul>}
+                    {canWrite && <button type="button" onClick={() => editCycle(micro)}>Editar ciclo</button>}
+                  </article>)}
+                  {microcycles.length === 0 && <p className="planning-empty-child">Ainda sem microciclos.</p>}
+                </div>
+              </section>;
+            })}
+            {mesocycles.length === 0 && <p className="planning-empty-child">Ainda sem mesociclos.</p>}
+          </div>
+        </article>;
+      })}
+      {cycles.filter(c => c.kind !== 'MACRO' && !cycles.some(parent => parent.id === c.parentId)).map(cycle => <article className="planning-cycle-card planning-cycle--orphan" key={cycle.id}>
+        <small>{kindNames[cycle.kind]}</small><h3>{cycle.name}</h3>
+        <p>Este ciclo não tem um ciclo superior associado.</p>
+        {canWrite && <button type="button" onClick={() => editCycle(cycle)}>Editar ciclo</button>}
       </article>)}
     </div></section>
   </main>;
