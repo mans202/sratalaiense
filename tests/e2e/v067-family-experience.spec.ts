@@ -62,6 +62,11 @@ test.describe('v0.67 — experiência do atleta e da família', () => {
     await expect(profileNav.getByRole('link', { name: 'Evolução' })).toHaveAttribute('href', '#athlete-evolution');
     await expect(profileNav.getByRole('link', { name: 'Treinos' })).toHaveAttribute('href', '#athlete-training-history');
     await expect(profileNav.getByRole('link', { name: 'Avaliações' })).toHaveCSS('min-height', '44px');
+    await expect(page.locator('#athlete-summary')).toBeVisible();
+    await expect(page.locator('#athlete-matches')).toBeVisible();
+    await expect(page.locator('#athlete-evaluations')).toBeVisible();
+    await expect(page.locator('#athlete-evolution')).toBeVisible();
+    await expect(page.locator('#athlete-training-history')).toBeVisible();
   });
 
   test('Navegação familiar permanece utilizável em ecrãs móveis', async ({ page }, info) => {
