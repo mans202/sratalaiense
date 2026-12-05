@@ -1,6 +1,6 @@
 # New Game — Estado de releases e ponto de retoma
 
-Atualizado: 5 de dezembro de 2026, 22:38 UTC  
+Atualizado: 5 de dezembro de 2026, 22:49 UTC  
 Main após consolidação documental: `6a024708d9d9ff3435080c20948d33c468c2fde4`  
 Branch de implementação atual: `feat/v071-match-sheet-lock-archive-implementation`
 
@@ -46,12 +46,14 @@ Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e plano
 
 ## Trabalho em curso — v0.71
 
-- Branch: `feat/v071-match-sheet-lock-archive-implementation`, criada a partir do main após merge da PR documental #234.
-- PR funcional ainda não criada.
-- Plano funcional: `docs/plans/v071/plan.md`.
-- Implementação funcional ainda não iniciada/confirmada.
-- Próximo passo: confirmar todos os pontos de escrita/leitura de Match, convocatórias, estatísticas, relatórios e estratégia; desenhar proteção server-side comum e testes de bypass antes de editar schema/UI.
-- Não criar PR funcional nem fazer merge/deploy enquanto não passarem CI, testes de autorização, regressão, E2E e gates de dados/migração aplicáveis.
+- Branch: `feat/v071-match-sheet-lock-archive-implementation`, baseada no main após PR documental #234.
+- PR funcional ainda não criada; código em implementação.
+- Plano: `docs/plans/v071/plan.md`.
+- Implementado nesta branch: campos Prisma `sheetStatus` / `archivedAt`; migração aditiva e triggers de proteção DB; ações API de fecho/reabertura/arquivo/recuperação com motivo e auditoria; filtro de arquivo nas listagens; UI de estado e arquivo; remoção das opções operacionais Adiado/Cancelado; testes unitários, integração PostgreSQL sintético e E2E.
+- CI workflow atualizado para incluir E2E v0.71 nos três viewports.
+- Ainda por executar: CI completo, revisão de diff, Preview funcional, migração sintética com amostras históricas, gates de backup/restore/rollback e produção.
+- Próximo passo: validar diff e executar CI através de PR; corrigir qualquer falha antes de considerar merge.
+- Não executar migração nem deploy de produção até os gates estarem comprovados.
 
 ## Próximas releases — planos individuais existentes
 
