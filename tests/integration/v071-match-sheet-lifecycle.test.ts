@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createTestDatabase } from '../helpers/test-database';
 
 let db: Awaited<ReturnType<typeof createTestDatabase>>;
-before(async () => { db = await createTestDatabase(); });
+before(async () => { db = await createTestDatabase({ seedLegacyMatchV071: true }); });
 after(async () => { await db?.close(); });
 
 test('v0.71 preserves a pre-existing legacy status and defaults its sheet to OPEN', async () => {
