@@ -262,29 +262,6 @@ jobs:
           set -euo pipefail
           apt-get update -qq
           apt-get install -y --no-install-recommends git >/dev/null
-      - name: Verify backup integrity, release SHA and freshness
-        env:
-          RELEASE_SHA: ${{ github.event.pull_request.head.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -s evidence/newgame-v071-production-backup.dump.gpg
-          test -s evidence/RESTORE_VERIFIED.txt
-          grep -F "Release SHA: $RELEASE_SHA" evidence/RESTORE_VERIFIED.txt
-          grep -F "isolated PostgreSQL 17 restore: PASS" evidence/RESTORE_VERIFIED.txt
-          grep -F "Exact v0.71 migration rehearsal: PASS" evidence/RESTORE_VERIFIED.txt
-          (cd evidence && sha256sum -c SHA256SUMS)
-          backup_epoch="$(date -u -d "$(sed -n 's/^Backup UTC: //p' evidence/RESTORE_VERIFIED.txt)" +%s)"
-          now_epoch="$(date -u +%s)"
-          age="$((now_epoch-backup_epoch))"
-          if (( age < 0 || age > 3600 )); then
-            echo "::error::Verified backup is older than 60 minutes; refusing production migration"
-            exit 1
-          fi
-          echo "Fresh restore-verified backup: PASS (age ${age}s)"
-          expected_migration_sha="$(cat evidence/MIGRATION_SHA256.txt)"
-          actual_migration_sha="$(sha256sum prisma/migrations/20261205220000_v071_match_sheet_lifecycle/migration.sql | awk '{print $1}')"
-          test "$expected_migration_sha" = "$actual_migration_sha" || { echo "::error::Migration checksum differs from rehearsed source"; exit 1; }
       - name: Verify PR #235 is still open at the exact release SHA
         env:
           GH_TOKEN: ${{ github.token }}
@@ -310,6 +287,29 @@ jobs:
         with:
           name: newgame-v071-pre-migration-backup-${{ github.event.pull_request.head.sha }}
           path: evidence
+      - name: Verify backup integrity, release SHA and freshness
+        env:
+          RELEASE_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s evidence/newgame-v071-production-backup.dump.gpg
+          test -s evidence/RESTORE_VERIFIED.txt
+          grep -F "Release SHA: $RELEASE_SHA" evidence/RESTORE_VERIFIED.txt
+          grep -F "isolated PostgreSQL 17 restore: PASS" evidence/RESTORE_VERIFIED.txt
+          grep -F "Exact v0.71 migration rehearsal: PASS" evidence/RESTORE_VERIFIED.txt
+          (cd evidence && sha256sum -c SHA256SUMS)
+          backup_epoch="$(date -u -d "$(sed -n 's/^Backup UTC: //p' evidence/RESTORE_VERIFIED.txt)" +%s)"
+          now_epoch="$(date -u +%s)"
+          age="$((now_epoch-backup_epoch))"
+          if (( age < 0 || age > 3600 )); then
+            echo "::error::Verified backup is older than 60 minutes; refusing production migration"
+            exit 1
+          fi
+          echo "Fresh restore-verified backup: PASS (age ${age}s)"
+          expected_migration_sha="$(cat evidence/MIGRATION_SHA256.txt)"
+          actual_migration_sha="$(sha256sum prisma/migrations/20261205220000_v071_match_sheet_lifecycle/migration.sql | awk '{print $1}')"
+          test "$expected_migration_sha" = "$actual_migration_sha" || { echo "::error::Migration checksum differs from rehearsed source"; exit 1; }
       - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
