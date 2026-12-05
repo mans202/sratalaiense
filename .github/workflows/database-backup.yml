@@ -39,6 +39,10 @@ on:
         description: 'Rehearse exact reviewed v0.58 additive migration on an isolated production restore only'
         type: boolean
         default: false
+      rehearse_v070:
+        description: 'Rehearse exact merged v0.70 additive migration on an isolated production restore only'
+        type: boolean
+        default: false
   schedule:
     - cron: '15 3 * * *'
 permissions:
