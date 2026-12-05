@@ -23,3 +23,19 @@
 .planning-status,.planning-error{padding:12px 14px;border-radius:10px;background:#eff7f1}.planning-error{background:#fff0ee;color:#8b2525;border:1px solid #efc7c2}
 @media(max-width:700px){.planning-hero{grid-template-columns:1fr}.planning-hero-pitch{width:min(60vw,210px);justify-self:center;max-height:260px}.planning-toolbar,.planning-section-heading{align-items:stretch;flex-direction:column}.planning-toolbar select{margin-left:0;width:100%}.planning-cycle-form{grid-template-columns:1fr}.planning-cycle-form label:has(textarea){grid-column:auto}.planning-event-list{grid-template-columns:1fr}.planning-hero-actions>*{flex:1;text-align:center}}
 @media(prefers-reduced-motion:reduce){.planning-page *{scroll-behavior:auto}}
+
+/* v0.68 — visual hierarchy for macro/meso/micro cycles */
+.planning-cycle-tree{display:grid;gap:22px}
+.planning-macro-node{display:grid;gap:12px;padding:16px;border:1px solid #cfe2d5;border-radius:16px;background:#f8fcf9}
+.planning-macro-node>.planning-cycle-card{background:#edf7ef;border-color:#c7dfce}
+.planning-meso-children{display:grid;gap:14px;padding-left:clamp(12px,3vw,34px);border-left:3px solid #cfe2d5}
+.planning-meso-node{display:grid;gap:10px}
+.planning-meso-node>.planning-cycle-card{background:#f2f7fc;border-color:#d4e3f0}
+.planning-micro-children{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px;padding-left:clamp(12px,3vw,28px);border-left:2px solid #dce8f1}
+.planning-micro-children>.planning-cycle-card{background:#fffaf0;border-color:#f0dfb8}
+.planning-cycle-training-count{font-weight:850;color:#805916}
+.planning-cycle-training-list{display:grid;gap:6px;list-style:none;padding:0;margin:8px 0 0}
+.planning-cycle-training-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:8px 9px;border-radius:8px;background:#fff;border:1px solid #f0e5cd;color:#526357;font-size:.82rem}
+.planning-empty-child{margin:0;padding:12px;border:1px dashed #cbd9ce;border-radius:10px;color:#65796c;font-size:.9rem}
+.planning-cycle--orphan{border-style:dashed}
+@media(max-width:640px){.planning-macro-node{padding:10px}.planning-meso-children,.planning-micro-children{padding-left:10px}.planning-cycle-training-list li{display:grid;grid-template-columns:1fr auto}}
