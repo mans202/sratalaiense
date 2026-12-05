@@ -183,6 +183,29 @@ jobs:
           if(pr.state!=='open'||pr.merged||pr.base.ref!=='main'||pr.head.ref!=='feat/v071-match-sheet-lock-archive-implementation'||pr.head.sha!==process.env.RELEASE_SHA)
             throw new Error('PR #235 is not open at the exact v0.71 source SHA');
           JS
+      - name: Wait for successful Vercel Preview deployment of the exact source SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          const headers={authorization:`Bearer ${process.env.GH_TOKEN}`,accept:'application/vnd.github+json'};
+          for(let attempt=0;attempt<40;attempt++){
+            const response=await fetch(`https://api.github.com/repos/mans202/sratalaiense/commits/${process.env.RELEASE_SHA}/status`,{headers});
+            if(!response.ok) throw new Error('Unable to read Vercel Preview status');
+            const result=await response.json();
+            const vercel=(result.statuses||[]).filter(item=>String(item.context).toLowerCase().includes('vercel'));
+            if(vercel.some(item=>['failure','error'].includes(item.state))) throw new Error('Vercel Preview failed for the reviewed source SHA');
+            if(vercel.length&&vercel.every(item=>item.state==='success')){
+              console.log('Vercel Preview is successful for exact release SHA: '+process.env.RELEASE_SHA);
+              process.exit(0);
+            }
+            await new Promise(resolve=>setTimeout(resolve,15000));
+          }
+          throw new Error('Vercel Preview did not become successful within 10 minutes');
+          JS
       - name: Checkout the exact v0.71 source SHA
         uses: actions/checkout@v4
         with:
