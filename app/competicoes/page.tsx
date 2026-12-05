@@ -36,7 +36,8 @@ export default function CompetitionsPage() {
   async function load() {
     try {
       const [data, opponentData] = await Promise.all([json(await fetch('/api/competitions', { cache: 'no-store' })), json(await fetch('/api/opponent-clubs', { cache: 'no-store' }))]);
-      setCompetitions(data.competitions || []);\n      try { const matchData = await json(await fetch('/api/matches', { cache: 'no-store' })); setMatches(Array.isArray(matchData.matches) ? matchData.matches : []); } catch { setMatches([]); }
+      setCompetitions(data.competitions || []);
+      try { const matchData = await json(await fetch('/api/matches', { cache: 'no-store' })); setMatches(Array.isArray(matchData.matches) ? matchData.matches : []); } catch { setMatches([]); }
       setVenues(data.venues || []);
       setClubs(data.clubs || []);
       setOpponentClubs(opponentData.clubs || []);
