@@ -22,7 +22,6 @@ on:
         options:
           - v039
           - v058
-          - v070
 permissions:
   contents: read
 concurrency:
@@ -62,6 +61,5 @@ jobs:
           case "$MIGRATION_VERSION" in
             v039) node scripts/migrate-reviewed.cjs ;;
             v058) node scripts/migrate-v058-reviewed.cjs ;;
-            v070) node scripts/migrate-v070-reviewed.cjs ;;
             *) echo '::error::Unsupported reviewed migration version'; exit 1 ;;
           esac
