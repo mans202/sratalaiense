@@ -6,6 +6,8 @@ import PublicBrandImage from "./components/public-brand-image";
 import { publicAssets } from "../lib/public-assets";
 import { sessionContext } from "../lib/session";
 import { prisma } from "../lib/db";
+import { currentClubScope } from "../lib/tenant-context";
+import { canPerformClubAction, type Area } from "../lib/club-permissions";
 
 const icons: { [key: string]: string } = {
   home: "⌂",
@@ -105,6 +107,44 @@ export default async function GlobalNavigation() {
     }
   } else {
     account.push({ href: "/login", icon: "login", label: "Entrar" });
+  }
+
+  // Menu visibility follows the effective club permissions, not only the global role.
+  // APIs remain the security boundary; this keeps navigation consistent with them.
+  if (user && (user.role !== "SUPER_ADMIN" || session?.impersonator)) {
+    const scope = await currentClubScope(user.id);
+    if (!scope) {
+      sports.length = 0;
+    } else {
+      const areaByHref: Record<string, Area> = {
+        "/admin/desporto": "ATHLETES",
+        "/dashboard": "TECHNICAL_COORDINATION",
+        "/jogos": "MATCHES",
+        "/competicoes": "MATCHES",
+        "/estatisticas": "MATCHES",
+        "/treinos": "TRAINING",
+        "/admin/desporto/planeamento": "PLANNING",
+        "/avaliacoes": "EVALUATIONS",
+        "/avisos": "COMMUNICATIONS",
+        "/historico-atletas": "ATHLETES",
+      };
+      const areas = [...new Set(sports.map(item => areaByHref[item.href]).filter((area): area is Area => Boolean(area)))];
+      const permissionEntries = await Promise.all(areas.map(async area => [
+        area,
+        await canPerformClubAction({
+          userId: user.id,
+          clubId: scope.clubId,
+          role: scope.role,
+          area,
+          action: "VIEW",
+        }),
+      ] as const));
+      const allowed = new Map(permissionEntries);
+      for (let index = sports.length - 1; index >= 0; index -= 1) {
+        const area = areaByHref[sports[index].href];
+        if (area && !allowed.get(area)) sports.splice(index, 1);
+      }
+    }
   }
 
   const sections: NavSection[] = [
