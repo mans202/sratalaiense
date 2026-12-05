@@ -17,7 +17,8 @@ async function json(response: Response) { const data = await response.json().cat
 
 export default function CompetitionsPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
-  const [venues, setVenues] = useState<Venue[]>([]);\n  const [matches, setMatches] = useState<MatchSummary[]>([]);
+  const [venues, setVenues] = useState<Venue[]>([]);
+  const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
   const [opponentClubs, setOpponentClubs] = useState<OpponentClub[]>([]);
   const [permissions, setPermissions] = useState<Permissions>({ create: false, update: false, delete: false });
