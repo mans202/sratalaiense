@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 type AuditInput = {
   clubId?: string | null;
   actorId: string;
-  entityType: 'ATHLETE' | 'MATCH_CALLUP' | 'EVALUATION';
+  entityType: 'ATHLETE' | 'MATCH_CALLUP' | 'EVALUATION' | 'MATCH_LIFECYCLE';
   entityId: string;
   action: string;
   before?: unknown;
