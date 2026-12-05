@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import './planning.css';
 
 type Team = { id: string; name: string; season: string; clubName: string };
-type Cycle = { id: string; kind: 'MACRO'|'MESO'|'MICRO'; name: string; startsAt: string; endsAt: string; parentId: string|null; objectives: string|null; trainings: { id: string; startsAt: string; durationMinutes: number; status: 'PLANNED'|'COMPLETED'|'CANCELLED' }[] };
+type Cycle = { id: string; kind: 'MACRO'|'MESO'|'MICRO'; name: string; startsAt: string; endsAt: string; parentId: string|null; objectives: string|null; trainingCount?: number; trainings: { id: string; startsAt: string; durationMinutes: number; status: 'PLANNED'|'COMPLETED'|'CANCELLED' }[] };
 const kindNames = { MACRO: 'Macrociclo', MESO: 'Mesociclo', MICRO: 'Microciclo' };
 export default function PlanningPage() {
   const [teams, setTeams] = useState<Team[]>([]);
@@ -29,6 +29,7 @@ export default function PlanningPage() {
   const [trainingLocation, setTrainingLocation] = useState('');
   const [trainingObjectives, setTrainingObjectives] = useState('');
   const [calendarRevision, setCalendarRevision] = useState(0);
+  const [cyclesRevision, setCyclesRevision] = useState(0);
   const [events, setEvents] = useState<{id:string;teamId:string;date:string;time:string;title:string;type:'training'|'game';href?:string}[]>([]);
   useEffect(() => {
     let alive = true;
@@ -50,7 +51,7 @@ export default function PlanningPage() {
       if (alive) { setCycles(result.cycles || []); setCanWrite(result.canWrite === true); }
     }).catch(e => { if (alive) setError(e.message); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [teamId]);
+  }, [teamId, cyclesRevision]);
   useEffect(() => {
     if (!teamId) { setEvents([]); return; }
     let alive = true;
@@ -100,6 +101,7 @@ export default function PlanningPage() {
       if (!response.ok) throw Error(result.error || 'Não foi possível criar o treino');
       setTrainingStartsAt(''); setTrainingLocation(''); setTrainingObjectives('');
       setCalendarRevision(value => value + 1);
+      setCyclesRevision(value => value + 1);
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro de ligação'); }
     finally { setBusy(false); }
   }
@@ -159,6 +161,8 @@ export default function PlanningPage() {
           const result = await response.json();
           if (!response.ok) throw Error(result.error || 'Não foi possível associar o treino');
           setTrainingId(''); setSelectedMicrocycle('');
+          setCalendarRevision(value => value + 1);
+          setCyclesRevision(value => value + 1);
         } catch(e) { setError(e instanceof Error ? e.message : 'Erro de ligação'); }
         finally { setBusy(false); }
       }}>Associar treino</button>
@@ -190,7 +194,7 @@ export default function PlanningPage() {
                     <small>{kindNames.MICRO}</small><h3>{micro.name}</h3>
                     <p><time dateTime={micro.startsAt.slice(0,10)}>{micro.startsAt.slice(0,10)}</time> — <time dateTime={micro.endsAt.slice(0,10)}>{micro.endsAt.slice(0,10)}</time></p>
                     {micro.objectives && <p>{micro.objectives}</p>}
-                    <p className="planning-cycle-training-count">{micro.trainings.length} {micro.trainings.length === 1 ? 'treino associado' : 'treinos associados'}</p>
+                    <p className="planning-cycle-training-count">{micro.trainingCount ?? micro.trainings.length} {(micro.trainingCount ?? micro.trainings.length) === 1 ? 'treino associado' : 'treinos associados'}</p>
                     {micro.trainings.length > 0 && <ul className="planning-cycle-training-list">
                       {micro.trainings.map(training => <li key={training.id}>
                         <time dateTime={training.startsAt}>{new Date(training.startsAt).toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'})}</time>
@@ -198,6 +202,7 @@ export default function PlanningPage() {
                         <span>{training.status === 'COMPLETED' ? 'Concluído' : training.status === 'CANCELLED' ? 'Cancelado' : 'Planeado'}</span>
                       </li>)}
                     </ul>}
+                    {(micro.trainingCount ?? micro.trainings.length) > micro.trainings.length && <p className="planning-empty-child">A mostrar os {micro.trainings.length} treinos mais recentes.</p>}
                     {canWrite && <button type="button" onClick={() => editCycle(micro)}>Editar ciclo</button>}
                   </article>)}
                   {microcycles.length === 0 && <p className="planning-empty-child">Ainda sem microciclos.</p>}
