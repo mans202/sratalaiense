@@ -47,6 +47,8 @@ export async function createTestDatabase(options: { seedV063History?: boolean; s
   await client.query(await readFile('prisma/migrations/20261031210000_v040_sports_planning/migration.sql', 'utf8'));
   // v0.47 permission rules and audit tables must exist in every synthetic tenant test database.
   await client.query(await readFile('prisma/migrations/20261103160000_v047_configurable_permissions/migration.sql', 'utf8'));
+  // CoachMonthlyPlan is part of the current Prisma schema and must exist in the shared synthetic fixture.
+  await client.query(await readFile('prisma/migrations/20261103210000_v048_coach_monthly_plans/migration.sql', 'utf8'));
   // Keep synthetic migrations in release order so E2E exercises the exact Prisma schema.
   await client.query(await readFile('prisma/migrations/20261103213000_v048_coordination_resources/migration.sql', 'utf8'));
   await client.query(await readFile('prisma/migrations/20261103230000_v049_match_evaluation_periods/migration.sql', 'utf8'));
