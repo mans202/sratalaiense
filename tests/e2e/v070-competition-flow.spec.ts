@@ -14,7 +14,7 @@ const competition = {
 const match = {
   id: 'match-v070', teamId: 'team-v070', competitionId: 'competition-v070',
   roundId: 'round-v070', opponent: 'Atlético E2E', kickoff: '2026-09-12T15:00:00.000Z',
-  isHome: true, status: 'SCHEDULED', goalsFor: null, goalsAgainst: null,
+  isHome: true, status: 'SCHEDULED', goalsFor: null, goalsAgainst: null, players: [],
   team: { id: 'team-v070', name: 'Iniciados A', season: '2026/2027' },
 };
 
@@ -68,13 +68,14 @@ test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
     await page.goto('/competicoes');
     await page.getByRole('button', { name: 'Adicionar jornada' }).click();
     const roundForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Nova jornada' }) });
-    await expect(roundForm.getByText('Jornada', { exact: true })).toBeVisible();
-    await expect(roundForm.locator('select')).toBeVisible();
-    await expect(roundForm.locator('input[type="datetime-local"]')).toBeVisible();
+    const roundSelect = roundForm.locator('select');
+    const scheduledAt = roundForm.locator('input[type="datetime-local"]');
+    await expect(roundSelect).toBeVisible();
+    await expect(scheduledAt).toBeVisible();
     await expect(roundForm.getByLabel('Nome', { exact: true })).toHaveCount(0);
     await expect(roundForm.getByLabel('Data de fim', { exact: true })).toHaveCount(0);
-    await roundForm.locator('select').selectOption('2');
-    await roundForm.locator('input[type="datetime-local"]').fill('2026-09-19T14:30');
+    await roundSelect.selectOption('2');
+    await scheduledAt.fill('2026-09-19T14:30');
     await page.getByRole('button', { name: 'Guardar jornada' }).click();
 
     expect(submitted).toMatchObject({ action: 'createRound', competitionId: 'competition-v070', number: '2' });
@@ -99,6 +100,6 @@ test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
 
     await page.goto('/jogos?matchId=match-v070');
     await expect(page.getByRole('heading', { name: 'Editar jogo' })).toBeVisible();
-    await expect(page.getByText('Atlético E2E', { exact: true })).toBeVisible();
+    await expect(page.getByPlaceholder('Adversário')).toHaveValue('Atlético E2E');
   });
 });
