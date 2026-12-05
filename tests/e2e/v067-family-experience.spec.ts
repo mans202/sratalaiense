@@ -49,6 +49,21 @@ test.describe('v0.67 — experiência do atleta e da família', () => {
     expect(crossClubTraining.status()).toBe(404);
   });
 
+
+  test('Perfil do atleta oferece navegação direta para avaliações e evolução', async ({ page }) => {
+    await page.goto('/__test__/session?role=GUARDIAN&club=A');
+    await page.goto('/atleta/athlete-a/treinos');
+
+    await expect(page.getByRole('heading', { name: 'Atleta Sintético A' })).toBeVisible();
+    const profileNav = page.getByRole('navigation', { name: 'Navegação do perfil do atleta' });
+    await expect(profileNav.getByRole('link', { name: 'Resumo' })).toHaveAttribute('href', '#athlete-summary');
+    await expect(profileNav.getByRole('link', { name: 'Jogos' })).toHaveAttribute('href', '#athlete-matches');
+    await expect(profileNav.getByRole('link', { name: 'Avaliações' })).toHaveAttribute('href', '#athlete-evaluations');
+    await expect(profileNav.getByRole('link', { name: 'Evolução' })).toHaveAttribute('href', '#athlete-evolution');
+    await expect(profileNav.getByRole('link', { name: 'Treinos' })).toHaveAttribute('href', '#athlete-training-history');
+    await expect(profileNav.getByRole('link', { name: 'Avaliações' })).toHaveCSS('min-height', '44px');
+  });
+
   test('Navegação familiar permanece utilizável em ecrãs móveis', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile');
     await page.goto('/__test__/session?role=GUARDIAN');
