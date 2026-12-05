@@ -19,7 +19,7 @@ const match = {
 };
 
 test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
-  test('apresenta os jogos dentro da jornada e permite abrir a ficha', async ({ page }) => {
+  test('apresenta os jogos dentro da jornada e permite abrir a ficha', async ({ page }, info) => {
     await page.goto('/__test__/session?role=CLUB_MANAGER&club=A');
     await page.route('**/api/competitions', route => route.fulfill({
       status: 200, contentType: 'application/json',
@@ -35,6 +35,7 @@ test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
 
     await page.goto('/competicoes');
     await expect(page.getByRole('heading', { name: 'Competições, jornadas e locais' })).toBeVisible();
+    if (info.project.name === 'mobile') await page.getByRole('button', { name: 'Abrir menu' }).click();
     await expect(page.getByRole('link', { name: 'Competições' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Jogos e resultados' })).toHaveCount(0);
     await expect(page.getByText('Jornada 1', { exact: true })).toBeVisible();
@@ -66,13 +67,14 @@ test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
 
     await page.goto('/competicoes');
     await page.getByRole('button', { name: 'Adicionar jornada' }).click();
-    await expect(page.getByLabel('Jornada', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Horário da jornada')).toBeVisible();
     const roundForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Nova jornada' }) });
+    await expect(roundForm.getByText('Jornada', { exact: true })).toBeVisible();
+    await expect(roundForm.locator('select')).toBeVisible();
+    await expect(roundForm.locator('input[type="datetime-local"]')).toBeVisible();
     await expect(roundForm.getByLabel('Nome', { exact: true })).toHaveCount(0);
     await expect(roundForm.getByLabel('Data de fim', { exact: true })).toHaveCount(0);
-    await page.getByLabel('Jornada', { exact: true }).selectOption('2');
-    await page.getByLabel('Horário da jornada').fill('2026-09-19T14:30');
+    await roundForm.locator('select').selectOption('2');
+    await roundForm.locator('input[type="datetime-local"]').fill('2026-09-19T14:30');
     await page.getByRole('button', { name: 'Guardar jornada' }).click();
 
     expect(submitted).toMatchObject({ action: 'createRound', competitionId: 'competition-v070', number: '2' });
@@ -97,6 +99,6 @@ test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
 
     await page.goto('/jogos?matchId=match-v070');
     await expect(page.getByRole('heading', { name: 'Editar jogo' })).toBeVisible();
-    await expect(page.getByText('Atlético E2E')).toBeVisible();
+    await expect(page.getByText('Atlético E2E', { exact: true })).toBeVisible();
   });
 });
