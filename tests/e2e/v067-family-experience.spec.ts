@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('v0.67 — experiência do atleta e da família', () => {
+  test('Guardian encontra os percursos familiares na área reservada', async ({ page }) => {
+    await page.goto('/__test__/session?role=GUARDIAN');
+    await page.goto('/area-reservada');
+
+    await expect(page.getByRole('link', { name: /Os meus atletas/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Notificações/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Inscrições e documentos/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Os meus pagamentos/ })).toBeVisible();
+    await expect(page.locator('a[href^="/admin/desporto"]')).toHaveCount(0);
+  });
+
+  test('Guardian consulta o diretório sem controlos interativos aninhados em ligações', async ({ page }) => {
+    await page.goto('/__test__/session?role=GUARDIAN');
+    await page.goto('/meus-atletas');
+
+    await expect(page.getByRole('heading', { name: 'Os meus atletas' })).toBeVisible();
+    const cards = page.locator('.family-athlete-card');
+    for (let index = 0; index < await cards.count(); index++) {
+      const card = cards.nth(index);
+      await expect(card.locator('a.family-athlete-card-link')).toHaveCount(1);
+      await expect(card.locator('a.family-athlete-card-cta')).toHaveCount(1);
+      await expect(card.locator('a details')).toHaveCount(0);
+      await expect(card.locator('a a')).toHaveCount(0);
+    }
+  });
+
+  test('Navegação familiar permanece utilizável em ecrãs móveis', async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile');
+    await page.goto('/__test__/session?role=GUARDIAN');
+    await page.goto('/area-reservada');
+    await page.getByRole('button', { name: 'Abrir menu' }).click();
+    const sidebar = page.locator('#sra-mobile-navigation');
+    await expect(sidebar.getByRole('link', { name: 'Os meus atletas' })).toBeVisible();
+    await expect(sidebar.getByRole('link', { name: 'Notificações' })).toBeVisible();
+    await expect(sidebar.getByRole('link', { name: 'Inscrições e documentos' })).toBeVisible();
+    await expect(sidebar.locator('a[href^="/admin/desporto"]')).toHaveCount(0);
+  });
+});
