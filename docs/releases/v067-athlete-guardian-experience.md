@@ -10,7 +10,8 @@ Simplificar o acesso dos atletas e das famílias ao acompanhamento desportivo, s
 - Diretório familiar com cartões de atleta mais claros, resumo das avaliações publicadas e ligação explícita para o perfil desportivo.
 - Separação entre a ligação para abrir o perfil e os controlos de consulta das avaliações, evitando elementos interativos aninhados.
 - Melhorias de foco visível, alvos de toque e apresentação responsiva nos cartões familiares.
-- Regressões E2E para navegação familiar e estrutura acessível dos cartões em desktop, tablet e mobile.
+- Perfil do atleta com navegação por âncoras para resumo, jogos, avaliações, evolução e histórico de treinos, com alvos de toque e foco visível.
+- Regressões E2E para navegação familiar, perfil do atleta e estrutura acessível dos cartões em desktop, tablet e mobile.
 
 ## Segurança e dados
 
