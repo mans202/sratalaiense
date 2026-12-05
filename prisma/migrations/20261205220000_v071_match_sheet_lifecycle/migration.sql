@@ -14,8 +14,13 @@ CREATE INDEX "Match_clubId_archivedAt_kickoff_idx"
 CREATE OR REPLACE FUNCTION sra_guard_match_lifecycle()
 RETURNS trigger AS $$
 BEGIN
-  IF TG_OP = 'INSERT' AND NEW."status" IN ('POSTPONED', 'CANCELLED') THEN
-    RAISE EXCEPTION 'Legacy match statuses cannot be used for new matches';
+  IF TG_OP = 'INSERT' THEN
+    IF NEW."status" IN ('POSTPONED', 'CANCELLED') THEN
+      RAISE EXCEPTION 'Legacy match statuses cannot be used for new matches';
+    END IF;
+    IF NEW."sheetStatus" <> 'OPEN' OR NEW."archivedAt" IS NOT NULL THEN
+      RAISE EXCEPTION 'New match sheets must start open and unarchived';
+    END IF;
   END IF;
 
   IF TG_OP = 'UPDATE' THEN
@@ -25,7 +30,8 @@ BEGIN
     END IF;
 
     IF OLD."sheetStatus" = 'CLOSED' OR OLD."archivedAt" IS NOT NULL
-       OR (OLD."sheetStatus" = 'OPEN' AND NEW."sheetStatus" = 'CLOSED') THEN
+       OR (OLD."sheetStatus" = 'OPEN' AND NEW."sheetStatus" = 'CLOSED')
+       OR (OLD."archivedAt" IS NULL AND NEW."archivedAt" IS NOT NULL) THEN
       IF (to_jsonb(NEW) - ARRAY['sheetStatus', 'archivedAt', 'updatedAt'])
          IS DISTINCT FROM
          (to_jsonb(OLD) - ARRAY['sheetStatus', 'archivedAt', 'updatedAt']) THEN
@@ -50,6 +56,17 @@ DECLARE
   parent_archived_at TIMESTAMP(3);
   target_match_id TEXT;
 BEGIN
+  IF TG_OP = 'UPDATE' AND NEW."matchId" IS DISTINCT FROM OLD."matchId" THEN
+    SELECT "sheetStatus", "archivedAt"
+      INTO parent_status, parent_archived_at
+      FROM "Match"
+      WHERE "id" = OLD."matchId"
+      FOR UPDATE;
+    IF NOT FOUND OR parent_status = 'CLOSED' OR parent_archived_at IS NOT NULL THEN
+      RAISE EXCEPTION 'Match sheet is closed or archived; reopen it before editing';
+    END IF;
+  END IF;
+
   target_match_id := CASE WHEN TG_OP = 'DELETE' THEN OLD."matchId" ELSE NEW."matchId" END;
   SELECT "sheetStatus", "archivedAt"
     INTO parent_status, parent_archived_at
