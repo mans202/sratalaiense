@@ -13,8 +13,13 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
         isHome: true,
       },
     });
-    expect(created.status(), await created.text()).toBe(201);
+    expect(created.status()).toBe(201);
     const matchId = (await created.json()).match.id as string;
+
+    const missingReason = await page.request.patch('/api/matches', {
+      data: { id: matchId, action: 'closeSheet', reason: '' },
+    });
+    expect(missingReason.status()).toBe(409);
 
     const closed = await page.request.patch('/api/matches', {
       data: { id: matchId, action: 'closeSheet', reason: 'Ficha validada pelo treinador' },
@@ -36,6 +41,11 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
       data: { id: matchId, action: 'reopenSheet', reason: 'Tentativa sem autorização' },
     });
     expect(coachReopen.status()).toBe(403);
+
+    const coachArchive = await page.request.patch('/api/matches', {
+      data: { id: matchId, action: 'archive', reason: 'Tentativa sem autorização' },
+    });
+    expect(coachArchive.status()).toBe(403);
 
     await page.goto('/__test__/session?role=COORDINATOR&club=A');
     const reopened = await page.request.patch('/api/matches', {
