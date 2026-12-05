@@ -23,7 +23,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const athleteTeamIds = athlete.memberships
     .filter(membership => !scope || membership.team.clubId === scope.clubId)
     .map(membership => membership.teamId);
-  const isGuardian = role === 'GUARDIAN';
+  // Guardian access is based exclusively on an explicit family link. A generic
+  // ATHLETES:VIEW permission must never widen a Guardian's scope to other athletes.
+  const isGuardian = user.role === 'GUARDIAN' || role === 'GUARDIAN';
   const guardianAllowed = isGuardian && guardianCanAccessAthlete(user.id, athlete.guardians);
   // A coach may only see teams explicitly assigned to them, even when the
   // athlete is also registered in other teams belonging to the same club.
@@ -36,10 +38,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const teams = assignedTeamIds;
   const visibleMemberships = athlete.memberships.filter(membership => teams.includes(membership.teamId));
   const coachAssigned = role === 'COACH' && teams.length > 0;
-  const canViewAthlete = globalAdmin || (!!scope && await canPerformClubAction({
+  const canViewAthlete = !isGuardian && (globalAdmin || (!!scope && await canPerformClubAction({
     userId: user.id, clubId: scope.clubId, role: scope.role, area: 'ATHLETES', action: 'VIEW',
-  }));
-  if (!guardianAllowed && (!canViewAthlete || (role === 'COACH' && !coachAssigned)))
+  })));
+  if (isGuardian ? !guardianAllowed : (!canViewAthlete || (role === 'COACH' && !coachAssigned)))
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
 
   const athleteClubIds = [...new Set(visibleMemberships.map(m => m.team.clubId).filter((value): value is string => Boolean(value)))];
