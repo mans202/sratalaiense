@@ -15,8 +15,9 @@ Simplificar o acesso dos atletas e das famílias ao acompanhamento desportivo, s
 
 ## Segurança e dados
 
-- Mantém-se a política existente: o encarregado de educação só consulta atletas ligados à sua conta e informação familiar autorizada.
-- Não se altera a matriz de permissões nem os endpoints de autorização nesta etapa.
+- Mantém-se a política de acesso apenas a atletas ligados ao Guardian.
+- O endpoint de resumo de treinos exige ligação familiar explícita para GUARDIAN; permissões genéricas `ATHLETES:VIEW` não alargam o acesso.
+- A matriz de permissões não é alterada.
 - Sem alterações ao schema Prisma, migrações, dados, secrets, email, flags ou domínios.
 - Os percursos existentes de avaliações publicadas, histórico, treinos, jogos e documentos são reutilizados.
 
