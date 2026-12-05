@@ -63,7 +63,7 @@ export async function GET() {
   const [competitions, canCreate, canUpdate, canDelete] = await Promise.all([
     prisma.competition.findMany({
       where: scope.global ? {} : { clubId: scope.clubId! },
-      include: { rounds: { orderBy: { number: 'asc' } }, _count: { select: { matches: true } } },
+      include: { rounds: { orderBy: { number: 'asc' }, include: { _count: { select: { matches: true } } } }, _count: { select: { matches: true } } },
       orderBy: [{ season: 'desc' }, { name: 'asc' }],
     }),
     canUse(scope, 'CREATE'), canUse(scope, 'UPDATE'), canUse(scope, 'DELETE'),
