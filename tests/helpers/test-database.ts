@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { startLocalPostgres } from "./local-postgres.mjs";
-export async function createTestDatabase(options: { seedV063History?: boolean } = {}) {
+export async function createTestDatabase(options: { seedV063History?: boolean; seedLegacyMatchV071?: boolean } = {}) {
   const configured = process.env.SRA_TEST_DATABASE_URL;
   if (configured) {
     const url = new URL(configured);
@@ -84,13 +84,16 @@ export async function createTestDatabase(options: { seedV063History?: boolean } 
   await client.query(await readFile('prisma/migrations/20261204120000_v063_activity_email_delivery/migration.sql', 'utf8'));
   // v0.70 competition rounds and v0.71 match-sheet lifecycle are additive.
   await client.query(await readFile('prisma/migrations/20261205140000_v070_round_scheduled_at/migration.sql', 'utf8'));
-  // Seed a pre-v0.71 legacy postponed match so the additive default is verified
-  // against an actual pre-existing row, not only newly created records.
-  await client.query(`
-    INSERT INTO "Team" ("id","name","season") VALUES ('legacy-team-v071','Equipa histórica v0.71','2026/2027');
-    INSERT INTO "Match" ("id","teamId","opponent","kickoff","status","createdAt","updatedAt")
-    VALUES ('legacy-match-v071','legacy-team-v071','Adversário histórico','2026-09-01T10:00:00Z','POSTPONED',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
-  `);
+  if (options.seedLegacyMatchV071) {
+    // Seed a pre-v0.71 legacy postponed match so the additive default is verified
+    // against an actual pre-existing row, not only newly created records.
+    await client.query(`
+      INSERT INTO "Team" ("id","name","season") VALUES ('legacy-team-v071','Equipa histórica v0.71','2026/2027');
+      INSERT INTO "Match" ("id","teamId","opponent","kickoff","status","createdAt","updatedAt")
+      VALUES ('legacy-match-v071','legacy-team-v071','Adversário histórico','2026-09-01T10:00:00Z','POSTPONED',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+    `);
+  
+  }
   await client.query(await readFile('prisma/migrations/20261205220000_v071_match_sheet_lifecycle/migration.sql', 'utf8'));
   if (options.seedV063History) {
     const preservedEmail = await client.query(`
