@@ -3,20 +3,21 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import './competitions.css';
 
-type Round = { id: string; number: number; name: string; startsAt: string | null; endsAt: string | null };
+type Round = { id: string; number: number; name: string; startsAt: string | null; endsAt: string | null; scheduledAt: string | null; _count?: { matches: number } };
 type Competition = { id: string; clubId: string; name: string; season: string; category: string | null; format: string | null; gameFormat: string | null; durationMinutes: number | null; startsAt: string | null; endsAt: string | null; isActive: boolean; rounds: Round[]; _count: { matches: number } };
 type Venue = { id: string; clubId: string; name: string; address: string | null; latitude: number | null; longitude: number | null; notes: string | null; opponentClubId: string | null; isDefault: boolean; opponentClub?: { id: string; name: string } | null; _count: { matches: number } };
 type Club = { id: string; name: string };
+type MatchSummary = { id: string; teamId: string; competitionId: string | null; roundId: string | null; opponent: string; kickoff: string; isHome: boolean; status: string; goalsFor: number | null; goalsAgainst: number | null; team?: { id: string; name: string; season: string } };
 type OpponentClub = { id: string; clubId: string | null; name: string; isActive: boolean };
 type Permissions = { create: boolean; update: boolean; delete: boolean };
 const emptyCompetition = { name: '', season: '2026/2027', category: '', format: '', gameFormat: 'F11', durationMinutes: '90', startsAt: '', endsAt: '', clubId: '' };
-const emptyRound = { number: '1', name: 'Jornada 1', startsAt: '', endsAt: '' };
+const emptyRound = { number: '1', scheduledAt: '' };
 const emptyVenue = { name: '', address: '', latitude: '', longitude: '', notes: '', clubId: '', opponentClubId: '', isDefault: false };
 async function json(response: Response) { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a operação.'); return data; }
 
 export default function CompetitionsPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
-  const [venues, setVenues] = useState<Venue[]>([]);
+  const [venues, setVenues] = useState<Venue[]>([]);\n  const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
   const [opponentClubs, setOpponentClubs] = useState<OpponentClub[]>([]);
   const [permissions, setPermissions] = useState<Permissions>({ create: false, update: false, delete: false });
@@ -33,7 +34,7 @@ export default function CompetitionsPage() {
   async function load() {
     try {
       const [data, opponentData] = await Promise.all([json(await fetch('/api/competitions', { cache: 'no-store' })), json(await fetch('/api/opponent-clubs', { cache: 'no-store' }))]);
-      setCompetitions(data.competitions || []);
+      setCompetitions(data.competitions || []);\n      try { const matchData = await json(await fetch('/api/matches', { cache: 'no-store' })); setMatches(Array.isArray(matchData.matches) ? matchData.matches : []); } catch { setMatches([]); }
       setVenues(data.venues || []);
       setClubs(data.clubs || []);
       setOpponentClubs(opponentData.clubs || []);
@@ -65,7 +66,7 @@ export default function CompetitionsPage() {
   async function saveRound(event: FormEvent) {
     event.preventDefault();
     if (!roundCompetition) return;
-    const ok = await send('/api/competitions', roundEditing ? 'PATCH' : 'POST', { action: roundEditing ? 'updateRound' : 'createRound', ...(roundEditing ? { id: roundEditing } : { competitionId: roundCompetition }), number: roundForm.number, name: roundForm.name, startsAt: roundForm.startsAt || null, endsAt: roundForm.endsAt || null });
+    const ok = await send('/api/competitions', roundEditing ? 'PATCH' : 'POST', { action: roundEditing ? 'updateRound' : 'createRound', ...(roundEditing ? { id: roundEditing } : { competitionId: roundCompetition }), number: roundForm.number, scheduledAt: roundForm.scheduledAt ? new Date(roundForm.scheduledAt).toISOString() : null });
     if (ok) { setRoundForm(emptyRound); setRoundEditing(null); }
   }
   async function saveVenue(event: FormEvent) {
@@ -94,11 +95,11 @@ export default function CompetitionsPage() {
       <div className="divide-y">
         {competitions.map(item => <article key={item.id} className="space-y-3 py-4">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{item.name}</h3><p className="text-sm text-slate-600">{item.season}{item.category ? ' · ' + item.category : ''}{item.format ? ' · ' + item.format : ''}{item.gameFormat ? ' · ' + item.gameFormat : ''}{item.durationMinutes ? ' · ' + item.durationMinutes + ' min' : ''} · {item._count.matches} jogo(s) · {item.isActive ? 'Ativa' : 'Arquivada'}</p></div><div className="flex flex-wrap gap-2">{permissions.update && <><button type="button" className="rounded border px-3 py-1 text-sm" onClick={() => editCompetition(item)}>Editar</button><button type="button" className="rounded border px-3 py-1 text-sm" onClick={() => void send('/api/competitions', 'PATCH', { action: 'setActive', id: item.id, isActive: !item.isActive })}>{item.isActive ? 'Arquivar' : 'Reativar'}</button></>}{permissions.delete && item._count.matches === 0 && <button type="button" className="rounded border px-3 py-1 text-sm" onClick={() => { if (window.confirm('Eliminar esta competição e as suas jornadas? Só é possível sem jogos associados.')) void send('/api/competitions', 'DELETE', { id: item.id }); }}>Eliminar</button>}{permissions.create && item.isActive && <button className="rounded border px-3 py-1 text-sm" onClick={() => { setRoundCompetition(item.id); setRoundEditing(null); setRoundForm(emptyRound); }}>Adicionar jornada</button>}</div></div>
-          {item.rounds.length > 0 && <ol className="flex flex-wrap gap-2">{item.rounds.map(round => <li key={round.id} className="rounded bg-slate-100 px-3 py-2 text-sm"><strong>{round.name}</strong> <span className="text-slate-500">({round.number})</span>{permissions.update && <button className="ml-2 underline" onClick={() => { setRoundCompetition(item.id); setRoundEditing(round.id); setRoundForm({ number: String(round.number), name: round.name, startsAt: round.startsAt?.slice(0, 10) || '', endsAt: round.endsAt?.slice(0, 10) || '' }); }}>Editar</button>}{permissions.delete && <button className="ml-2 underline" onClick={() => { if (window.confirm('Eliminar esta jornada?')) void send('/api/competitions', 'DELETE', { action: 'deleteRound', id: round.id }); }}>Eliminar</button>}</li>)}</ol>}
+          {item.rounds.length > 0 && <ol className="flex flex-wrap gap-2">{item.rounds.map(round => <li key={round.id} className="rounded bg-slate-100 px-3 py-2 text-sm"><strong>Jornada {round.number}</strong> <span className="text-slate-500">· {round.scheduledAt ? new Date(round.scheduledAt).toLocaleString('pt-PT') : 'Horário por definir'} · {round._count?.matches ?? matches.filter(match => match.roundId === round.id).length} jogo(s)</span>{permissions.update && <button className="ml-2 underline" onClick={() => { setRoundCompetition(item.id); setRoundEditing(round.id); setRoundForm({ number: String(round.number), scheduledAt: round.scheduledAt?.slice(0, 16) || '' }); }}>Editar</button>}{permissions.delete && <button className="ml-2 underline" onClick={() => { if (window.confirm('Eliminar esta jornada?')) void send('/api/competitions', 'DELETE', { action: 'deleteRound', id: round.id }); }}>Eliminar</button>}<div className="mt-2 grid gap-2">{matches.filter(match => match.competitionId === item.id && match.roundId === round.id).map(match => <a key={match.id} href={`/jogos?matchId=${encodeURIComponent(match.id)}`} className="rounded border bg-white px-3 py-2 text-sm hover:bg-slate-50"><strong>{match.isHome ? 'Casa' : 'Fora'} · {match.opponent}</strong><span className="ml-2 text-slate-500">{new Date(match.kickoff).toLocaleString('pt-PT')} · {match.status === 'COMPLETED' ? `${match.goalsFor ?? 0}–${match.goalsAgainst ?? 0}` : match.status}</span></a>)}{!matches.some(match => match.competitionId === item.id && match.roundId === round.id) && <p className="text-xs text-slate-500">Ainda não existem jogos associados a esta jornada.</p>}</div></li>)}</ol>}
         </article>)}
         {!competitions.length && <p className="py-4 text-sm text-slate-600">Ainda não existem competições registadas.</p>}
       </div>
-      {roundCompetition && <form onSubmit={saveRound} className="grid gap-3 rounded-lg bg-slate-50 p-4 md:grid-cols-2"><h3 className="font-semibold md:col-span-2">{roundEditing ? 'Editar jornada' : 'Nova jornada'}</h3><label className="grid gap-1 text-sm">Número<input className="rounded border p-2" type="number" min="1" max="100" required value={roundForm.number} onChange={e => setRoundForm({ ...roundForm, number: e.target.value })} /></label><label className="grid gap-1 text-sm">Nome<input className="rounded border p-2" required maxLength={100} value={roundForm.name} onChange={e => setRoundForm({ ...roundForm, name: e.target.value })} /></label><label className="grid gap-1 text-sm">Data de início<input className="rounded border p-2" type="date" value={roundForm.startsAt} onChange={e => setRoundForm({ ...roundForm, startsAt: e.target.value })} /></label><label className="grid gap-1 text-sm">Data de fim<input className="rounded border p-2" type="date" value={roundForm.endsAt} onChange={e => setRoundForm({ ...roundForm, endsAt: e.target.value })} /></label><div className="flex gap-2 md:col-span-2"><button className="rounded bg-slate-900 px-4 py-2 text-white" disabled={busy}>Guardar jornada</button><button type="button" className="rounded border px-4 py-2" onClick={() => { setRoundCompetition(null); setRoundEditing(null); }}>Fechar</button></div></form>}
+      {roundCompetition && <form onSubmit={saveRound} className="grid gap-3 rounded-lg bg-slate-50 p-4 md:grid-cols-2"><h3 className="font-semibold md:col-span-2">{roundEditing ? 'Editar jornada' : 'Nova jornada'}</h3><label className="grid gap-1 text-sm">Jornada<select className="rounded border p-2" required value={roundForm.number} onChange={e => setRoundForm({ ...roundForm, number: e.target.value })}>{Array.from({ length: 100 }, (_, index) => index + 1).map(number => <option key={number} value={String(number)}>Jornada {number}</option>)}</select></label><label className="grid gap-1 text-sm">Horário da jornada<input className="rounded border p-2" type="datetime-local" value={roundForm.scheduledAt} onChange={e => setRoundForm({ ...roundForm, scheduledAt: e.target.value })} /></label><p className="text-xs text-slate-500 md:col-span-2">O horário identifica a referência temporal da jornada. Cada jogo mantém a sua própria data e hora.</p><div className="flex gap-2 md:col-span-2"><button className="rounded bg-slate-900 px-4 py-2 text-white" disabled={busy}>Guardar jornada</button><button type="button" className="rounded border px-4 py-2" onClick={() => { setRoundCompetition(null); setRoundEditing(null); }}>Fechar</button></div></form>}
     </section>
 
     <section className="space-y-4 rounded-xl border p-5">
