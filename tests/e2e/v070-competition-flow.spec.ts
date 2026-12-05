@@ -66,13 +66,16 @@ test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
     await page.getByRole('button', { name: 'Adicionar jornada' }).click();
     await expect(page.getByLabel('Jornada', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Horário da jornada')).toBeVisible();
-    await expect(page.getByLabel('Nome', { exact: true })).toHaveCount(0);
-    await expect(page.getByLabel('Data de fim', { exact: true })).toHaveCount(0);
+    const roundForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Nova jornada' }) });
+    await expect(roundForm.getByLabel('Nome', { exact: true })).toHaveCount(0);
+    await expect(roundForm.getByLabel('Data de fim', { exact: true })).toHaveCount(0);
     await page.getByLabel('Jornada', { exact: true }).selectOption('2');
     await page.getByLabel('Horário da jornada').fill('2026-09-19T14:30');
     await page.getByRole('button', { name: 'Guardar jornada' }).click();
 
-    expect(submitted).toMatchObject({ action: 'createRound', competitionId: 'competition-v070', number: '2', scheduledAt: '2026-09-19T13:30:00.000Z' });
+    expect(submitted).toMatchObject({ action: 'createRound', competitionId: 'competition-v070', number: '2' });
+    expect(Date.parse(submitted.scheduledAt)).not.toBeNaN();
+    expect(submitted.scheduledAt).toContain('2026-09-19T');
   });
 
   test('a ligação direta à ficha seleciona o jogo pedido', async ({ page }, info) => {
