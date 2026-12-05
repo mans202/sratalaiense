@@ -35,6 +35,8 @@ test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
 
     await page.goto('/competicoes');
     await expect(page.getByRole('heading', { name: 'Competições, jornadas e locais' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Competições' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Jogos e resultados' })).toHaveCount(0);
     await expect(page.getByText('Jornada 1', { exact: true })).toBeVisible();
     await expect(page.getByText('Atlético E2E')).toBeVisible();
     await expect(page.getByRole('link', { name: /Casa · Atlético E2E/ })).toHaveAttribute('href', '/jogos?matchId=match-v070');
