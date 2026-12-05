@@ -12,6 +12,7 @@ import {
 const api = readFileSync('app/api/matches/route.ts', 'utf8');
 const migration = readFileSync('prisma/migrations/20261205220000_v071_match_sheet_lifecycle/migration.sql', 'utf8');
 const page = readFileSync('app/jogos/page.tsx', 'utf8');
+const history = readFileSync('app/admin/desporto/historico/page.tsx', 'utf8');
 
 test('only an open, non-archived match sheet is writable', () => {
   assert.equal(isMatchSheetWritable('OPEN', null), true);
@@ -59,4 +60,7 @@ test('matches API and database enforce the closed-sheet boundary', () => {
   assert.match(page, /Ficha fechada/);
   assert.doesNotMatch(page, /<option value="POSTPONED">Adiado<\/option>/);
   assert.doesNotMatch(page, /<option value="CANCELLED">Cancelado<\/option>/);
+  assert.match(history, /MATCH_LIFECYCLE/);
+  assert.match(history, /Fichas de jogo/);
+  assert.match(history, /Jogo eliminado/);
 });
