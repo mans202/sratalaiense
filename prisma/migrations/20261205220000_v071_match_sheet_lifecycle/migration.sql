@@ -23,7 +23,7 @@ BEGIN
     RAISE EXCEPTION 'Legacy match statuses cannot be newly assigned';
   END IF;
 
-  IF TG_OP = 'UPDATE' AND (OLD."sheetStatus" = 'CLOSED' OR OLD."archivedAt" IS NOT NULL) THEN
+  IF TG_OP = 'UPDATE' AND (OLD."sheetStatus" = 'CLOSED' OR OLD."archivedAt" IS NOT NULL OR (OLD."sheetStatus" = 'OPEN' AND NEW."sheetStatus" = 'CLOSED')) THEN
     IF (to_jsonb(NEW) - ARRAY['sheetStatus', 'archivedAt', 'updatedAt'])
        IS DISTINCT FROM
        (to_jsonb(OLD) - ARRAY['sheetStatus', 'archivedAt', 'updatedAt']) THEN
@@ -69,3 +69,15 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER "MatchPlayerStat_lifecycle_guard"
 BEFORE INSERT OR UPDATE OR DELETE ON "MatchPlayerStat"
 FOR EACH ROW EXECUTE FUNCTION sra_guard_match_player_stat_lifecycle();
+
+-- Physical deletion is intentionally disabled: match history is retained.
+CREATE OR REPLACE FUNCTION sra_prevent_match_physical_delete()
+RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'Physical match deletion is disabled; archive the match instead';
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER "Match_no_physical_delete"
+BEFORE DELETE ON "Match"
+FOR EACH ROW EXECUTE FUNCTION sra_prevent_match_physical_delete();
