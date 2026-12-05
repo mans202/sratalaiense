@@ -56,8 +56,8 @@ test.describe('v0.71 — ciclo de vida da ficha de jogo', () => {
     await expect(page.getByRole('button', { name: 'Guardar jogo' })).toBeDisabled();
 
     await page.getByLabel('Motivo da operação (obrigatório)').fill('Jogo retirado do calendário');
-    await page.getByRole('button', { name: 'Arquivar jogo' }).click();
-    await expect(page.getByText('Jogo arquivado — apenas leitura.')).toBeVisible();
+    await page.getByRole('button', { name: 'Eliminar jogo' }).click();
+    await expect(page.getByText('Jogo eliminado (arquivado para preservar o histórico) — apenas leitura.')).toBeVisible();
 
     await page.getByLabel('Motivo da operação (obrigatório)').fill('Jogo reposto no calendário');
     await page.getByRole('button', { name: 'Recuperar jogo' }).click();
