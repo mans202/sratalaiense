@@ -18,16 +18,19 @@ BEGIN
     RAISE EXCEPTION 'Legacy match statuses cannot be used for new matches';
   END IF;
 
-  IF TG_OP = 'UPDATE' AND NEW."status" IN ('POSTPONED', 'CANCELLED')
-     AND NEW."status" IS DISTINCT FROM OLD."status" THEN
-    RAISE EXCEPTION 'Legacy match statuses cannot be newly assigned';
-  END IF;
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW."status" IN ('POSTPONED', 'CANCELLED')
+       AND NEW."status" IS DISTINCT FROM OLD."status" THEN
+      RAISE EXCEPTION 'Legacy match statuses cannot be newly assigned';
+    END IF;
 
-  IF TG_OP = 'UPDATE' AND (OLD."sheetStatus" = 'CLOSED' OR OLD."archivedAt" IS NOT NULL OR (OLD."sheetStatus" = 'OPEN' AND NEW."sheetStatus" = 'CLOSED')) THEN
-    IF (to_jsonb(NEW) - ARRAY['sheetStatus', 'archivedAt', 'updatedAt'])
-       IS DISTINCT FROM
-       (to_jsonb(OLD) - ARRAY['sheetStatus', 'archivedAt', 'updatedAt']) THEN
-      RAISE EXCEPTION 'Match sheet is closed or archived; reopen it before editing';
+    IF OLD."sheetStatus" = 'CLOSED' OR OLD."archivedAt" IS NOT NULL
+       OR (OLD."sheetStatus" = 'OPEN' AND NEW."sheetStatus" = 'CLOSED') THEN
+      IF (to_jsonb(NEW) - ARRAY['sheetStatus', 'archivedAt', 'updatedAt'])
+         IS DISTINCT FROM
+         (to_jsonb(OLD) - ARRAY['sheetStatus', 'archivedAt', 'updatedAt']) THEN
+        RAISE EXCEPTION 'Match sheet is closed or archived; reopen it before editing';
+      END IF;
     END IF;
   END IF;
   RETURN NEW;
