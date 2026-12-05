@@ -28,13 +28,19 @@ test.describe('v0.67 — experiência do atleta e da família', () => {
   });
 
   test('Guardian não consulta perfis nem histórico de atletas sem ligação familiar', async ({ page }) => {
-    await page.goto('/__test__/session?role=GUARDIAN');
+    await page.goto('/__test__/session?role=GUARDIAN&club=A');
 
-    const history = await page.request.get('/api/athlete-history?athleteId=athlete-coach-unassigned');
-    expect([403, 404]).toContain(history.status());
+    const unlinkedHistory = await page.request.get('/api/athlete-history?athleteId=athlete-coach-unassigned');
+    expect([403, 404]).toContain(unlinkedHistory.status());
 
-    const training = await page.request.get('/api/athletes/athlete-coach-unassigned/training-summary');
-    expect([403, 404]).toContain(training.status());
+    const unlinkedTraining = await page.request.get('/api/athletes/athlete-coach-unassigned/training-summary');
+    expect([403, 404]).toContain(unlinkedTraining.status());
+
+    const crossClubHistory = await page.request.get('/api/athlete-history?athleteId=athlete-b');
+    expect(crossClubHistory.status()).toBe(404);
+
+    const crossClubTraining = await page.request.get('/api/athletes/athlete-b/training-summary');
+    expect(crossClubTraining.status()).toBe(404);
   });
 
   test('Navegação familiar permanece utilizável em ecrãs móveis', async ({ page }, info) => {
