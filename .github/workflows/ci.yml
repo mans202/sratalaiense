@@ -69,6 +69,8 @@ jobs:
       - name: Validate Agent Skills metadata and structure
         run: node scripts/validate-agent-skills.mjs
       - run: npx prisma validate
+      - name: Apply migrations to isolated CI PostgreSQL
+        run: npx prisma migrate deploy
       - run: npm test
       - run: npm run test:integration
       - run: npx tsc --noEmit
@@ -125,6 +127,9 @@ jobs:
         env:
           SRA_MULTICLUB_ENABLED: "true"
         run: npx playwright test tests/e2e/v068-planning-hierarchy.spec.ts --project=desktop --project=tablet --project=mobile --workers=1
+        timeout-minutes: 8
+      - name: Run v0.70 competitions, rounds and match-sheet E2E on desktop, tablet and mobile
+        run: npx playwright test tests/e2e/v070-competition-flow.spec.ts --project=desktop --project=tablet --project=mobile --workers=1
         timeout-minutes: 8
       - uses: actions/upload-artifact@v4
         if: always()
