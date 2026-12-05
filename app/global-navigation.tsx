@@ -118,7 +118,7 @@ export default async function GlobalNavigation() {
     } else {
       const areaByHref: Record<string, Area> = {
         "/admin/desporto": "ATHLETES",
-        "/dashboard": "TECHNICAL_COORDINATION",
+        "/dashboard": "ATHLETES",
         "/jogos": "MATCHES",
         "/competicoes": "MATCHES",
         "/estatisticas": "MATCHES",
