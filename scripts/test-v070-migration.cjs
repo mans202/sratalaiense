@@ -4,7 +4,9 @@ const { readFileSync } = require('node:fs');
 const prisma = new PrismaClient();
 
 async function main() {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for the isolated migration test.');
+  if (!process.env.DATABASE_URL || process.env.CI !== 'true') throw new Error('This migration test only runs in isolated CI.');
+  const databaseUrl = new URL(process.env.DATABASE_URL);
+  if (databaseUrl.hostname !== '127.0.0.1' || databaseUrl.pathname !== '/sra_v020_test') throw new Error('Refusing to run the migration test outside the synthetic CI PostgreSQL database.');
   await prisma.$executeRawUnsafe('DROP TABLE IF EXISTS "CompetitionRound"');
   await prisma.$executeRawUnsafe(`
     CREATE TABLE "CompetitionRound" (
@@ -28,7 +30,7 @@ async function main() {
     FROM "CompetitionRound" ORDER BY "id"
   `;
   const migration = readFileSync('prisma/migrations/20261205140000_v070_round_scheduled_at/migration.sql', 'utf8');
-  const statements = migration.split(';').map(value => value.trim()).filter(value => value && !value.startsWith('--'));
+  const statements = migration.replace(/^--.*$/gm, '').split(';').map(value => value.trim()).filter(Boolean);
   if (statements.length !== 1 || !/^ALTER TABLE "CompetitionRound"\s+ADD COLUMN "scheduledAt" TIMESTAMP\(3\)$/i.test(statements[0])) {
     throw new Error('The v0.70 migration is not the expected single additive nullable timestamp statement.');
   }
