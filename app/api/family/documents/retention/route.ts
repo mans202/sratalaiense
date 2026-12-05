@@ -34,22 +34,28 @@ export async function GET(request: NextRequest) {
         console.error('[athlete-documents] retention_path_rejected', { documentId: candidate.id });
         continue;
       }
-      const removed = await prisma.$transaction(async tx => {
+      // Commit logical expiry before touching Blob. If the DB commit fails, the object remains available.
+      // If Blob deletion fails, blobPath stays present and the next cron run retries it.
+      const expired = await prisma.$transaction(async tx => {
         await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "AthleteDocument" WHERE "id" = ${candidate.id} FOR UPDATE`;
         const current = await tx.athleteDocument.findUnique({
           where: { id: candidate.id },
           select: { id: true, blobPath: true, retentionUntil: true },
         });
         if (!current?.blobPath || current.blobPath !== candidate.blobPath || !current.retentionUntil || current.retentionUntil > today)
-          return false;
-        await del(current.blobPath, { token });
-        await tx.athleteDocument.update({
-          where: { id: candidate.id },
-          data: { status: 'EXPIRED', blobPath: null, mimeType: null, sizeBytes: null, uploadedById: null },
-        });
-        return true;
+          return null;
+        await tx.athleteDocument.update({ where: { id: candidate.id }, data: { status: 'EXPIRED' } });
+        return current.blobPath;
       }, { maxWait: 5000, timeout: 30000 });
-      if (removed) purged += 1;
+      if (!expired) continue;
+
+      // External storage operation runs only after the database transaction committed.
+      await del(expired, { token });
+      await prisma.athleteDocument.updateMany({
+        where: { id: candidate.id, status: 'EXPIRED', blobPath: expired },
+        data: { blobPath: null, mimeType: null, sizeBytes: null, uploadedById: null },
+      });
+      purged += 1;
     }
     return NextResponse.json({ purged }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
