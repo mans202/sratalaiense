@@ -340,7 +340,7 @@ async function main() {
         res.writeHead(302, {
           "Set-Cookie":
             ["sra_session=" + token + "; Path=/; HttpOnly; SameSite=Lax", "sra_active_club=" + (url.searchParams.get("club") === "B" ? "synthetic-club-b" : "sra-legacy-club") + "; Path=/; HttpOnly; SameSite=Lax"],
-          Location: role === "GUARDIAN" ? "/notificacoes" : "/avisos",
+          Location: role === "GUARDIAN" || role === "GUARDIAN_OTHER" ? "/notificacoes" : "/avisos",
         });
         res.end();
         return;
