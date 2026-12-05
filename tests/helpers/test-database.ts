@@ -88,8 +88,8 @@ export async function createTestDatabase(options: { seedV063History?: boolean } 
   // against an actual pre-existing row, not only newly created records.
   await client.query(`
     INSERT INTO "Team" ("id","name","season") VALUES ('legacy-team-v071','Equipa histórica v0.71','2026/2027');
-    INSERT INTO "Match" ("id","teamId","opponent","kickoff","status")
-    VALUES ('legacy-match-v071','legacy-team-v071','Adversário histórico','2026-09-01T10:00:00Z','POSTPONED');
+    INSERT INTO "Match" ("id","teamId","opponent","kickoff","status","createdAt","updatedAt")
+    VALUES ('legacy-match-v071','legacy-team-v071','Adversário histórico','2026-09-01T10:00:00Z','POSTPONED',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
   `);
   await client.query(await readFile('prisma/migrations/20261205220000_v071_match_sheet_lifecycle/migration.sql', 'utf8'));
   if (options.seedV063History) {
