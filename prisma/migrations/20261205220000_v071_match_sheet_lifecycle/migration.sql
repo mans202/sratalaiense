@@ -56,14 +56,16 @@ DECLARE
   parent_archived_at TIMESTAMP(3);
   target_match_id TEXT;
 BEGIN
-  IF TG_OP = 'UPDATE' AND NEW."matchId" IS DISTINCT FROM OLD."matchId" THEN
-    SELECT "sheetStatus", "archivedAt"
-      INTO parent_status, parent_archived_at
-      FROM "Match"
-      WHERE "id" = OLD."matchId"
-      FOR UPDATE;
-    IF NOT FOUND OR parent_status = 'CLOSED' OR parent_archived_at IS NOT NULL THEN
-      RAISE EXCEPTION 'Match sheet is closed or archived; reopen it before editing';
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW."matchId" IS DISTINCT FROM OLD."matchId" THEN
+      SELECT "sheetStatus", "archivedAt"
+        INTO parent_status, parent_archived_at
+        FROM "Match"
+        WHERE "id" = OLD."matchId"
+        FOR UPDATE;
+      IF NOT FOUND OR parent_status = 'CLOSED' OR parent_archived_at IS NOT NULL THEN
+        RAISE EXCEPTION 'Match sheet is closed or archived; reopen it before editing';
+      END IF;
     END IF;
   END IF;
 
