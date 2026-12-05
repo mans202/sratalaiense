@@ -147,7 +147,7 @@ export async function PATCH(req:NextRequest){
      :action==='archive'?{sheetStatus:'CLOSED' as const,archivedAt:new Date()}
      :{archivedAt:null};
     const updated=await tx.match.update({where:{id},data});
-    await writeSportsAudit(tx,{clubId:old.clubId,actorId:user.id,entityType:'MATCH_LIFECYCLE',entityId:id,action:auditAction,before:{sheetStatus:state.sheetStatus,archivedAt:state.archivedAt},after:{sheetStatus:updated.sheetStatus,archivedAt:updated.archivedAt},metadata:{reason}});
+    await writeSportsAudit(tx,{clubId:old.clubId,actorId:user.id,entityType:'MATCH_LIFECYCLE',entityId:id,action:auditAction,before:{sheetStatus:state.sheetStatus,archivedAt:state.archivedAt},after:{sheetStatus:updated.sheetStatus,archivedAt:updated.archivedAt},metadata:{reason,opponent:old.opponent,teamId:old.teamId}});
     return {match:updated};
    });
    if('error' in result)return NextResponse.json({error:result.error},{status:result.status});
