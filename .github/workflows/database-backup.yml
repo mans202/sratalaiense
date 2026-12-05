@@ -344,7 +344,7 @@ jobs:
           set -euo pipefail
           printf 'Release SHA: %s\nBase SHA: %s\n' "$REVIEWED_SHA" "$BASE_SHA" >> backup/RESTORE_VERIFIED.txt
       - name: Rehearse exact v0.58 migration on isolated restored production copy
-        if: inputs.rehearse_v058 == true
+        if: inputs.rehearse_v058 == true || inputs.rehearse_v070 == true
         env:
           DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
           REVIEWED_SHA: ${{ inputs.release_sha }}
