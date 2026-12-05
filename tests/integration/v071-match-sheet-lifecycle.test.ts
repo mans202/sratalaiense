@@ -6,7 +6,16 @@ let db: Awaited<ReturnType<typeof createTestDatabase>>;
 before(async () => { db = await createTestDatabase(); });
 after(async () => { await db?.close(); });
 
-test('v0.71 defaults existing/new match sheets to OPEN and blocks Match edits after close', async () => {
+test('v0.71 preserves a pre-existing legacy status and defaults its sheet to OPEN', async () => {
+  const legacy = await db.prisma.match.findUniqueOrThrow({ where: { id: 'legacy-match-v071' } });
+  assert.equal(legacy.status, 'POSTPONED');
+  assert.equal(legacy.sheetStatus, 'OPEN');
+  assert.equal(legacy.archivedAt, null);
+  const stillLegacy = await db.prisma.match.update({ where: { id: legacy.id }, data: { opponent: 'Adversário histórico atualizado' } });
+  assert.equal(stillLegacy.status, 'POSTPONED');
+});
+
+test('v0.71 defaults new match sheets to OPEN and blocks Match edits after close', async () => {
   const match = await db.prisma.match.create({
     data: { id: 'match-sheet-close', teamId: 'team-a', opponent: 'Adversário QA', kickoff: new Date('2026-12-10T10:00:00Z') },
   });
@@ -55,6 +64,7 @@ test('v0.71 serializes player-stat writes against close and archive transitions'
     }),
     /closed or archived/i,
   );
+  assert.equal(await db.prisma.matchPlayerStat.count({ where: { matchId: match.id, athleteId: 'athlete-a' } }), 1);
 });
 
 test('v0.71 uses logical archive and prevents physical match deletion', async () => {
