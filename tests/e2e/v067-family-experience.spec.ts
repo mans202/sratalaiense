@@ -28,18 +28,23 @@ test.describe('v0.67 — experiência do atleta e da família', () => {
     }
   });
 
-  test('Guardian não consulta perfis nem histórico de atletas sem ligação familiar', async ({ page }) => {
+  test('Guardian consulta o atleta associado, mas não outro atleta nem outro clube', async ({ page }) => {
     await page.goto('/__test__/session?role=GUARDIAN&club=A');
 
-    const unlinkedHistory = await page.request.get('/api/athlete-history?athleteId=athlete-coach-unassigned');
-    expect([403, 404]).toContain(unlinkedHistory.status());
+    const linkedHistory = await page.request.get('/api/athlete-history?athleteId=athlete-a');
+    expect(linkedHistory.status()).toBe(200);
+    const linkedTraining = await page.request.get('/api/athletes/athlete-a/training-summary');
+    expect(linkedTraining.status()).toBe(200);
 
-    const unlinkedTraining = await page.request.get('/api/athletes/athlete-coach-unassigned/training-summary');
-    expect([403, 404]).toContain(unlinkedTraining.status());
+    await page.goto('/__test__/session?role=GUARDIAN_OTHER&club=A');
+    const unlinkedHistory = await page.request.get('/api/athlete-history?athleteId=athlete-a');
+    expect(unlinkedHistory.status()).toBe(403);
+    const unlinkedTraining = await page.request.get('/api/athletes/athlete-a/training-summary');
+    expect(unlinkedTraining.status()).toBe(403);
 
+    await page.goto('/__test__/session?role=GUARDIAN&club=A');
     const crossClubHistory = await page.request.get('/api/athlete-history?athleteId=athlete-b');
     expect(crossClubHistory.status()).toBe(404);
-
     const crossClubTraining = await page.request.get('/api/athletes/athlete-b/training-summary');
     expect(crossClubTraining.status()).toBe(404);
   });
