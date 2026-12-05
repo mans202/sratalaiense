@@ -31,8 +31,8 @@ Não abrir releases genéricas para repetir auditorias já realizadas. Cada rele
 | Fase | Objetivo | Plano | Estado |
 |---|---|---|---|
 | 00 | Reconciliação do estado real, requisitos, PRs e documentação | [00-baseline/plan.md](plans/closeout/00-baseline/plan.md) | Planeado |
-| v0.69 | Corrigir refresh do planeamento, contagem de treinos, navegação por permissões e retenção Blob/DB | [v069/plan.md](plans/v069/plan.md) | Planeado |
-| v0.70 | Integrar Competições → Jornadas → Jogos → Ficha; simplificar jornadas e horários | [v070/plan.md](plans/v070/plan.md) | Planeado |
+| v0.69 | Corrigir refresh do planeamento, contagem de treinos, navegação por permissões e retenção Blob/DB | [v069/plan.md](plans/v069/plan.md) | Produção READY |
+| v0.70 | Integrar Competições → Jornadas → Jogos → Ficha; simplificar jornadas e horários | [v070/plan.md](plans/v070/plan.md) | Em implementação |
 | v0.71 | Ficha aberta/fechada, reabertura auditada e eliminação lógica de jogos | [v071/plan.md](plans/v071/plan.md) | Planeado |
 | v0.72 | Nome completo e nome de utilização do atleta | [v072/plan.md](plans/v072/plan.md) | Planeado |
 | v1.0 | Auditoria final, segurança, qualidade, recuperação, documentação e handover | [v100/plan.md](plans/v100/plan.md) | Planeado |

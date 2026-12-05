@@ -63,7 +63,7 @@ export async function GET() {
   const [competitions, canCreate, canUpdate, canDelete] = await Promise.all([
     prisma.competition.findMany({
       where: scope.global ? {} : { clubId: scope.clubId! },
-      include: { rounds: { orderBy: { number: 'asc' } }, _count: { select: { matches: true } } },
+      include: { rounds: { orderBy: { number: 'asc' }, include: { _count: { select: { matches: true } } } }, _count: { select: { matches: true } } },
       orderBy: [{ season: 'desc' }, { name: 'asc' }],
     }),
     canUse(scope, 'CREATE'), canUse(scope, 'UPDATE'), canUse(scope, 'DELETE'),
@@ -88,11 +88,11 @@ export async function POST(req: NextRequest) {
       if (!competition) return NextResponse.json({ error: 'Competição não encontrada' }, { status: 404 });
       if (!competition.isActive) return NextResponse.json({ error: 'Não é possível adicionar jornadas a uma competição arquivada.' }, { status: 409 });
       const number = Number(body.number);
-      const name = typeof body.name === 'string' ? body.name.trim() : '';
-      if (!Number.isInteger(number) || number < 1 || number > 100 || !name || name.length > 100) return NextResponse.json({ error: 'Jornada inválida' }, { status: 400 });
-      const startsAt = parseDate(body.startsAt), endsAt = parseDate(body.endsAt);
-      if (startsAt && endsAt && startsAt > endsAt) return NextResponse.json({ error: 'A data de início da jornada não pode ser posterior à data de fim.' }, { status: 400 });
-      const round = await prisma.competitionRound.create({ data: { competitionId, clubId: competition.clubId, number, name, startsAt, endsAt } });
+      if (!Number.isInteger(number) || number < 1 || number > 100) return NextResponse.json({ error: 'Seleciona uma jornada entre 1 e 100.' }, { status: 400 });
+      const scheduledAt = parseDate(body.scheduledAt);
+      const round = await prisma.competitionRound.create({
+        data: { competitionId, clubId: competition.clubId, number, name: `Jornada ${number}`, scheduledAt },
+      });
       return NextResponse.json({ round }, { status: 201 });
     }
     const data = parseCompetition(body);
@@ -126,11 +126,12 @@ export async function PATCH(req: NextRequest) {
       const old = await prisma.competitionRound.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, competitionId: true, clubId: true } });
       if (!old) return NextResponse.json({ error: 'Jornada não encontrada' }, { status: 404 });
       const number = Number(body.number);
-      const name = typeof body.name === 'string' ? body.name.trim() : '';
-      if (!Number.isInteger(number) || number < 1 || number > 100 || !name || name.length > 100) return NextResponse.json({ error: 'Jornada inválida' }, { status: 400 });
-      const startsAt = parseDate(body.startsAt), endsAt = parseDate(body.endsAt);
-      if (startsAt && endsAt && startsAt > endsAt) return NextResponse.json({ error: 'A data de início da jornada não pode ser posterior à data de fim.' }, { status: 400 });
-      const round = await prisma.competitionRound.update({ where: { id }, data: { number, name, startsAt, endsAt } });
+      if (!Number.isInteger(number) || number < 1 || number > 100) return NextResponse.json({ error: 'Seleciona uma jornada entre 1 e 100.' }, { status: 400 });
+      const scheduledAt = parseDate(body.scheduledAt);
+      const round = await prisma.competitionRound.update({
+        where: { id },
+        data: { number, name: `Jornada ${number}`, scheduledAt },
+      });
       return NextResponse.json({ round });
     }
     const id = typeof body.id === 'string' ? body.id : '';
