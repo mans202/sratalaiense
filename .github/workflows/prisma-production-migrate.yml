@@ -38,6 +38,8 @@ jobs:
       - name: Verify exact reviewed release SHA
         env:
           EXPECTED_COMMIT: ${{ inputs.commit_sha }}
+          MIGRATION_VERSION: ${{ inputs.migration_version }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           [[ "$EXPECTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo '::error::Invalid reviewed SHA'; exit 1; }
