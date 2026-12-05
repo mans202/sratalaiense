@@ -5,10 +5,11 @@ test.describe('v0.67 — experiência do atleta e da família', () => {
     await page.goto('/__test__/session?role=GUARDIAN');
     await page.goto('/area-reservada');
 
-    await expect(page.getByRole('link', { name: /Os meus atletas/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Notificações/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Inscrições e documentos/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Os meus pagamentos/ })).toBeVisible();
+    const quickLinks = page.locator('.private-card-grid');
+    await expect(quickLinks.getByRole('link', { name: /Os meus atletas/ })).toBeVisible();
+    await expect(quickLinks.getByRole('link', { name: /Notificações/ })).toBeVisible();
+    await expect(quickLinks.getByRole('link', { name: /Inscrições e documentos/ })).toBeVisible();
+    await expect(quickLinks.getByRole('link', { name: /Os meus pagamentos/ })).toBeVisible();
     await expect(page.locator('a[href^="/admin/desporto"]')).toHaveCount(0);
   });
 
