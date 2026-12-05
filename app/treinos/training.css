@@ -125,3 +125,48 @@
   .training-panel{break-inside:avoid;box-shadow:none}
   body{background:#fff!important}
 }
+
+
+/* v0.67 — compact, keyboard-accessible navigation through athlete profile sections. */
+.athlete-profile-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin: 0 0 16px;
+}
+.athlete-profile-nav a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid #b8d0c0;
+  border-radius: 999px;
+  background: #fff;
+  color: #174b32;
+  font-size: 0.88rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+.athlete-profile-nav a:hover {
+  background: #eaf3ed;
+  border-color: #17633d;
+}
+.athlete-profile-nav a:focus-visible {
+  outline: 3px solid #f4aa28;
+  outline-offset: 3px;
+}
+.training-page .athlete-profile-hero ~ .athlete-profile-nav ~ section[id] {
+  scroll-margin-top: 1rem;
+}
+@media (max-width: 580px) {
+  .athlete-profile-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .athlete-profile-nav a {
+    min-width: 0;
+    padding-inline: 0.5rem;
+    text-align: center;
+  }
+}
