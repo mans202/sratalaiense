@@ -9,9 +9,9 @@ Separar identidade oficial e nome de apresentação sem quebrar integrações ex
 ## Modelo de dados e compatibilidade
 - Adicionar `Athlete.fullName` obrigatório: nome completo/oficial.
 - Adicionar `Athlete.displayName` opcional: nome habitual, alcunha ou nome de utilização.
-- Manter temporariamente `Athlete.name` como campo legado, espelhado com `fullName` por compatibilidade com integrações e clientes antigos. A remoção do campo legado fica fora desta release.
-- Migração aditiva: criar `fullName`, preencher todos os registos existentes com o valor atual de `name`, tornar `fullName` obrigatório e criar `displayName` nullable. Não normalizar nem reformatar os nomes existentes.
-- Proteger a sincronização entre `name` e `fullName` durante a transição; definir precedência explícita para writes novos e antigos e cobrir com testes PostgreSQL.
+- Manter temporariamente `Athlete.name` como alias de apresentação legado, calculado/atualizado pela trigger como `displayName || fullName`, para que clientes e consultas existentes passem a mostrar o nome de utilização. A remoção do campo legado fica fora desta release.
+- Migração aditiva: criar `fullName` com default temporário, preencher todos os registos existentes com o valor atual de `name`, manter `fullName` obrigatório e criar `displayName` nullable. Não impor limites que possam rejeitar nomes históricos durante o backfill; a validação de 2–120 caracteres é aplicada a novos writes.
+- Proteger a sincronização durante a transição: writes novos de `fullName`/`displayName` atualizam o alias `name`; writes antigos apenas em `name` atualizam `fullName` e limpam `displayName`. Cobrir com testes PostgreSQL.
 - Nome de utilização vazio/null deve recorrer a `fullName` nas interfaces correntes.
 
 ## Regras de apresentação
