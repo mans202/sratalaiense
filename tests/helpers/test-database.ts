@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { startLocalPostgres } from "./local-postgres.mjs";
-export async function createTestDatabase(options: { seedV063History?: boolean; seedLegacyMatchV071?: boolean } = {}) {
+export async function createTestDatabase(options: { seedV063History?: boolean; seedLegacyMatchV071?: boolean; seedLegacyAthleteV072?: boolean } = {}) {
   const configured = process.env.SRA_TEST_DATABASE_URL;
   if (configured) {
     const url = new URL(configured);
@@ -97,6 +97,21 @@ export async function createTestDatabase(options: { seedV063History?: boolean; s
   
   }
   await client.query(await readFile('prisma/migrations/20261205220000_v071_match_sheet_lifecycle/migration.sql', 'utf8'));
+  if (options.seedLegacyAthleteV072) {
+    // Seed legacy names before v0.72 to prove the backfill preserves the original values.
+    await client.query('INSERT INTO "Athlete" ("id","name") VALUES ($1,$2),($3,$4),($5,$6)', [
+      'legacy-athlete-v072','João da Silva',
+      'legacy-athlete-v072-short','A',
+      'legacy-athlete-v072-long','x'.repeat(121),
+    ]);
+  }
+  await client.query(await readFile('prisma/migrations/20261206110000_v072_athlete_names/migration.sql', 'utf8'));
+  if (options.seedLegacyAthleteV072) {
+    const legacyAthleteName = await client.query('SELECT "name","fullName","displayName" FROM "Athlete" WHERE "id"=$1', ['legacy-athlete-v072']);
+    if (legacyAthleteName.rows[0]?.fullName !== 'João da Silva' || legacyAthleteName.rows[0]?.name !== 'João da Silva' || legacyAthleteName.rows[0]?.displayName !== null) {
+      throw new Error('v0.72 failed to preserve and backfill the legacy athlete name.');
+    }
+  }
   if (options.seedV063History) {
     const preservedEmail = await client.query(`
       SELECT d.id,d."announcementId",d."recipientId",d."recipientEmail",d."idempotencyKey",d.status,d."providerMessageId",a."providerMessageId" AS attempt_provider,e.type

@@ -147,7 +147,7 @@ export async function GET(req: NextRequest) {
           ...(scope ? { athlete: { clubId: scope.clubId } } : {}),
           match: { teamId: { in: teamIds }, status: 'COMPLETED', ...(scope ? { clubId: scope.clubId } : {}), ...(dateFilter ? { kickoff: dateFilter } : {}) },
         },
-        select: { minutes: true, goals: true, assists: true, athleteId: true, match: { select: { teamId: true } }, athlete: { select: { name: true, jerseyNumber: true } } },
+        select: { minutes: true, goals: true, assists: true, athleteId: true, match: { select: { teamId: true } }, athlete: { select: { name: true, fullName: true, jerseyNumber: true } } },
         take: 6000,
       })
       : Promise.resolve([]),
@@ -164,7 +164,7 @@ export async function GET(req: NextRequest) {
   const trainingSummary = summarizeDashboardAttendance(trainingSessions);
   const matchSummary = summarizeDashboardMatches(matches);
   const playerStats = summarizeDashboardPlayerStats(playerStatRows.map((row) => ({
-    teamId: row.match.teamId, athleteId: row.athleteId, name: row.athlete.name,
+    teamId: row.match.teamId, athleteId: row.athleteId, name: row.athlete.name, fullName: row.athlete.fullName,
     jerseyNumber: row.athlete.jerseyNumber, minutes: row.minutes, goals: row.goals, assists: row.assists,
   })));
   const visibleTeams = canViewTeams ? teams : [];

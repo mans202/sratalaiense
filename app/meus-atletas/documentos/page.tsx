@@ -11,7 +11,7 @@ type DocumentRecord = {
   dueAt: string | null;
   retentionUntil: string | null;
   uploadedAt: string | null;
-  athlete: { id: string; name: string };
+  athlete: { id: string; name: string; fullName: string; displayName: string | null };
 };
 const labels: Record<string, string> = {
   REGISTRATION_FORM: 'Ficha de inscrição',
@@ -114,7 +114,7 @@ export default function FamilyDocumentsPage() {
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
                   <div>
                     <h2 id={'doc-' + document.id} style={{ margin: '0 0 4px', fontSize: 18 }}>{labels[document.kind] || 'Documento'}</h2>
-                    <p style={{ margin: 0, color: '#526174' }}>{document.athlete.name}{document.isRequired ? ' · Obrigatório' : ' · Opcional'}</p>
+                    <p style={{ margin: 0, color: '#526174' }}>{document.athlete.fullName || document.athlete.name}{document.isRequired ? ' · Obrigatório' : ' · Opcional'}</p>
                   </div>
                   <strong>{statuses[document.status]}</strong>
                 </div>

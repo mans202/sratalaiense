@@ -74,6 +74,11 @@ model User {
 model Athlete {
   clubId String?
   id          String @id @default(cuid())
+  // Official/legal identity. The database trigger backfills and maintains the legacy name alias.
+  fullName    String @default("")
+  // Preferred everyday name; null/empty falls back to fullName.
+  displayName String?
+  // Legacy presentation alias kept for older API clients and existing queries.
   name        String
   birthDate   DateTime?
   licenseNumber String? @db.VarChar(60)

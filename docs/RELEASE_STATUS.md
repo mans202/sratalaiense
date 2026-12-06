@@ -1,91 +1,85 @@
 # New Game — Estado de releases e ponto de retoma
 
-Atualizado: 5 de dezembro de 2026, 22:49 UTC  
-Main após consolidação documental: `6a024708d9d9ff3435080c20948d33c468c2fde4`  
-Branch de implementação atual: `feat/v071-match-sheet-lock-archive-implementation`
+Atualizado: 6 de dezembro de 2026, 11:40 UTC  
+Main de referência: `aee745d2bd72a0d466daf361274b5996a4004724`  
+Branch de trabalho seguinte: `feat/v072-athlete-full-and-display-name`
 
 Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e planos individuais em `docs/plans/`.
 
-## Consolidação documental concluída
+## v0.71 — ficha de jogo aberta/fechada e arquivo lógico
 
-- PR #234: https://github.com/mans202/sratalaiense/pull/234 — **merged**.
-- Commit em main: `6a024708d9d9ff3435080c20948d33c468c2fde4`.
-- Diff da PR: 9 ficheiros, exclusivamente documentação em `docs/`; sem alterações de código, schema, migrações ou dados.
-- Preview Vercel da PR: deployment READY; check Vercel success.
-- Documentos disponíveis em main:
-  - `docs/PROJECT_CONTEXT.md`
-  - `docs/RELEASE_STATUS.md`
-  - `docs/roadmap-new-game-clube.md`
-  - `docs/plans/closeout/00-baseline/plan.md`
-  - `docs/plans/v069/plan.md`
-  - `docs/plans/v070/plan.md`
-  - `docs/plans/v071/plan.md`
-  - `docs/plans/v072/plan.md`
-  - `docs/plans/v073/plan.md`
-  - `docs/plans/v100/plan.md`
+<badge>Implementada e publicada em produção</badge>
 
-## Estado publicado confirmado
+- PR #235: https://github.com/mans202/sratalaiense/pull/235 — merged.
+- Merge commit: `aee745d2bd72a0d466daf361274b5996a4004724`.
+- CI pós-merge: run #47643233686 — SUCCESS; job `verify` SUCCESS.
+- CI incluiu Prisma validate, migração sintética, testes unitários, integração PostgreSQL, TypeScript, build, E2E desktop/tablet/mobile, regressões de autorização e testes reais da API de ciclo de vida.
+- Gates de produção: workflow #47641756265 — SUCCESS; backup cifrado, restauro PostgreSQL 17 isolado, ensaio da migração e migração protegida em produção concluídos.
+- Backup pré-migração: artifact #15984845302; SHA256 `2ddec563bd5ef3343dd7b6667c46f2b94f67fe92ae00d893d98ed137b6f6717d`.
+- Evidência de migração: artifact #15984810568.
+- Deployment Vercel: https://vercel.com/whwai/sratalaiense/DAnehUY2JmDYGm7PBcq7y9j8X86A — READY, target production, commit exato acima.
+- Alias `www.newgameacademy.app`: HTTP 200; HTML contém deployment ID `dpl_DAnehUY2JmDYGm7PBcq7y9j8X86A`.
+- Alias `newgameacademy.app`: HTTP 308 para `www.newgameacademy.app`.
+- Smoke test `/jogos`: HTTP 200 e HTML da v0.71 servido pelo deployment esperado.
+- Smoke test anónimo `/api/matches`: HTTP 403 (Acesso negado), conforme esperado sem sessão.
+- A migração v0.71 não foi repetida durante a publicação manual do deployment.
+- A publicação foi iniciada diretamente pelo Vercel porque a integração Git não tinha criado deployment após o merge. Projeto continua ligado a `mans202/sratalaiense`.
 
-### v0.70 — Competições e jornadas
+## v0.70 — Competições e jornadas
 
-- PR: https://github.com/mans202/sratalaiense/pull/232
-- Commit em produção: `c5a4048b2929b7d31272a5491643ba7abeba81ad`
-- Deployment: https://vercel.com/whwai/sratalaiense/9xE5ASbnES7Pfy3VoKhZqaRbGjtA
-- URL canónica verificada: https://www.newgameacademy.app/
-- Migração: `20261205140000_v070_round_scheduled_at`.
-- Backup cifrado e ensaio de restauro: workflow run #47564799515; artifact #15951209531; referência `sra-pg-encrypted-47564799515`.
-- Workflow de migração: run #47565978099, job #145817697839.
-- Produção: deployment READY; apex redireciona para www; www HTTP 200 e HTML com deployment ID esperado.
+- PR #232: https://github.com/mans202/sratalaiense/pull/232.
+- Commit em produção: `c5a4048b2929b7d31272a5491643ba7abeba81ad`.
+- Deployment anterior substituído pela v0.71.
+- Migração `20261205140000_v070_round_scheduled_at` aplicada; backup/restauro e verificação registados no histórico.
 
-## Releases anteriores — resumo
+## Releases anteriores
 
-- v0.53–v0.67: estratégia/pós-jogo, dashboards, permissões, isolamento multi-clube e experiência familiar; produção reportada no histórico do projeto.
-- v0.68: integração macro/meso/micro; PR #229, commit `4a8fcb98fad362f14e343e3eec1275ac010914ef`; CI #47506297457 / #47506273400; deployment de Preview anteriormente registado. Confirmar alias de produção se necessário antes de afirmar prova atual.
-- v0.69: alterações técnicas presentes em main por inspeção estática em 5/12/2026; regressão automatizada ainda por confirmar. Ver `plans/v069/plan.md`.
-- v0.70: produção verificada acima.
+- v0.53–v0.67: estratégia/pós-jogo, dashboards, permissões, isolamento multi-clube e experiência familiar.
+- v0.68: PR #229, commit `4a8fcb98fad362f14e343e3eec1275ac010914ef`.
+- v0.69: alterações técnicas em produção no commit `e1b6a50b0b8b5943b4265772dd339ce58a708403`; regressões históricas da auditoria dirigida devem continuar assinaladas até validação explícita.
+- v0.66: PR #227, commit `5c680117d28d7ebdf3c90b37626aedfbfd06b860`.
+- v0.67: PR #228, commit `f1156149af82fcb7e5f6767e35fd63f7d65590d1`.
 
-## Trabalho em curso — v0.71
+## v0.72 — Identificação do atleta
 
-- Branch: `feat/v071-match-sheet-lock-archive-implementation`, baseada no main após PR documental #234.
-- PR funcional ainda não criada; código em implementação.
-- Plano: `docs/plans/v071/plan.md`.
-- Implementado nesta branch: campos Prisma `sheetStatus` / `archivedAt`; migração aditiva e triggers de proteção DB; ações API de fecho/reabertura/arquivo/recuperação com motivo e auditoria; filtro de arquivo nas listagens; UI de estado e arquivo; remoção das opções operacionais Adiado/Cancelado; testes unitários, integração PostgreSQL sintético e E2E.
-- CI workflow atualizado para incluir E2E v0.71 nos três viewports.
-- Ainda por executar: CI completo, revisão de diff, Preview funcional, migração sintética com amostras históricas, gates de backup/restore/rollback e produção.
-- Próximo passo: validar diff e executar CI através de PR; corrigir qualquer falha antes de considerar merge.
-- Não executar migração nem deploy de produção até os gates estarem comprovados.
+- Plano existente: `docs/plans/v072/plan.md`.
+- Branch: `feat/v072-athlete-full-and-display-name`.
+- Base: commit de produção v0.71 `aee745d2bd72a0d466daf361274b5996a4004724`.
+- Objetivo: separar nome oficial (`fullName`) e nome de utilização (`displayName`).
+- Compatibilidade: manter `Athlete.name` como alias de apresentação legado (`displayName || fullName`); writes legados apenas em `name` atualizam `fullName` e limpam `displayName`. Não perder os valores existentes.
+- Migração aditiva com backfill `fullName = name`; `displayName` inicialmente vazio/null.
+- Fallback visual: `displayName || fullName`; documentos oficiais usam sempre `fullName`.
+- Pendentes: inventário completo de usos, implementação API/UI/PDF/notificações, migração e testes com dados sintéticos, CI, Preview, backup/restore rehearsal, migração protegida e produção.
+- Não iniciar migração de produção antes de todos os gates.
 
-## Próximas releases — planos individuais existentes
+## v0.73 — Metodologia SCP
 
-| Release | Plano | Dependência/estado |
-|---|---|---|
-| Baseline | `plans/closeout/00-baseline/plan.md` | Reconciliação contínua; auditoria global não declarada concluída |
-| v0.69 | `plans/v069/plan.md` | Código presente; regressão a confirmar |
-| v0.70 | `plans/v070/plan.md` | Produção |
-| v0.71 | `plans/v071/plan.md` | Em implementação; ficha aberta/fechada e arquivo lógico |
-| v0.72 | `plans/v072/plan.md` | Após v0.71; nome completo + nome de utilização |
-| v0.73 | `plans/v073/plan.md` | Exige fonte SCP original |
-| v1.0 | `plans/v100/plan.md` | Consolidação após releases anteriores |
+- Plano: `docs/plans/v073/plan.md`.
+- Bloqueado até obter e analisar a fonte/metodologia SCP original.
+- Não inferir nem inventar requisitos.
 
-## Auditoria técnica direcionada ainda a validar
+## v1.0 — Consolidação
 
-- Planeamento: a página atualiza ciclos após criar/associar treinos; API devolve total real e lista limitada aos 50 mais recentes. Validar com mais de 50.
-- Navegação: permissões efetivas do clube devem filtrar áreas.
-- Retenção documental: confirmar transação DB antes de eliminar Blob e comportamento de retry.
-- A revisão inicial foi estática e direcionada, não uma auditoria integral nem pentest.
+- Plano: `docs/plans/v100/plan.md`.
+- Auditoria final de segurança, permissões, isolamento multi-clube, funcionalidades por perfil, planeamento, competições/jogos, avaliações, documentos, UX/UI, acessibilidade, testes, desempenho e estabilidade.
+- A auditoria dirigida anterior não equivale a auditoria integral ou pentest; confirmar e fechar cada achado com evidência.
 
-## Registo obrigatório ao publicar cada release
+## Documentação central
 
-- Branch e PR URL/number.
-- Commit SHA de merge e SHA de produção.
-- CI: run IDs, resultado e contagens de testes.
-- Migrações: versão, workflow/job IDs, checksum e resultado.
-- Backup: run ID, artifact ID, referência e restore rehearsal.
-- Deployment Vercel: deployment ID, estado READY e URL.
-- Verificações: domínios, endpoints, smoke tests e limitações.
-- Rollback: mecanismo e evidência de prontidão.
-- Decisões pendentes e próxima ação exata.
+- `docs/PROJECT_CONTEXT.md`
+- `docs/RELEASE_STATUS.md`
+- `docs/roadmap-new-game-clube.md`
+- `docs/plans/v069/plan.md`
+- `docs/plans/v070/plan.md`
+- `docs/plans/v071/plan.md`
+- `docs/plans/v072/plan.md`
+- `docs/plans/v073/plan.md`
+- `docs/plans/v100/plan.md`
 
-## Ponto de retoma obrigatório
+## Registo obrigatório por release
 
-Ao retomar numa nova conversa, ler este ficheiro e `PROJECT_CONTEXT.md`, confirmar o estado live do GitHub/Vercel e só depois avançar. Não pedir ao responsável que repita decisões já registadas. Se o estado live divergir do ledger, corrigir o ledger antes de implementar.
+Branch/PR, commit, CI e resultados, migração, backup/restore, deployment READY, domínios, smoke tests, rollback e pendências. Não declarar qualquer gate concluído sem evidência.
+
+## Ponto de retoma
+
+v0.71 está publicada e verificada. Continuar v0.72 na branch indicada, ler o plano e comparar todos os usos atuais de nomes antes de alterar schema/API/UI. Não repetir a migração v0.71.

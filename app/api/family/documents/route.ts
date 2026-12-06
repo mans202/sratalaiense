@@ -49,10 +49,10 @@ export async function GET() {
         dueAt: true, retentionUntil: true, mimeType: true, sizeBytes: true, uploadedAt: true, blobPath: true,
         consentAt: auth.guardian ? false : true, reviewedAt: true,
         reviewNote: auth.guardian ? false : true, createdAt: true, updatedAt: true,
-        athlete: { select: { id: true, name: true } },
+        athlete: { select: { id: true, name: true, fullName: true, displayName: true } },
         ...(auth.global ? { club: { select: { id: true, name: true } } } : {}),
       },
-      orderBy: [{ athlete: { name: 'asc' } }, { kind: 'asc' }],
+      orderBy: [{ athlete: { fullName: 'asc' } }, { kind: 'asc' }],
       take: 500,
       }),
       auth.guardian ? Promise.resolve([]) : prisma.athlete.findMany({

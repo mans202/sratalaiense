@@ -120,6 +120,7 @@
 .athlete-profile-actions button{min-height:42px;padding:9px 13px;border:1px solid #17633d;border-radius:9px;background:#17633d;color:#fff;font:inherit;font-weight:750;cursor:pointer}
 .athlete-profile-actions button:focus-visible{outline:3px solid #ffad33;outline-offset:2px}
 @media print{
+  .athlete-profile-screen-name{position:relative;color:transparent!important}.athlete-profile-screen-name::after{content:attr(data-print-name);position:absolute;left:0;top:0;color:var(--sra-ink);white-space:normal}
   .athlete-profile-actions,.athlete-profile-back{display:none!important}
   .training-page{max-width:none;padding:0}
   .training-panel{break-inside:avoid;box-shadow:none}
