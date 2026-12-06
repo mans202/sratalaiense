@@ -221,7 +221,7 @@ export default function FinancePage() {
   const field: React.CSSProperties = { display: 'grid', gap: 6 };
   const input: React.CSSProperties = { minHeight: 44, width: '100%', maxWidth: 500, padding: 8, boxSizing: 'border-box' };
   const form: React.CSSProperties = { display: 'grid', gap: 14, padding: 20, border: '1px solid #ccd5dc', borderRadius: 12, marginBlock: 20 };
-  return <main className="finance-page" style={{ maxWidth: 1050, margin: '2rem auto', padding: '1rem' }}>
+  return <section className="finance-page" style={{ maxWidth: 1050, margin: '2rem auto', padding: '1rem' }}>
     <h1>Financeiro</h1>
     <p>Consulte cobranças, pagamentos e comprovativos dos atletas autorizados.</p>
     {error && <p role="alert" style={{ color: '#a11b1b' }}>{error}</p>}
@@ -354,5 +354,5 @@ export default function FinancePage() {
           </article>)}
         </div>}
     </section>
-  </main>;
+  </section>;
 }

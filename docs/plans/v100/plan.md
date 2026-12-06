@@ -85,3 +85,17 @@ Consolidar o New Game numa versão estável, segura, acessível, documentada e o
 ## Critério de saída
 
 Os fluxos críticos estão testados por papel e clube; não existem findings críticos/altos sem decisão explícita; backup/restore e rollback estão demonstrados; acessibilidade e experiência multi-dispositivo foram verificadas; documentação e manual permitem operação e continuidade sem depender do histórico de conversas.
+
+
+## Estado da auditoria — 2026-12-06
+
+A auditoria inicial e as evidências estão em `docs/audits/v100-audit-2026-12-06.md`.
+
+- v0.72 concluída e em produção; não repetir migração.
+- v0.73: metodologia oficial identificada como MCJ do Sporting CP; implementação funcional permanece bloqueada pelo manual operacional integral.
+- P1 retenção de documentos familiares: corrigido e publicado em production no commit `df078e04b2fc49198cbadc6296486e0d2b882694`; sem migração.
+- P2 WCAG 2.2 AA: cobertura por perfis e viewports acrescentada em `tests/e2e/v100-accessibility.spec.ts`; depende do CI e da correção das violações.
+- P2 eliminações/audit trail: revisão encontrou operações de época/planeamento sem transação integral e ausência de logging uniforme em operações destrutivas; consolidar antes do fecho v1.0.
+- Manual New Game: PR antiga #166 é referência apenas; atualizar para o domínio e os fluxos atuais.
+
+A v1.0 permanece em desenvolvimento até todos os gates e findings P1/P2 estarem fechados.
