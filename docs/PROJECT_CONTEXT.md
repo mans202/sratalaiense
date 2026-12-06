@@ -92,3 +92,12 @@ Antes de iniciar cada release:
 6. Manter uma PR por release e não misturar âmbitos sem relação.
 
 No fim de cada release atualizar `RELEASE_STATUS.md` e roadmap com PR, commit, CI, migração, backup/restore, deployment e verificações realizadas.
+
+
+## Atualização operacional — 6 de dezembro de 2026
+
+- v0.71 publicada e verificada em produção no deployment Vercel `dpl_DAnehUY2JmDYGm7PBcq7y9j8X86A`, commit `aee745d2bd72a0d466daf361274b5996a4004724`. Backup/restauro/rehearsal/migração protegida #47641756265 e CI pós-merge #47643233686 passaram.
+- Domínios confirmados: `www.newgameacademy.app` HTTP 200; `newgameacademy.app` HTTP 308 para www.
+- v0.72 em desenvolvimento na branch `feat/v072-athlete-full-and-display-name`.
+- Modelo de nomes: `fullName` é o nome oficial; `displayName` é opcional; o campo legado `name` é mantido como alias de apresentação `displayName || fullName`. Writes antigos só em `name` continuam compatíveis, atualizando o nome oficial e limpando o nome de utilização.
+- Migração v0.72 aditiva; backfill conserva o valor existente de `name` sem truncar nem normalizar. A validação de novos nomes ocorre na API e trigger PostgreSQL.
