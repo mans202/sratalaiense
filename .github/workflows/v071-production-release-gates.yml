@@ -136,6 +136,7 @@ jobs:
           printf 'Release SHA: %s\nBackup UTC: %s\nProduction source identity: postgres|7698338815555760159\nAES-256 encryption, byte-for-byte decryption and isolated PostgreSQL 17 restore: PASS\n' "$RELEASE_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > evidence/RESTORE_VERIFIED.txt
           (cd evidence && sha256sum newgame-v071-production-backup.dump.gpg > SHA256SUMS)
       - name: Rehearse exact v0.71 migration on the isolated restored production copy
+        shell: bash
         working-directory: source
         env:
           DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
