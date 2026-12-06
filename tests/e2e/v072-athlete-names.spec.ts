@@ -8,8 +8,8 @@ test('v0.72 athlete form separates official and display names and keeps legacy A
   const suffix = Date.now().toString();
   const fullName = 'V072 Nome Oficial ' + suffix;
   const displayName = 'V072 Utilização ' + suffix;
-  await page.getByLabel('Nome completo').fill(fullName);
-  await page.getByLabel('Nome de utilização').fill(displayName);
+  await page.locator('label').filter({ hasText: /^Nome completo/ }).locator('input').fill(fullName);
+  await page.locator('label').filter({ hasText: /^Nome de utilização/ }).locator('input').fill(displayName);
 
   const [response] = await Promise.all([
     page.waitForResponse(r => r.url().endsWith('/api/admin/athletes') && r.request().method() === 'POST'),
