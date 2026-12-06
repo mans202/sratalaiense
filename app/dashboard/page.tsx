@@ -14,7 +14,7 @@ type TeamDashboard = {
   trainings: { sessions: number; planned: number; completed: number; cancelled: number; recorded: number; attended: number; rate: number | null } | null;
   matches: { total: number; scheduled: number; completed: number; wins: number; draws: number; losses: number; goalsFor: number; goalsAgainst: number; goalDifference: number; winRate: number | null } | null;
   evaluations: { total: number; published: number; drafts: number; average: number | null } | null;
-  playerLeaders: { teamId: string; athleteId: string; name: string; jerseyNumber: number | null; minutes: number; goals: number; assists: number }[];
+  playerLeaders: { teamId: string; athleteId: string; name: string; fullName?: string; jerseyNumber: number | null; minutes: number; goals: number; assists: number }[];
 };
 type Dashboard = {
   version: '0.61';
@@ -193,7 +193,7 @@ export default function DashboardPage() {
           {data.playerLeaders.length ? <div className="dashboard-table-scroll" role="region" aria-label="Tabela de contribuição individual" tabIndex={0}><table className="dashboard-table">
             <thead><tr><th>Atleta</th><th>Minutos</th><th>Golos</th><th>Assistências</th></tr></thead>
             <tbody>{data.playerLeaders.map((item) => <tr key={item.teamId + ':' + item.athleteId}>
-              <td>{item.jerseyNumber ? '#' + item.jerseyNumber + ' ' : ''}{item.name}</td><td>{item.minutes}</td><td>{item.goals}</td><td>{item.assists}</td>
+              <td>{item.jerseyNumber ? '#' + item.jerseyNumber + ' ' : ''}<span className="dashboard-screen-name">{item.name}</span><span className="dashboard-print-name">{item.fullName||item.name}</span></td><td>{item.minutes}</td><td>{item.goals}</td><td>{item.assists}</td>
             </tr>)}</tbody>
           </table></div> : <p className="muted dashboard-empty">Ainda não existem estatísticas individuais de jogos concluídos.</p>}
         </section>}
