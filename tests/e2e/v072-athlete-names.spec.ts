@@ -33,8 +33,9 @@ test('v0.72 athlete form separates official and display names and keeps legacy A
   const legacyUpdate = await page.request.patch('/api/admin/athletes', {
     data: { id: athlete.id, name: 'V072 Nome Legado ' + suffix },
   });
-  expect(legacyUpdate.status()).toBe(200);
-  const updated = (await legacyUpdate.json()).athlete;
+  const legacyUpdateBody = await legacyUpdate.json();
+  expect(legacyUpdate.status(), JSON.stringify(legacyUpdateBody)).toBe(200);
+  const updated = legacyUpdateBody.athlete;
   expect(updated.fullName).toBe('V072 Nome Legado ' + suffix);
   expect(updated.displayName).toBeNull();
   expect(updated.name).toBe('V072 Nome Legado ' + suffix);
