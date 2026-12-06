@@ -8,6 +8,7 @@ import { canManageFinance } from '../../../../lib/finance-policy';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { detectReceiptMime, receiptExtension, MAX_FINANCE_RECEIPT_BYTES } from '../../../../lib/finance-receipt';
 import { AthleteDocumentKind, AthleteDocumentStatus } from '@prisma/client';
+import { canUploadAthleteDocument } from '../../../../lib/family-document-retention';
 
 export const runtime = 'nodejs';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -122,9 +123,9 @@ export async function POST(request: NextRequest) {
       where: { id: documentId, ...(auth.scope ? { clubId: auth.scope.clubId } : {}) },
       select: { id: true, clubId: true, athleteId: true, status: true, blobPath: true, retentionUntil: true },
     });
-    if (!existing || existing.status === AthleteDocumentStatus.APPROVED) return fail('Documento não disponível para substituição.', existing ? 409 : 404);
-    const today = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00.000Z');
-    if (existing.retentionUntil && existing.retentionUntil < today) return fail('O prazo de conservação terminou. Pede à administração que renove o requisito.', 409);
+    if (!existing) return fail('Documento não disponível para substituição.', 404);
+    if (!canUploadAthleteDocument(existing.status, existing.retentionUntil, new Date()))
+      return fail('Documento aprovado ou expirado; não é possível substituir o ficheiro.', 409);
     if (auth.guardian) {
       const link = await prisma.guardianLink.findUnique({
         where: { userId_athleteId: { userId: auth.session.user.id, athleteId: existing.athleteId } },

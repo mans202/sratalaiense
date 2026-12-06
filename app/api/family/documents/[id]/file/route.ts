@@ -4,6 +4,7 @@ import { prisma } from '../../../../../../lib/db';
 import { sessionContext } from '../../../../../../lib/session';
 import { currentClubScope } from '../../../../../../lib/tenant-context';
 import { canManageFinance } from '../../../../../../lib/finance-policy';
+import { canDownloadAthleteDocument } from '../../../../../../lib/family-document-retention';
 
 export const runtime = 'nodejs';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -26,13 +27,13 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const document = await prisma.athleteDocument.findFirst({
       where: { id, ...(scope ? { clubId: scope.clubId } : {}) },
       select: {
-        id: true, clubId: true, athleteId: true, blobPath: true, mimeType: true, retentionUntil: true,
+        id: true, clubId: true, athleteId: true, blobPath: true, mimeType: true, retentionUntil: true, status: true,
         athlete: { select: { guardians: { where: { userId: session.user.id }, select: { userId: true } } } },
       },
     });
     if (!document?.blobPath) return fail('Documento não encontrado.', 404);
     if (scope?.role === 'GUARDIAN' && document.athlete.guardians.length === 0) return fail('Documento não encontrado.', 404);
-    if (document.retentionUntil && document.retentionUntil < new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00.000Z'))
+    if (!canDownloadAthleteDocument(document.status, document.retentionUntil, new Date()))
       return fail('O prazo de conservação deste documento terminou.', 410);
     const expectedPrefix = 'athlete-documents/' + document.clubId + '/' + document.athleteId + '/' + document.id + '/';
     if (!document.blobPath.startsWith(expectedPrefix)) return fail('Documento não encontrado.', 404);
