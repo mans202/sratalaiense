@@ -1,8 +1,8 @@
 # New Game — Estado de releases e ponto de retoma
 
-Atualizado: 6 de dezembro de 2026, 11:40 UTC  
-Main de referência: `aee745d2bd72a0d466daf361274b5996a4004724`  
-Branch de trabalho seguinte: `feat/v072-athlete-full-and-display-name`
+Atualizado: 6 de dezembro de 2026, 15:40 UTC  
+Main de referência: `2a34b6e1bb6dc374761181a7fc6762f617d7b5da` (v0.72 em produção)  
+Branch de trabalho seguinte: `docs/v073-mcj-source-analysis`
 
 Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e planos individuais em `docs/plans/`.
 
@@ -42,21 +42,37 @@ Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e plano
 
 ## v0.72 — Identificação do atleta
 
-- Plano existente: `docs/plans/v072/plan.md`.
-- Branch: `feat/v072-athlete-full-and-display-name`.
-- Base: commit de produção v0.71 `aee745d2bd72a0d466daf361274b5996a4004724`.
-- Objetivo: separar nome oficial (`fullName`) e nome de utilização (`displayName`).
-- Compatibilidade: manter `Athlete.name` como alias de apresentação legado (`displayName || fullName`); writes legados apenas em `name` atualizam `fullName` e limpam `displayName`. Não perder os valores existentes.
-- Migração aditiva com backfill `fullName = name`; `displayName` inicialmente vazio/null.
-- Fallback visual: `displayName || fullName`; documentos oficiais usam sempre `fullName`.
-- Pendentes: inventário completo de usos, implementação API/UI/PDF/notificações, migração e testes com dados sintéticos, CI, Preview, backup/restore rehearsal, migração protegida e produção.
-- Não iniciar migração de produção antes de todos os gates.
+<badge>Implementada, migrada e publicada em produção</badge>
 
-## v0.73 — Metodologia SCP
+- PR #239: https://github.com/mans202/sratalaiense/pull/239 — merged.
+- Commit funcional testado: `7d8f01751a4d20254bd45b61b6b165c8683baaf3`.
+- Merge commit em `main`: `2a34b6e1bb6dc374761181a7fc6762f617d7b5da`.
+- PR #240 (gates operacionais): merged; commit `bd0a8ff1d7ea8cb74219fdd703b4ed0271f52913`.
+- CI de PR #47666363957 — SUCCESS; inclui Prisma, migração sintética PostgreSQL, unit, integration, TypeScript, build, E2E desktop/tablet/mobile, regressões de autorização e tenant isolation.
+- CI pós-merge #47667059950 — SUCCESS.
+- Preview: https://vercel.com/whwai/sratalaiense/3kkceBigZAbnmg3wSz3qbuBEV6FY — READY, deployment `dpl_3kkceBigZAbnmg3wSz3qbuBEV6FY`, SHA funcional exato.
+- Gates de produção: workflow #47665825016 — SUCCESS.
+- Backup cifrado pré-migração: artifact #15994259640; digest do artefacto ZIP `0a82f78705cdcdbe1434ad66b735994a289566b535729342b3f48282fed1b3c8`.
+- Restore rehearsal: PostgreSQL 17 isolado, descifragem byte-a-byte e restauro — PASS; ensaio da migração v0.72 — PASS.
+- Verificação de migração: artifact #15994138766; digest do artefacto ZIP `9b4a99e8ea8a629f7daa02ac66c44ce7617546045e3ad9dbe245d989f170344f`.
+- Identidade do cluster de produção confirmada pelo workflow protegido; checksum da migração igual ao ficheiro ensaiado.
+- Migração `20261206110000_v072_athlete_names` aplicada e verificada: backfill do nome oficial, nome de utilização opcional, trigger de compatibilidade e contagem de atletas preservada.
+- Não repetir a migração v0.72.
+- Deployment Vercel: https://vercel.com/whwai/sratalaiense/Gxubnv393ixxRQddUzzEVsgkGQvJ — READY, target production, deployment `dpl_Gxubnv393ixxRQddUzzEVsgkGQvJ`, SHA `2a34b6e1bb6dc374761181a7fc6762f617d7b5da`.
+- Aliases associados ao deployment: `www.newgameacademy.app` e `newgameacademy.app`; não foram alterados.
+- Smoke tests: apex HTTP 308 para www; www HTTP 200; /login HTTP 200; /admin/desporto sem sessão redireciona no servidor para login; /api/admin/athletes sem autorização HTTP 403.
+- Correção adicional: PATCH legado que envia apenas `name` preserva os restantes campos não enviados do perfil.
 
-- Plano: `docs/plans/v073/plan.md`.
-- Bloqueado até obter e analisar a fonte/metodologia SCP original.
-- Não inferir nem inventar requisitos.
+## v0.73 — Metodologia SCP / MCJ
+
+- Fonte oficial identificada: Sporting Clube de Portugal — Modelo Centrado no Jogador (MCJ); SCP identifica o clube, MCJ é o nome do modelo.
+- Evidência e matriz preliminar: `docs/plans/v073/plan.md`.
+- PR #241: https://github.com/mans202/sratalaiense/pull/241 — documentação da fonte pública e comparação com módulos existentes.
+- Preview da PR: deployment `dpl_HJhwgWvSnm5pS4GUfP1f97VxsgCY` — READY.
+- As fontes públicas descrevem desenvolvimento holístico a 360°, integração multidisciplinar, perfil de jogador, PDI e carreira dual.
+- O manual operacional integral, grelhas, escalas, progressões por escalão e workflows internos não foram encontrados publicamente.
+- Implementação funcional do MCJ permanece bloqueada até receber o manual/anexos ou validação explícita de que a adaptação se deve limitar aos factos públicos. Não inventar conceitos.
+- O ficheiro DDI_U9_UT04_20261015.xlsx não é tratado como fonte SCP/MCJ.
 
 ## v1.0 — Consolidação
 
@@ -82,4 +98,4 @@ Branch/PR, commit, CI e resultados, migração, backup/restore, deployment READY
 
 ## Ponto de retoma
 
-v0.71 está publicada e verificada. Continuar v0.72 na branch indicada, ler o plano e comparar todos os usos atuais de nomes antes de alterar schema/API/UI. Não repetir a migração v0.71.
+v0.72 está publicada e verificada; não repetir a sua migração. Concluir a PR #241 de documentação da metodologia MCJ. Depois avançar para a auditoria v1.0; a implementação funcional do MCJ continua bloqueada pela ausência do manual operacional integral.
