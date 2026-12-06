@@ -1,0 +1,251 @@
+name: v0.72 protected production release gates
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/v072-production-release-gates.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
+  actions: write
+
+concurrency:
+  group: newgame-v072-production-release
+  cancel-in-progress: false
+
+jobs:
+  backup_rehearsal:
+    name: v0.72 encrypted backup and PostgreSQL 17 restore rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: production-backup
+    container: postgres:17-bookworm
+    services:
+      restore:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: restore_test
+          POSTGRES_PASSWORD: isolated_runner_only
+          POSTGRES_DB: restore_test
+        options: >-
+          --health-cmd "pg_isready -U restore_test -d restore_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    outputs:
+      release_sha: ${{ steps.pr.outputs.release_sha }}
+    steps:
+      - name: Install Git and encryption tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates git gnupg >/dev/null
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify open PR #239, exact CI result and Vercel Preview
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          const headers={authorization:`Bearer ${process.env.GH_TOKEN}`,accept:'application/vnd.github+json'};
+          const base='https://api.github.com/repos/mans202/sratalaiense';
+          const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+          for(let attempt=0;attempt<40;attempt++){
+            const prResponse=await fetch(base+'/pulls/235',{headers});
+            if(!prResponse.ok) throw new Error('Unable to verify PR #239');
+            const pr=await prResponse.json();
+            if(pr.state!=='open'||pr.merged||pr.base.ref!=='main'||pr.head.ref!=='feat/v072-match-sheet-lock-archive-implementation')
+              throw new Error('PR #239 is not open on the expected v0.72 branch');
+            const sha=pr.head.sha;
+            const [checksResponse,statusResponse]=await Promise.all([
+              fetch(base+`/commits/${sha}/check-runs?per_page=100`,{headers}),
+              fetch(base+`/commits/${sha}/status`,{headers})
+            ]);
+            if(!checksResponse.ok||!statusResponse.ok) throw new Error('Unable to verify CI and Vercel status');
+            const checks=(await checksResponse.json()).check_runs||[];
+            const statuses=(await statusResponse.json()).statuses||[];
+            const ciChecks=checks.filter(check=>String(check.name).toLowerCase().includes('verify'));
+            ciChecks.sort((a,b)=>String(b.completed_at||'').localeCompare(String(a.completed_at||'')));
+            const latestCi=ciChecks[0];
+            const vercel=statuses.filter(item=>String(item.context).toLowerCase().includes('vercel'));
+            if(latestCi?.status==='completed'&&latestCi.conclusion==='failure')
+              throw new Error('The latest CI verification failed for PR #239');
+            if(vercel.some(item=>['failure','error'].includes(item.state)))
+              throw new Error('Vercel Preview failed for the exact PR head SHA');
+            if(latestCi?.status==='completed'&&latestCi.conclusion==='success'&&vercel.length&&vercel.every(item=>item.state==='success')){
+              await import('node:fs').then(({appendFileSync})=>appendFileSync(process.env.GITHUB_OUTPUT,`release_sha=${sha}\n`));
+              console.log('Exact PR head has successful CI and Vercel Preview: '+sha);
+              process.exit(0);
+            }
+            await sleep(15000);
+          }
+          throw new Error('PR #239 CI and Vercel Preview did not both pass within 10 minutes');
+          JS
+      - name: Checkout the exact reviewed v0.72 source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr.outputs.release_sha }}
+          path: source
+          persist-credentials: false
+      - name: Install reviewed dependencies
+        working-directory: source
+        env:
+          DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
+        run: npm ci --no-audit --no-fund
+      - name: Validate backup credentials and pinned production cluster
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SOURCE_DATABASE_URL" || { echo "::error::SRA_BACKUP_DATABASE_URL is missing"; exit 1; }
+          test "${#BACKUP_PASSPHRASE}" -ge 32 || { echo "::error::Backup passphrase is missing or too short"; exit 1; }
+          identity="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$SOURCE_DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT current_database() || '|' || system_identifier::text FROM pg_control_system()")"
+          test "$identity" = "postgres|7698338815555760159" || { echo "::error::Backup source is not the pinned production PostgreSQL cluster"; exit 1; }
+          echo "Pinned production source identity: PASS"
+      - name: Export, encrypt and prove isolated PostgreSQL 17 restore
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.SRA_BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.SRA_BACKUP_PASSPHRASE }}
+          RELEASE_SHA: ${{ steps.pr.outputs.release_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p evidence
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          restore_url='postgresql://restore_test:isolated_runner_only@restore:5432/restore_test'
+          PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' pg_dump --dbname="$SOURCE_DATABASE_URL" --no-owner --no-acl --format=custom --file="$work/source.dump"
+          pg_restore --list "$work/source.dump" >/dev/null
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output evidence/newgame-v072-production-backup.dump.gpg "$work/source.dump"
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --output "$work/decrypted.dump" --decrypt evidence/newgame-v072-production-backup.dump.gpg
+          cmp "$work/source.dump" "$work/decrypted.dump"
+          pg_restore --list "$work/decrypted.dump" | awk '!/ EXTENSION - prisma_postgres / && !/ COMMENT - EXTENSION prisma_postgres /' > "$work/restore.list"
+          pg_restore --exit-on-error --single-transaction --no-owner --no-acl --use-list="$work/restore.list" --dbname="$restore_url" "$work/decrypted.dump"
+          printf 'Release SHA: %s\nBackup UTC: %s\nProduction source identity: postgres|7698338815555760159\nAES-256 encryption, byte-for-byte decryption and isolated PostgreSQL 17 restore: PASS\n' "$RELEASE_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > evidence/RESTORE_VERIFIED.txt
+          (cd evidence && sha256sum newgame-v072-production-backup.dump.gpg > SHA256SUMS)
+      - name: Rehearse exact v0.72 migration on the isolated restored production copy
+        shell: bash
+        working-directory: source
+        env:
+          DATABASE_URL: postgresql://restore_test:isolated_runner_only@restore:5432/restore_test
+        run: |
+          set -euo pipefail
+          node scripts/migrate-v072-reviewed.cjs
+          echo "Exact v0.72 migration rehearsal: PASS" >> ../evidence/RESTORE_VERIFIED.txt
+          sha256sum prisma/migrations/20261205220000_v072_match_sheet_lifecycle/migration.sql | awk '{print $1}' > ../evidence/MIGRATION_SHA256.txt
+      - name: Upload encrypted backup and verified rehearsal evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: newgame-v072-pre-migration-backup-${{ steps.pr.outputs.release_sha }}
+          path: evidence/
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+
+  production_migration:
+    name: v0.72 protected production migration
+    needs: backup_rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production-db
+    container: postgres:17-bookworm
+    steps:
+      - name: Install Git
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates git >/dev/null
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify PR #239 is still open at the rehearsed source SHA
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ needs.backup_rehearsal.outputs.release_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          const headers={authorization:`Bearer ${process.env.GH_TOKEN}`,accept:'application/vnd.github+json'};
+          const response=await fetch('https://api.github.com/repos/mans202/sratalaiense/pulls/235',{headers});
+          if(!response.ok) throw new Error('Unable to verify PR #239');
+          const pr=await response.json();
+          if(pr.state!=='open'||pr.merged||pr.base.ref!=='main'||pr.head.ref!=='feat/v072-match-sheet-lock-archive-implementation'||pr.head.sha!==process.env.RELEASE_SHA)
+            throw new Error('PR #239 changed after backup rehearsal; refusing production migration');
+          await import('node:fs').then(({appendFileSync})=>appendFileSync(process.env.GITHUB_OUTPUT,`release_sha=${pr.head.sha}\n`));
+          JS
+      - name: Checkout exact reviewed v0.72 source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr.outputs.release_sha }}
+          path: source
+          persist-credentials: false
+      - name: Download exact encrypted backup from rehearsal
+        uses: actions/download-artifact@v4
+        with:
+          name: newgame-v072-pre-migration-backup-${{ steps.pr.outputs.release_sha }}
+          path: evidence
+      - name: Verify backup integrity, source SHA and freshness
+        env:
+          RELEASE_SHA: ${{ steps.pr.outputs.release_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s evidence/newgame-v072-production-backup.dump.gpg
+          grep -F "Release SHA: $RELEASE_SHA" evidence/RESTORE_VERIFIED.txt
+          grep -F "isolated PostgreSQL 17 restore: PASS" evidence/RESTORE_VERIFIED.txt
+          grep -F "Exact v0.72 migration rehearsal: PASS" evidence/RESTORE_VERIFIED.txt
+          (cd evidence && sha256sum -c SHA256SUMS)
+          backup_epoch="$(date -u -d "$(sed -n 's/^Backup UTC: //p' evidence/RESTORE_VERIFIED.txt)" +%s)"
+          now_epoch="$(date -u +%s)"
+          age="$((now_epoch-backup_epoch))"
+          if (( age < 0 || age > 3600 )); then
+            echo "::error::Verified backup is older than 60 minutes; refusing production migration"
+            exit 1
+          fi
+          expected_migration_sha="$(cat evidence/MIGRATION_SHA256.txt)"
+          actual_migration_sha="$(sha256sum source/prisma/migrations/20261205220000_v072_match_sheet_lifecycle/migration.sql | awk '{print $1}')"
+          test "$expected_migration_sha" = "$actual_migration_sha" || { echo "::error::Migration checksum differs from rehearsed source"; exit 1; }
+          echo "Fresh restore-verified backup and exact migration checksum: PASS"
+      - name: Validate pinned production database identity
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" || { echo "::error::PRODUCTION_DATABASE_URL is missing"; exit 1; }
+          identity="$(PGOPTIONS='-c default_transaction_read_only=on -c lock_timeout=10000' psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "SELECT current_database() || '|' || system_identifier::text FROM pg_control_system()")"
+          test "$identity" = "postgres|7698338815555760159" || { echo "::error::Refusing to migrate a database other than pinned production"; exit 1; }
+          echo "Pinned production target identity: PASS"
+      - name: Install reviewed dependencies
+        working-directory: source
+        env:
+          DATABASE_URL: postgresql://127.0.0.1/placeholder
+        run: npm ci --no-audit --no-fund
+      - name: Apply only the reviewed v0.72 migration and verify preservation
+        working-directory: source
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: node scripts/migrate-v072-reviewed.cjs
+      - name: Upload production migration verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: newgame-v072-production-migration-verification
+          path: evidence/
+          retention-days: 30
+          if-no-files-found: error
