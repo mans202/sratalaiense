@@ -116,3 +116,11 @@ No fim de cada release atualizar `RELEASE_STATUS.md` e roadmap com PR, commit, C
 ### v1.0
 - Plano: `docs/plans/v100/plan.md`.
 - Próxima fase: auditoria funcional e de segurança completa, findings com evidência, correções prioritárias, regressões, acessibilidade, performance, recuperação, documentação e handover.
+
+## Atualização v1.0 — 6 de dezembro de 2026
+
+- Auditoria inicial: `docs/audits/v100-audit-2026-12-06.md`.
+- P1 retenção documental corrigido e publicado no deployment `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb`, commit `df078e04b2fc49198cbadc6296486e0d2b882694`.
+- WCAG 2.2 AA está a ser ampliado com testes axe por perfil e viewport.
+- Consolidação de eliminações/audit trail, matriz completa de permissões, PDFs, performance e manual New Game continuam pendentes.
+- A v1.0 não está concluída nem publicada.
