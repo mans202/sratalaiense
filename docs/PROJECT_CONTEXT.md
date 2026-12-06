@@ -1,6 +1,6 @@
 # New Game — Contexto permanente do projeto
 
-Atualizado: 5 de dezembro de 2026  
+Atualizado: 6 de dezembro de 2026  
 Repositório: https://github.com/mans202/sratalaiense  
 Produção: https://www.newgameacademy.app/  
 Domínio apex: https://newgameacademy.app/ (redireciona para www; não alterar)
@@ -75,8 +75,8 @@ Em 5 de dezembro de 2026, o responsável autorizou avançar automaticamente com 
 ## 7. Decisões funcionais em aberto/planeadas
 
 - v0.71: ficha de jogo aberta/fechada, reabertura auditada, arquivo/recuperação de jogos e retirada de Adiado/Cancelado dos novos fluxos, preservando histórico.
-- v0.72: separar nome completo oficial e nome de utilização do atleta.
-- v0.73: validar metodologia desportiva SCP original; não inferir nem inventar o modelo sem a fonte.
+- v0.72: concluída e publicada; nome oficial `fullName`, nome de utilização `displayName`, compatibilidade `name` preservada.
+- v0.73: fonte pública oficial identificada como Modelo Centrado no Jogador (MCJ) do Sporting CP; análise e lacunas registadas em `docs/plans/v073/plan.md`. A implementação permanece bloqueada até existir manual operacional integral ou validação explícita do âmbito limitado às fontes públicas.
 - v1.0: consolidação de segurança, qualidade, acessibilidade, recuperação, documentação e handover.
 - A integração Competições → Jornada → Jogo foi publicada na v0.70.
 - Não implementar login rápido de treinador: pedido anterior explicitamente recusado pelo responsável.
@@ -94,10 +94,25 @@ Antes de iniciar cada release:
 No fim de cada release atualizar `RELEASE_STATUS.md` e roadmap com PR, commit, CI, migração, backup/restore, deployment e verificações realizadas.
 
 
-## Atualização operacional — 6 de dezembro de 2026
 
-- v0.71 publicada e verificada em produção no deployment Vercel `dpl_DAnehUY2JmDYGm7PBcq7y9j8X86A`, commit `aee745d2bd72a0d466daf361274b5996a4004724`. Backup/restauro/rehearsal/migração protegida #47641756265 e CI pós-merge #47643233686 passaram.
-- Domínios confirmados: `www.newgameacademy.app` HTTP 200; `newgameacademy.app` HTTP 308 para www.
-- v0.72 em desenvolvimento na branch `feat/v072-athlete-full-and-display-name`.
-- Modelo de nomes: `fullName` é o nome oficial; `displayName` é opcional; o campo legado `name` é mantido como alias de apresentação `displayName || fullName`. Writes antigos só em `name` continuam compatíveis, atualizando o nome oficial e limpando o nome de utilização.
-- Migração v0.72 aditiva; backfill conserva o valor existente de `name` sem truncar nem normalizar. A validação de novos nomes ocorre na API e trigger PostgreSQL.
+## Estado operacional — 6 de dezembro de 2026
+
+### v0.72 em produção
+- PR #239 merged; merge commit `2a34b6e1bb6dc374761181a7fc6762f617d7b5da`.
+- CI #47666363957 e CI pós-merge #47667059950 passaram.
+- Gates de produção #47665825016 passaram: backup cifrado, checksum, descifragem byte-a-byte, restauro PostgreSQL 17 isolado, ensaio da migração e verificação da identidade da base de dados.
+- Migração `20261206110000_v072_athlete_names` aplicada e verificada. Não repetir.
+- Deployment Vercel production READY: `dpl_Gxubnv393ixxRQddUzzEVsgkGQvJ`, SHA `2a34b6e1bb6dc374761181a7fc6762f617d7b5da`.
+- Domínios mantidos: `www.newgameacademy.app` HTTP 200; `newgameacademy.app` HTTP 308 para www.
+- APIs de administração sem sessão devolvem 403; páginas protegidas redirecionam para login.
+
+### v0.73 — SCP / MCJ
+- Fontes públicas oficiais do Sporting CP identificam a metodologia como Modelo Centrado no Jogador (MCJ).
+- A análise compara a evidência pública com os módulos atuais; consultar `docs/plans/v073/plan.md`.
+- Não tratar o DDI_U9_UT04_20261015.xlsx como fonte do MCJ.
+- Não inventar critérios, escalas, perfis, progressões por escalão ou processos internos que não constem das fontes.
+- A implementação funcional depende do manual operacional integral ou de validação explícita do âmbito limitado às fontes públicas.
+
+### v1.0
+- Plano: `docs/plans/v100/plan.md`.
+- Próxima fase: auditoria funcional e de segurança completa, findings com evidência, correções prioritárias, regressões, acessibilidade, performance, recuperação, documentação e handover.
