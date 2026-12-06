@@ -46,7 +46,7 @@ Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e plano
 - Branch: `feat/v072-athlete-full-and-display-name`.
 - Base: commit de produção v0.71 `aee745d2bd72a0d466daf361274b5996a4004724`.
 - Objetivo: separar nome oficial (`fullName`) e nome de utilização (`displayName`).
-- Compatibilidade: manter `Athlete.name` como campo legado durante a transição, espelhado com `fullName`; não perder os valores existentes.
+- Compatibilidade: manter `Athlete.name` como alias de apresentação legado (`displayName || fullName`); writes legados apenas em `name` atualizam `fullName` e limpam `displayName`. Não perder os valores existentes.
 - Migração aditiva com backfill `fullName = name`; `displayName` inicialmente vazio/null.
 - Fallback visual: `displayName || fullName`; documentos oficiais usam sempre `fullName`.
 - Pendentes: inventário completo de usos, implementação API/UI/PDF/notificações, migração e testes com dados sintéticos, CI, Preview, backup/restore rehearsal, migração protegida e produção.
