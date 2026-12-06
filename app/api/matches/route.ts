@@ -13,6 +13,7 @@ import {writeSportsAudit} from '../../../lib/sports-audit';
 import {canCallUpFromAnotherTeam,canCoachAccessSourceTeam} from '../../../lib/v055-policies';
 import {validateMatchStatusTransition} from '../../../lib/match-workflow';
 import {canManagePostMatchAnalysis} from '../../../lib/match-access-policy';
+import {canManageMatchArchive,canReopenMatchSheet,isMatchSheetWritable,isOperationalMatchStatus,validateMatchLifecycleAction} from '../../../lib/match-sheet-policy';
 
 /** Authorization never depends on the multi-club rollout flag. */
 async function secureClubScope(userId:string){
@@ -65,7 +66,7 @@ export async function GET(req:NextRequest){
  const teamsWithClub=teams.map(team=>{const club=team.clubId?clubsById.get(team.clubId):undefined;return {...team,clubName:club?.name||'Clube por associar',clubLogoUrl:club?.logoUrl||null};});
  const allowedTeamIds=teams.map(t=>t.id);
  if(teamId&&!allowedTeamIds.includes(teamId))return NextResponse.json({error:'Equipa não autorizada'},{status:403});
- const matches=await prisma.match.findMany({where:{...(scope?{clubId:scope.clubId}:{}),teamId:teamId||{in:allowedTeamIds}},include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,jerseyNumber:true}},sourceTeam:{select:{id:true,name:true,season:true,clubId:true}}}}},orderBy:{kickoff:'desc'},take:200});
+ const matches=await prisma.match.findMany({where:{...(scope?{clubId:scope.clubId}:{}),archivedAt:null,teamId:teamId||{in:allowedTeamIds}},include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,jerseyNumber:true}},sourceTeam:{select:{id:true,name:true,season:true,clubId:true}}}}},orderBy:{kickoff:'desc'},take:200});
  const selectedTeam=teamId?teams.find(team=>team.id===teamId):null;
  const crossTeamSelection=!!selectedTeam&&role==='COORDINATOR'&&!!selectedTeam.clubId;
  const athleteWhere:Prisma.AthleteWhereInput=crossTeamSelection
@@ -73,10 +74,27 @@ export async function GET(req:NextRequest){
   : {isActive:true,...(scope?{clubId:scope.clubId}:{}),memberships:{some:{teamId:{in:allowedTeamIds}}}};
  const athletes=await prisma.athlete.findMany({where:athleteWhere,select:{id:true,name:true,jerseyNumber:true,isActive:true,memberships:{where:crossTeamSelection?{team:{clubId:selectedTeam!.clubId}}:{teamId:{in:allowedTeamIds}},select:{teamId:true,team:{select:{id:true,name:true,season:true,clubId:true}}}}},orderBy:{name:'asc'}});
  const canViewCollectiveReport=canManagePostMatchAnalysis(role);
+ const canUpdateLifecycle=scope
+  ? await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:'UPDATE'})
+  : role==='SUPER_ADMIN';
+ const canManageArchive=canManageMatchArchive(role)&&(scope
+  ? await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:'DELETE'})
+  : role==='SUPER_ADMIN');
+ const archivedMatches=canManageArchive?await prisma.match.findMany({
+  where:{...(scope?{clubId:scope.clubId}:{}),archivedAt:{not:null},teamId:teamId||{in:allowedTeamIds}},
+  include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,jerseyNumber:true}},sourceTeam:{select:{id:true,name:true,season:true,clubId:true}}}}},
+  orderBy:{archivedAt:'desc'},take:100,
+ }):[];
  const visibleMatches=matches.map(match=>canViewCollectiveReport
   ? {...match,canManageReport:true}
   : {...match,collectiveReport:null,materialChecklist:null,strategy:null,canManageReport:false});
- return NextResponse.json({matches:visibleMatches,teams:teamsWithClub,athletes});
+ const visibleArchivedMatches=archivedMatches.map(match=>canViewCollectiveReport
+  ? {...match,canManageReport:true}
+  : {...match,collectiveReport:null,materialChecklist:null,strategy:null,canManageReport:false});
+ return NextResponse.json({
+  matches:visibleMatches,archivedMatches:visibleArchivedMatches,teams:teamsWithClub,athletes,
+  lifecyclePermissions:{close:canUpdateLifecycle,reopen:canUpdateLifecycle&&canReopenMatchSheet(role),archive:canManageArchive,restore:canManageArchive},
+ });
 }
 export async function POST(req:NextRequest){
  try{
@@ -86,6 +104,7 @@ export async function POST(req:NextRequest){
   const {scope,allowed}=await secureClubScope(user.id);
   if(!allowed)return NextResponse.json({error:'Clube não autorizado'},{status:403});
   const b=await req.json();const data=parseMatch(b);
+  if(!isOperationalMatchStatus(data.status))return NextResponse.json({error:'Os estados Adiado e Cancelado são apenas históricos. Arquiva o jogo em vez de criar um novo estado.'},{status:400});
   if(!await access(data.teamId,true))return NextResponse.json({error:'Acesso negado'},{status:403});
   const team=await prisma.team.findFirst({where:{id:data.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true,season:true}});
   if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
@@ -108,6 +127,34 @@ export async function PATCH(req:NextRequest){
   const old=id?await prisma.match.findUnique({where:{id}}):null;
   if(!old||(scope&&old.clubId!==scope.clubId))return NextResponse.json({error:'Jogo não encontrado'},{status:404});
   if(!await access(old.teamId,true))return NextResponse.json({error:'Acesso negado'},{status:403});
+  const role=scope?.role??user.role;
+  if(['closeSheet','reopenSheet','archive','restore'].includes(String(b.action))){
+   const action=b.action as 'closeSheet'|'reopenSheet'|'archive'|'restore';
+   if((action==='archive'||action==='restore')&&scope&&!await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:'DELETE',teamId:old.teamId}))
+    return NextResponse.json({error:'Sem permissão para arquivar ou recuperar jogos.'},{status:403});
+   const validation=validateMatchLifecycleAction({action,sheetStatus:old.sheetStatus,archivedAt:old.archivedAt,role,reason:b.reason});
+   if(validation)return NextResponse.json({error:validation},{status:validation.toLowerCase().includes('permissão')?403:409});
+   const reason=String(b.reason).trim();
+   const auditAction={closeSheet:'SHEET_CLOSED',reopenSheet:'SHEET_REOPENED',archive:'MATCH_ARCHIVED',restore:'MATCH_RESTORED'}[action];
+   const result=await prisma.$transaction(async tx=>{
+    const locked=await tx.$queryRaw<Array<{sheetStatus:string;archivedAt:Date|null}>>`SELECT "sheetStatus","archivedAt" FROM "Match" WHERE "id"=${id} FOR UPDATE`;
+    const state=locked[0];
+    if(!state)return {error:'Jogo não encontrado',status:404};
+    const currentReason=validateMatchLifecycleAction({action,sheetStatus:state.sheetStatus,archivedAt:state.archivedAt,role,reason});
+    if(currentReason)return {error:currentReason,status:409};
+    const data=action==='closeSheet'?{sheetStatus:'CLOSED' as const}
+     :action==='reopenSheet'?{sheetStatus:'OPEN' as const}
+     :action==='archive'?{sheetStatus:'CLOSED' as const,archivedAt:new Date()}
+     :{archivedAt:null};
+    const updated=await tx.match.update({where:{id},data});
+    await writeSportsAudit(tx,{clubId:old.clubId,actorId:user.id,entityType:'MATCH_LIFECYCLE',entityId:id,action:auditAction,before:{sheetStatus:state.sheetStatus,archivedAt:state.archivedAt},after:{sheetStatus:updated.sheetStatus,archivedAt:updated.archivedAt},metadata:{reason,opponent:old.opponent,teamId:old.teamId}});
+    return {match:updated};
+   });
+   if('error' in result)return NextResponse.json({error:result.error},{status:result.status});
+   return NextResponse.json(result);
+  }
+  if(!isMatchSheetWritable(old.sheetStatus,old.archivedAt))
+   return NextResponse.json({error:old.archivedAt?'O jogo está arquivado. Recupera-o antes de editar.':'A ficha está fechada. Reabre-a com autorização antes de editar.'},{status:409});
   if(b.action==='strategy'){
    if(old.status==='COMPLETED'||old.status==='CANCELLED')return NextResponse.json({error:'Não é possível alterar a estratégia de um jogo terminado ou cancelado'},{status:409});
    if(!financeOriginAllowed(req))return NextResponse.json({error:'Origem não autorizada'},{status:403});
@@ -295,6 +342,8 @@ export async function PATCH(req:NextRequest){
   const data=parseMatch({...b,teamId:old.teamId});
   const statusTransitionError=validateMatchStatusTransition(old.status,data.status);
   if(statusTransitionError)return NextResponse.json({error:statusTransitionError},{status:409});
+  if(!isOperationalMatchStatus(data.status)&&data.status!==old.status)
+   return NextResponse.json({error:'Os estados Adiado e Cancelado são históricos e não podem ser novamente atribuídos. Arquiva o jogo.'},{status:400});
   const team=await prisma.team.findFirst({where:{id:old.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true,season:true}});
   if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
   const clubId=typeof b.opponentClubId==='string'?b.opponentClubId:null;

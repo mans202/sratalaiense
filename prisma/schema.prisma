@@ -199,6 +199,11 @@ enum MatchStatus {
   CANCELLED
 }
 
+enum MatchSheetStatus {
+  OPEN
+  CLOSED
+}
+
 model OpponentClub {
   clubId String?
   id String @id @default(cuid())
@@ -232,6 +237,8 @@ model Match {
   kickoff DateTime
   isHome Boolean @default(true)
   status MatchStatus @default(SCHEDULED)
+  sheetStatus MatchSheetStatus @default(OPEN)
+  archivedAt DateTime?
   goalsFor Int?
   goalsAgainst Int?
   ownGoalsFor Int @default(0)
@@ -246,6 +253,7 @@ model Match {
   @@index([teamId,kickoff])
   @@index([opponentClubId])
   @@index([clubId])
+  @@index([clubId,archivedAt,kickoff])
   @@index([competitionId,roundId])
   @@index([venueId])
 }

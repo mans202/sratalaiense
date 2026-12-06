@@ -5,7 +5,7 @@ import { currentUser } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
 
-const entityTypes = ['ATHLETE', 'MATCH_CALLUP', 'EVALUATION'] as const;
+const entityTypes = ['ATHLETE', 'MATCH_CALLUP', 'EVALUATION', 'MATCH_LIFECYCLE'] as const;
 
 type Props = {
   searchParams?: Promise<{ type?: string; cursor?: string }>;
@@ -30,6 +30,7 @@ function eventTitle(row: {
   const metadata = objectValue(row.metadata);
   if (row.entityType === 'ATHLETE') return String(after.name || before.name || row.entityId);
   if (row.entityType === 'MATCH_CALLUP') return String(metadata.athleteName || row.entityId);
+  if (row.entityType === 'MATCH_LIFECYCLE') return String(metadata.opponent || row.entityId);
   return String(metadata.athleteId || row.entityId);
 }
 
@@ -43,6 +44,10 @@ function actionTitle(action: string) {
     UPDATED_DRAFT: 'Rascunho atualizado',
     PUBLISHED: 'Avaliação publicada',
     REOPENED: 'Avaliação reaberta',
+    SHEET_CLOSED: 'Ficha de jogo fechada',
+    SHEET_REOPENED: 'Ficha de jogo reaberta',
+    MATCH_ARCHIVED: 'Jogo eliminado (arquivado)',
+    MATCH_RESTORED: 'Jogo recuperado',
   };
   return labels[action] || action.replaceAll('_', ' ').toLocaleLowerCase('pt-PT');
 }
@@ -95,7 +100,7 @@ export default async function SportsAuditHistoryPage({ searchParams }: Props) {
   return <main className="sports-admin">
     <div className="eyebrow">ADMINISTRAÇÃO DESPORTIVA</div>
     <h1>Histórico de operações</h1>
-    <p className="muted">Registo cronológico das alterações a atletas, convocatórias e avaliações. Os registos são preservados para auditoria.</p>
+    <p className="muted">Registo cronológico das alterações a atletas, convocatórias, avaliações e fichas de jogo. Os registos são preservados para auditoria.</p>
     <nav aria-label="Navegação da administração desportiva" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', margin: '16px 0' }}>
       <Link href="/admin/desporto">Voltar a atletas e equipas</Link>
     </nav>
@@ -105,6 +110,7 @@ export default async function SportsAuditHistoryPage({ searchParams }: Props) {
         <Link href={filterHref('ATHLETE')}>Atletas</Link>
         <Link href={filterHref('MATCH_CALLUP')}>Convocatórias</Link>
         <Link href={filterHref('EVALUATION')}>Avaliações</Link>
+        <Link href={filterHref('MATCH_LIFECYCLE')}>Fichas de jogo</Link>
       </div>
       <p className="muted">{logs.length} registos nesta página{scope ? '' : ' · Todos os clubes'}</p>
       {logs.length === 0 && <p className="sports-no-results">Ainda não existem operações registadas para este âmbito.</p>}
@@ -113,7 +119,7 @@ export default async function SportsAuditHistoryPage({ searchParams }: Props) {
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <div>
               <strong>{eventTitle(row)}</strong>
-              <p style={{ margin: '6px 0' }}>{actionTitle(row.action)} · {row.entityType === 'ATHLETE' ? 'Atleta' : row.entityType === 'MATCH_CALLUP' ? 'Convocatória' : 'Avaliação'}</p>
+              <p style={{ margin: '6px 0' }}>{actionTitle(row.action)} · {row.entityType === 'ATHLETE' ? 'Atleta' : row.entityType === 'MATCH_CALLUP' ? 'Convocatória' : row.entityType === 'EVALUATION' ? 'Avaliação' : 'Ficha de jogo'}</p>
               <small className="muted">{new Date(row.createdAt).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' })} · {row.actor?.name || row.actor?.email || 'Utilizador'}{!scope && row.clubId ? ' · Clube ' + row.clubId : ''}</small>
             </div>
             <details>

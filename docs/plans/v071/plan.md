@@ -1,8 +1,8 @@
 # v0.71 — Ficha de jogo: aberta/fechada e gestão de jogos
 
-Estado: em implementação
+Estado: implementação em curso; CI/Preview/produção ainda pendentes
 Dependência: v0.70 publicada e deployment READY verificado em 5 de dezembro de 2026.
-Base: `main` em `c5a4048b2929b7d31272a5491643ba7abeba81ad`.
+Base: `main` após PR documental #234, commit `6a024708d9d9ff3435080c20948d33c468c2fde4`.
 
 ## Objetivo funcional
 
@@ -72,3 +72,24 @@ Dar controlo explícito sobre a edição de cada ficha de jogo e permitir retira
 ## Critério de saída
 
 Uma ficha fechada não pode ser alterada por qualquer endpoint não autorizado; uma ficha pode ser reaberta com motivo e auditoria; e um jogo pode ser arquivado/recuperado sem perda de histórico.
+
+## Implementação técnica registada (5 de dezembro de 2026)
+
+- Prisma: `Match.sheetStatus` (`OPEN` por defeito) e `Match.archivedAt` nullable; migração aditiva `20261205220000_v071_match_sheet_lifecycle`.
+- Compatibilidade: todas as fichas existentes ficam abertas por default; enum de estado desportivo mantém `POSTPONED` / `CANCELLED` para leitura histórica.
+- Integridade DB: trigger bloqueia alterações a jogos fechados/arquivados, bloqueia alterações a `MatchPlayerStat` e impede eliminação física de jogos; lock `FOR UPDATE` serializa estatísticas com fecho/arquivo.
+- API: ações `closeSheet`, `reopenSheet`, `archive`, `restore`; motivo obrigatório; registo append-only via `SportsAuditLog` (`MATCH_LIFECYCLE`); listagens normais excluem arquivados.
+- API: criação e novas transições não aceitam `POSTPONED` / `CANCELLED`; valores históricos permanecem inalterados.
+- UI: estado visível, edição desativada em ficha fechada/arquivada, gestão de arquivo e recuperação, opções antigas removidas dos novos fluxos.
+- Testes adicionados: política unitária, integração PostgreSQL sintético para triggers e E2E desktop/tablet/mobile.
+- CI: workflow atualizado para executar o E2E v0.71; validação ainda pendente de execução.
+
+## Verificações ainda obrigatórias antes do merge
+
+- Prisma validate/generate e TypeScript.
+- Testes unitários e integração, incluindo triggers de Match e MatchPlayerStat.
+- E2E v0.71 e regressões v0.70, v0.66 e v0.53.
+- Confirmar a migração contra uma cópia sintética com dados históricos `POSTPONED` / `CANCELLED`, verificando preservação.
+- Preview isolada com fluxos reais de abrir/fechar/reabrir/arquivar/recuperar e tentativas HTTP de bypass.
+- Revisão do diff e de todos os endpoints de escrita.
+- Se gates passarem: backup cifrado, ensaio de restauro, plano de rollback, migração protegida, deploy e smoke tests.
