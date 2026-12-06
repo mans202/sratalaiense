@@ -63,7 +63,7 @@ jobs:
             const prResponse=await fetch(base+'/pulls/239',{headers});
             if(!prResponse.ok) throw new Error('Unable to verify PR #239');
             const pr=await prResponse.json();
-            if(pr.state!=='open'||pr.merged||pr.base.ref!=='main'||pr.head.ref!=='feat/v072-match-sheet-lock-archive-implementation')
+            if(pr.state!=='open'||pr.merged||pr.base.ref!=='main'||pr.head.ref!=='feat/v072-athlete-full-and-display-name')
               throw new Error('PR #239 is not open on the expected v0.72 branch');
             const sha=pr.head.sha;
             const [checksResponse,statusResponse]=await Promise.all([
@@ -185,7 +185,7 @@ jobs:
           const response=await fetch('https://api.github.com/repos/mans202/sratalaiense/pulls/239',{headers});
           if(!response.ok) throw new Error('Unable to verify PR #239');
           const pr=await response.json();
-          if(pr.state!=='open'||pr.merged||pr.base.ref!=='main'||pr.head.ref!=='feat/v072-match-sheet-lock-archive-implementation'||pr.head.sha!==process.env.RELEASE_SHA)
+          if(pr.state!=='open'||pr.merged||pr.base.ref!=='main'||pr.head.ref!=='feat/v072-athlete-full-and-display-name'||pr.head.sha!==process.env.RELEASE_SHA)
             throw new Error('PR #239 changed after backup rehearsal; refusing production migration');
           await import('node:fs').then(({appendFileSync})=>appendFileSync(process.env.GITHUB_OUTPUT,`release_sha=${pr.head.sha}\n`));
           JS
