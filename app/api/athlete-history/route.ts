@@ -41,6 +41,8 @@ export async function GET(req: NextRequest) {
     select: {
       id: true,
       name: true,
+      fullName: true,
+      displayName: true,
       photoDataUrl: true,
       guardians: { select: { userId: true } },
       memberships: {
@@ -119,7 +121,7 @@ export async function GET(req: NextRequest) {
   });
 
   return NextResponse.json({
-    athlete: { id: athlete.id, name: athlete.name, photoDataUrl: athlete.photoDataUrl },
+    athlete: { id: athlete.id, name: athlete.name, fullName: athlete.fullName, displayName: athlete.displayName, photoDataUrl: athlete.photoDataUrl },
     seasons,
     evaluations,
     evolution,
