@@ -8,7 +8,7 @@ test('v0.72 athlete form separates official and display names and keeps legacy A
   const suffix = Date.now().toString();
   const fullName = 'V072 Nome Oficial ' + suffix;
   const displayName = 'V072 Utilização ' + suffix;
-  await page.getByLabel('Nome completo (oficial)', { exact: true }).fill(fullName);
+  await page.getByLabel('Nome completo', { exact: true }).fill(fullName);
   await page.getByLabel('Nome de utilização', { exact: true }).fill(displayName);
 
   const [response] = await Promise.all([
