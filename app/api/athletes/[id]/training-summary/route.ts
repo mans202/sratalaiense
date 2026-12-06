@@ -17,7 +17,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   const athlete = await prisma.athlete.findUnique({
     where: { id, ...(scope ? { clubId: scope.clubId } : {}) },
-    select: { id: true, name: true, photoDataUrl: true, memberships: { select: { teamId: true, team: { select: { id: true, name: true, season: true, clubId: true } } } }, guardians: { select: { userId: true } } },
+    select: { id: true, name: true, fullName: true, displayName: true, photoDataUrl: true, memberships: { select: { teamId: true, team: { select: { id: true, name: true, season: true, clubId: true } } } }, guardians: { select: { userId: true } } },
   });
   if (!athlete) return NextResponse.json({ error: 'Atleta não encontrado' }, { status: 404 });
   const athleteTeamIds = athlete.memberships
@@ -113,7 +113,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   const recorded = sessions.length - counts.UNRECORDED;
   const attended = counts.PRESENT + counts.CONDITIONED;
   return NextResponse.json({
-    athlete: { id: athlete.id, name: athlete.name, photoDataUrl: athlete.photoDataUrl, teams: visibleMemberships.map(m => ({ id: m.team.id, name: m.team.name, season: m.team.season, clubId: m.team.clubId, clubName: m.team.clubId ? athleteClubNames.get(m.team.clubId) || 'Clube não encontrado' : 'Clube por associar' })) },
+    athlete: { id: athlete.id, name: athlete.name, fullName: athlete.fullName, displayName: athlete.displayName, photoDataUrl: athlete.photoDataUrl, teams: visibleMemberships.map(m => ({ id: m.team.id, name: m.team.name, season: m.team.season, clubId: m.team.clubId, clubName: m.team.clubId ? athleteClubNames.get(m.team.clubId) || 'Clube não encontrado' : 'Clube por associar' })) },
     totalSessions: sessions.length, recorded, attended,
     attendanceRate: recorded ? Math.round(attended / recorded * 1000) / 10 : 0,
     counts, volume, minutes, injuryMinutes, matches: matchSummary, evaluations,
