@@ -27,7 +27,7 @@ function parseProfile(b:any,requiredName:boolean){
  const biography=typeof b?.biography==='string'?b.biography.trim():'';if(biography.length>2000)throw Error('Biografia limitada a 2000 caracteres.');
  const jerseyNumber=b?.jerseyNumber===null||b?.jerseyNumber===''||b?.jerseyNumber===undefined?null:Number(b.jerseyNumber);
  if(jerseyNumber!==null&&(!Number.isInteger(jerseyNumber)||jerseyNumber<0||jerseyNumber>99))throw Error('Número de camisola inválido (0 a 99).');
- const photoDataUrl=b?.photoDataUrl===null||b?.photoDataUrl===''?null:b?.photoDataUrl;
+ const photoDataUrl=b?.photoDataUrl===undefined||b?.photoDataUrl===null||b?.photoDataUrl===''?null:b?.photoDataUrl;
  if(photoDataUrl!==null&&(typeof photoDataUrl!=='string'||photoDataUrl.length>350000||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(photoDataUrl)))throw Error('Fotografia inválida. Usa JPG, PNG ou WebP até 250 KB.');
  const guardianIds=b?.guardianIds;
  if(guardianIds!==undefined&&(!Array.isArray(guardianIds)||guardianIds.length>10||guardianIds.some((id:unknown)=>typeof id!=='string'||!id.trim()||id!==id.trim()||id.length>100)))throw Error('Encarregados de educação inválidos.');
@@ -101,7 +101,18 @@ export async function PATCH(req:NextRequest){
   const p=parseProfile(b,true);const ids=p.guardianIds;
   if(ids&&(!old.clubId || !await guardianValid(ids,old.clubId)))return NextResponse.json({error:'Encarregado de educação não encontrado ou sem perfil GUARDIAN.'},{status:400});
   const updateInclude=scope.role==='COACH'?{...include,memberships:{where:{team:{coaches:{some:{userId:scope.userId!}}}},include:{team:true}}}:include;
-  const athlete=await prisma.athlete.update({where:{id},data:{name:p.fullName,fullName:p.fullName,displayName:p.displayName,birthDate:p.birthDate,licenseNumber:p.licenseNumber,biography:p.biography,jerseyNumber:p.jerseyNumber,photoDataUrl:p.photoDataUrl,...(ids?{guardians:{deleteMany:{},create:ids.map(userId=>({user:{connect:{id:userId}}}))}}:{})},include:updateInclude});
+  const legacyNameOnly=b?.fullName===undefined&&b?.name!==undefined;
+  const updateData={
+   ...(b?.fullName!==undefined||b?.name!==undefined?{name:p.fullName,fullName:p.fullName}:{}),
+   ...(b?.displayName!==undefined||legacyNameOnly?{displayName:legacyNameOnly?null:p.displayName}:{}),
+   ...(b?.birthDate!==undefined?{birthDate:p.birthDate}:{}),
+   ...(b?.licenseNumber!==undefined?{licenseNumber:p.licenseNumber}:{}),
+   ...(b?.biography!==undefined?{biography:p.biography}:{}),
+   ...(b?.jerseyNumber!==undefined?{jerseyNumber:p.jerseyNumber}:{}),
+   ...(b?.photoDataUrl!==undefined?{photoDataUrl:p.photoDataUrl}:{}),
+   ...(ids?{guardians:{deleteMany:{},create:ids.map(userId=>({user:{connect:{id:userId}}}))}}:{})
+  };
+  const athlete=await prisma.athlete.update({where:{id},data:updateData,include:updateInclude});
   return NextResponse.json({athlete});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400});}
 }
