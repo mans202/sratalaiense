@@ -1,7 +1,7 @@
 # Roadmap New Game — Clube
 
-Atualizado: 5 de dezembro de 2026. **Produção: v0.70**
-Commit de produção: `c5a4048b2929b7d31272a5491643ba7abeba81ad`
+Atualizado: 7 de dezembro de 2026. **Produção: v0.74**
+Commit de produção: `710d221c5bc0669b48bf5b3d42b00418951ee1a2`
 Domínios oficiais (não alterar): [newgameacademy.app](https://newgameacademy.app/) · [www.newgameacademy.app](https://www.newgameacademy.app/)
 
 ## Fonte de continuidade
@@ -19,10 +19,10 @@ Domínios oficiais (não alterar): [newgameacademy.app](https://newgameacademy.a
 | v0.68 | Planeamento macro/meso/micro integrado | Produção reportada no histórico |
 | v0.69 | Correções de planeamento, navegação por permissões e retenção documental | Alterações presentes no main; regressão a confirmar |
 | v0.70 | Competições, jornadas numeradas, horários e jogos agrupados por jornada | **Produção verificada** |
-| v0.71 | Ficha aberta/fechada, reabertura auditada e arquivo/recuperação de jogos | Em preparação; branch criada |
-| v0.72 | Nome completo e nome de utilização do atleta | Planeado |
-| v0.73 | Validação da metodologia desportiva SCP original e lacunas funcionais resultantes | Plano criado; depende da fonte original |
-| v1.0 | Auditoria final, segurança, qualidade, recuperação, documentação e handover | Plano criado |
+| v0.71 | Ficha aberta/fechada, reabertura auditada e arquivo/recuperação de jogos | Publicada em produção (histórico) |
+| v0.72 | Nome completo e nome de utilização do atleta | Publicada em produção (histórico) |
+| v0.73 | Metodologia desportiva SCP e lacunas funcionais | Ver RELEASE_STATUS para o âmbito e limitações; não inventar metodologia sem fonte original |
+| v0.74 | Consolidação técnica pós-v0.73 | Produção verificada (SHA no cabeçalho) |\n| v1.0 | Auditoria final, segurança, qualidade, recuperação, documentação e handover | Em execução; produção permanece v0.74 |
 
 ## Evidência da v0.70
 
@@ -71,3 +71,14 @@ Pontos observados por inspeção estática em 5 de dezembro de 2026; validar por
 - A v0.73 depende do documento/modelo SCP original. Não inventar campos, princípios ou metodologia.
 - PRs Draft antigas devem ser comparadas com o código atual antes de reaproveitar/fechar.
 - Deployment READY não prova sozinho todos os percursos funcionais; registar sempre smoke tests e limitações.
+
+## Missão de fecho v1.0 — 7 de dezembro de 2026
+
+- Produção verificada: v0.74, SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`, deployment `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY` READY.
+- PR #253 integrada: regressões do contrato de permissões de ADMINISTRATIVE.
+- PR #254 integrada: audit trail transacional para eliminação de atletas, associações e alterações de utilizadores; CI #47942095617 SUCCESS.
+- PR #255 em validação: PDF A4 via Chromium, incluindo imagens e integridade do ficheiro; CI #47944000882 (rerun após corrigir o payload de posição inválido no teste).
+- Backup #47831920608 SUCCESS: dump read-only, AES-256 e restauro isolado.
+- Pendências técnicas: paginação server-side das listas grandes, matriz sistemática de permissões/IDOR, audit trail remanescente, validação PDF final e performance técnica.
+- Pendências humanas: WCAG 2.2 AA manual, leitor de ecrã, contraste/foco/zoom, Core Web Vitals com dados reais, Turnstile oficial e inspeção visual de PDFs.
+- Runbooks e documentação operacional estão a ser consolidados em `docs/runbooks/`, `docs/api/`, `docs/PROJECT_CONTEXT.md` e `docs/RELEASE_STATUS.md`.

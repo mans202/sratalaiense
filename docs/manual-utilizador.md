@@ -2,12 +2,12 @@
 
 **Plataforma:** New Game  
 **Versão do manual:** 1.0  
-**Data:** 11 de novembro de 2026  
+**Data:** 7 de dezembro de 2026  
 **Acesso à plataforma:** https://www.newgameacademy.app/
 
 ---
 
-## 1. Bem-vindo ao SRA
+## 1. Bem-vindo à New Game
 
 A New Game é a plataforma de gestão desportiva do clube. Reúne, num único local, informação sobre atletas, equipas, épocas, planeamento e sessões de treino, jogos, avaliações, comunicação, documentação e gestão administrativa/financeira.
 
@@ -58,7 +58,7 @@ O acesso é atribuído pela administração e pode variar consoante o clube.
 
 - O **SUPER_ADMIN** tem âmbito global.
 - Os restantes utilizadores só devem consultar e alterar informação dos clubes e equipas a que estão associados e autorizados.
-- Um atleta pode estar associado a mais do que um clube. A associação não significa que os dados de um clube sejam automaticamente partilhados com outro.
+- Cada atleta pertence ao clube registado na sua ficha e só pode ser associado a equipas desse mesmo clube. A associação a uma equipa não partilha dados com outros clubes.
 - Se mudares de clube ou de equipa e deixares de ver determinados registos, pede à administração que confirme as associações da tua conta.
 
 ### 3.2 Acesso temporário a outro perfil
@@ -185,6 +185,49 @@ Desativar o acesso não é o mesmo que apagar a conta ou o histórico.
 
 A organização desportiva deve começar pela época e pelas equipas a que os atletas e treinadores pertencem.
 
+### 8.1 Criar uma equipa / escalão
+
+1. Abre **Administração desportiva** e seleciona o separador **Equipas**.
+2. Confirma que estás no clube correto.
+3. Em **Criar equipa**, introduz o nome do escalão/equipa.
+4. Introduz a época no formato `AAAA/AAAA`, com anos consecutivos (por exemplo, `2026/2027`).
+5. Seleciona **Criar equipa**.
+6. Confirma que a equipa aparece na lista com o clube e a época esperados.
+
+### 8.2 Registar um atleta
+
+1. Abre **Administração desportiva** e seleciona o separador **Atletas**.
+2. Escolhe **Novo atleta** / **Registar atleta**.
+3. Preenche o nome completo. O nome de utilização é opcional.
+4. Associa o atleta ao escalão/equipa, se já estiver definido. Um treinador só pode escolher os escalões que lhe estão atribuídos.
+5. Preenche a data de nascimento e o número de camisola, se conhecidos.
+6. Se aplicável, indica o número de licença e uma breve biografia.
+7. Carrega uma fotografia JPG, PNG ou WebP até 250 KB. Confirma a pré-visualização.
+8. Associa um ou mais encarregados de educação, pesquisando por nome ou email. O utilizador tem de existir e ter o perfil **GUARDIAN** no mesmo clube.
+9. Seleciona **Registar atleta** e confirma que o atleta aparece na lista.
+
+Se o encarregado ainda não existir, cria primeiro o utilizador na área **Utilizadores**, atribuindo-lhe o perfil GUARDIAN e o clube correto.
+
+### 8.3 Associar um atleta ou treinador a uma equipa
+
+1. Na página **Administração desportiva**, abre o separador **Associações**.
+2. Em **Nova associação**, escolhe primeiro a equipa/escalão. A opção apresenta nome, época e clube.
+3. Para associar um atleta, escolhe-o na lista e seleciona **Associar atleta**.
+4. Para associar um treinador, escolhe o treinador e seleciona **Associar treinador**.
+5. Confirma a associação na tabela **Associações atuais**.
+6. Para remover uma associação, utiliza a ação **Remover** na linha correspondente e confirma.
+
+As listas de atletas e treinadores são limitadas ao clube e às permissões do utilizador. Um treinador só pode gerir associações nas equipas que lhe estão atribuídas.
+
+### 8.4 Filtrar e manter a lista de atletas
+
+- Usa os separadores **Ativos** e **Atletas desativados** para alternar o estado.
+- Pesquisa por nome e filtra por equipa/escalão ou por atletas sem escalão.
+- Usa os controlos de ordenação e paginação para navegar na lista.
+- Desativa um atleta para preservar o histórico quando já não deve aparecer nas listas operacionais.
+- A eliminação definitiva só é permitida quando não existem avaliações, jogos, presenças, registos financeiros ou documentos associados.
+
+
 ### Boas práticas de organização
 
 1. Confirma que estás no clube correto.
@@ -220,9 +263,9 @@ A sequência recomendada é: definir o macrociclo, organizar os mesociclos, estr
 
 Os nomes exatos dos campos e as ações disponíveis dependem do estado do planeamento e das permissões atribuídas. O treinador pode criar e editar ciclos e sessões nas equipas que lhe estão atribuídas. A eliminação de um ciclo só é possível quando não existem subciclos nem sessões de treino associados; a eliminação de uma sessão pode estar sujeita a regras de histórico e auditoria.
 
-### 9.3 Calendário operacional — área Treinos
+### 9.3 Calendário operacional — Calendário desportivo (Treinos)
 
-A página **Treinos** permite acompanhar a execução das sessões planeadas.
+A página **Calendário desportivo** (rota `/treinos`) permite acompanhar a execução das sessões planeadas, consultar jogos e registar presenças e minutos.
 
 1. Abre **Calendário desportivo**.
 2. Consulta o calendário e localiza a sessão pela data/equipa.
@@ -250,11 +293,41 @@ Na área de coordenação desportiva podem existir registos de exercícios e eve
 
 A disponibilidade de ações depende do perfil e das permissões do clube.
 
-## 11. Jogos e clubes adversários
+## 11. Competições, recintos e jogos
+
+### 11.1 Registar competições, jornadas e recintos
+
+A área **Competições** organiza o calendário competitivo antes de criares ou associares jogos.
+
+**Criar uma competição**
+1. Abre **Competições** no menu.
+2. Escolhe **Criar competição**.
+3. Introduz o nome, época, escalão/categoria e tipo (por exemplo, liga, torneio ou taça).
+4. Seleciona o formato F11, F7 ou F5 e a duração por defeito, entre 1 e 150 minutos.
+5. Se souberes as datas, indica o início e o fim. Confirma que a data de início não é posterior à data de fim.
+6. Guarda a competição.
+
+**Gerir jornadas**
+1. Na competição ativa, seleciona **Adicionar jornada**.
+2. Escolhe o número da jornada e, se estiver definido, o respetivo horário de referência.
+3. Guarda. Cada jogo mantém a sua própria data e hora, mesmo quando pertence a uma jornada.
+4. Podes editar uma jornada ou eliminá-la quando não tenha jogos associados.
+5. Uma competição com jogos associados deve ser arquivada, não eliminada.
+
+**Registar recintos**
+1. Na secção **Recintos**, seleciona o clube responsável.
+2. Indica, quando aplicável, o clube adversário.
+3. Introduz o nome do recinto e a morada completa.
+4. Podes marcar um recinto como predefinido para um adversário e acrescentar notas/instruções.
+5. Confirma a pré-visualização do mapa e guarda.
+6. A ligação de navegação abre o Google Maps; não é necessário introduzir coordenadas manualmente.
+
+As opções de criar, editar, arquivar e eliminar dependem das permissões do teu perfil e do clube. Um recinto ou competição com jogos associados pode ficar protegido contra eliminação.
+
 
 A área **Jogos** centraliza a informação de jogos e adversários disponibilizada à tua conta.
 
-### 11.1 Consultar jogos
+### 11.2 Consultar jogos
 
 1. Abre **Jogos**.
 2. Utiliza os filtros apresentados para localizar os jogos.
@@ -262,13 +335,13 @@ A área **Jogos** centraliza a informação de jogos e adversários disponibiliz
 
 Confirma sempre a data, equipa e adversário antes de introduzir ou corrigir dados.
 
-### 11.2 Clubes adversários
+### 11.3 Clubes adversários
 
 Quando a gestão estiver disponível para o teu perfil, podes consultar ou registar clubes adversários, incluindo o respetivo nome e logótipo. Mantém os nomes consistentes para evitar duplicados.
 
 A remoção de um clube adversário pode afetar referências em jogos existentes. Se o sistema indicar que há relações, lê o impacto antes de confirmar. Não apagues informação histórica para corrigir apenas o nome de um adversário.
 
-### 11.3 Gerir a ficha de jogo
+### 11.4 Gerir a ficha de jogo
 
 Ao abrir um jogo, confirma primeiro a competição, jornada, equipa, adversário, data e recinto. A área de trabalho organiza a informação em separadores:
 
@@ -279,7 +352,7 @@ Ao abrir um jogo, confirma primeiro a competição, jornada, equipa, adversário
 
 Na convocatória, utiliza a pesquisa por nome ou número e os filtros disponíveis para localizar rapidamente atletas. Guarda cada registo e confirma a mensagem de resultado.
 
-### 11.4 Fechar, reabrir e arquivar jogos
+### 11.5 Fechar, reabrir e arquivar jogos
 
 - **Fechar ficha:** termina a edição da ficha. Os dados passam a integrar as estatísticas quando o jogo está concluído e a ficha fechada.
 - **Reabrir ficha:** permite corrigir dados; enquanto estiver aberta, o jogo deixa de contar nas estatísticas.

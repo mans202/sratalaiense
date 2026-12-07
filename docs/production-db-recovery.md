@@ -1,6 +1,6 @@
-# Safe production database reconciliation
+# Histórico — recuperação de schema drift PostgreSQL (2026)
 
-The production runtime has reported Prisma P2021 (missing Match and GuardianLink tables) and P2022 (missing Athlete.isActive column). These are **database schema drift** errors, not JSON parsing failures.
+Este documento regista um incidente histórico de schema drift (P2021/P2022) observado em versões anteriores. Não representa uma confirmação de que o problema continua presente na produção atual.
 
 ## Before any production write
 
@@ -12,4 +12,4 @@ The production runtime has reported Prisma P2021 (missing Match and GuardianLink
 6. Test the reviewed SQL against a restored copy of the production database; run the automated tests and smoke-test authentication, /treinos, /jogos, /dashboard and athlete administration.
 7. Only then apply the approved migration during a maintenance window using the provider's recommended migration workflow. Recheck Prisma drift and the Vercel runtime errors.
 
-**Do not run `prisma db push --accept-data-loss` or blindly execute the generated diff against production.** The repository currently has no verified migration history or confirmed production backup. This runbook intentionally performs no production database mutation.
+**Do not run `prisma db push --accept-data-loss` or blindly execute a generated diff against production.** Em 7 de dezembro de 2026, o backup diário #47831920608 foi concluído com cifragem AES-256 e restauro isolado verificado. Esta evidência não substitui uma reconciliação atual do schema nem autoriza qualquer mutação em produção. Este runbook continua sem executar alterações à base de dados.
