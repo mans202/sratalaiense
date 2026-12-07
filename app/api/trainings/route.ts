@@ -5,6 +5,7 @@ import {enqueueActivityDeliveryMail} from '../../../lib/email/queue';
 import {sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
 import {canPerformClubAction} from '../../../lib/club-permissions';
+import {writeSportsAudit} from '../../../lib/sports-audit';
 import {validateAttendance} from '../../../lib/training-policy';
 import {resolveTrainingDateRange} from '../../../lib/training-calendar-range';
 import {summarizeAthleteTraining, type TrainingRecord} from '../../../lib/training-analytics';
@@ -152,7 +153,26 @@ export async function DELETE(req:NextRequest){
  if(!old)return fail('Treino não encontrado',404);
  if(!ctx.ids.includes(old.teamId)||(ctx.scope&&old.clubId!==ctx.scope.clubId))return fail('Equipa não autorizada',403);
  if(ctx.scope&&!await canPerformClubAction({userId:ctx.user.id,clubId:ctx.scope.clubId,role:ctx.role,area:'TRAINING',action:'DELETE',teamId:old.teamId}))return fail('Sem permissão para eliminar treinos',403);
- await prisma.trainingSession.delete({where:{id}});
+ const deleted=await prisma.$transaction(async tx=>{
+  const current=await tx.trainingSession.findFirst({
+   where:{id,teamId:old.teamId,...(ctx.scope?{clubId:ctx.scope.clubId}:{})},
+   select:{id:true,teamId:true,clubId:true,startsAt:true,durationMinutes:true,location:true,objectives:true,equipment:true,status:true,planningCycleId:true},
+  });
+  if(!current)return false;
+  const attendanceCount=await tx.trainingAttendance.count({where:{trainingId:id}});
+  await tx.trainingSession.delete({where:{id}});
+  await writeSportsAudit(tx,{
+   clubId:current.clubId,
+   actorId:ctx.user.id,
+   entityType:'TRAINING_SESSION',
+   entityId:id,
+   action:'DELETED',
+   before:current,
+   metadata:{attendanceCount},
+  });
+  return true;
+ });
+ if(!deleted)return fail('Treino não encontrado',404);
  return NextResponse.json({ok:true});
  } catch(e) { console.error('Failed to delete training',e); return fail('Não foi possível eliminar o treino.',500); }
 }
