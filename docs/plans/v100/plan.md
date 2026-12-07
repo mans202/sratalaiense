@@ -126,3 +126,5 @@ A v1.0 permanece em desenvolvimento até todos os gates e findings P1/P2 estarem
 - Pendentes humanos não bloqueiam o desenvolvimento técnico: WCAG 2.2 AA manual, leitor de ecrã, contraste/foco/zoom, Core Web Vitals com dados reais, Turnstile oficial e inspeção visual dos PDFs em dispositivos reais.
 
 - PR #262 (em validação): paginação server-side da gestão de utilizadores, filtros por nome/email/perfil/estado, ordenação estável, contagens agregadas, limite máximo de 100 e regressões de isolamento multi-clube.
+
+- PR #264 (em validação): matriz exaustiva role × área × ação e regressão HTTP ADMINISTRATIVE em `/api/admin/teams`, com override e IDOR.

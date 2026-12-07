@@ -2,7 +2,7 @@
 
 Atualizado: 7 de dezembro de 2026, 23:20 UTC  
 Produção: **v0.74** — SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`; Vercel production READY `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY`.  
-Main: `d2be6586b4afd75e36e56843737fd16dfcca81ec` (PR #255 integrada).  
+Main: `447dab23283aff244f3443f787618abc3edfeffa` (PR #262 integrada).  
 PR de trabalho: #257 — paginação server-side de utilizadores; CI em execução.  
 Domínios: `www.newgameacademy.app` verificado; apex `newgameacademy.app` verificado e configurado com redirect 308 para www.
 
@@ -88,6 +88,6 @@ Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e plano
 - Produção confirmada: v0.74, SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`, deployment `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY` READY. Nenhuma das PRs #253/#254 foi promovida como nova release funcional.
 - Backup cifrado e restauro isolado: workflow #47831920608 SUCCESS em 7 de dezembro de 2026.
 - Schema/migrações: sem alterações na consolidação atual; não executar migração em produção sem necessidade comprovada e ensaio isolado.
-- PR #262 em validação: paginação server-side de utilizadores, filtros por nome/email/perfil/estado e isolamento multi-clube. Pendentes técnicos: matriz completa de permissões/IDOR, paginação das restantes listas, performance/queries e validações finais.
+- PR #262 merged: paginação server-side de utilizadores, filtros por nome/email/perfil/estado e isolamento multi-clube; CI #47948036175 SUCCESS. PR #264 em validação: matriz completa e API ADMINISTRATIVE. Pendentes técnicos: matriz completa de permissões/IDOR, paginação das restantes listas, performance/queries e validações finais.
 - Pendentes humanos: revisão WCAG 2.2 AA manual, leitor de ecrã, contraste/foco/zoom, Core Web Vitals com dados reais, Turnstile nos domínios oficiais e inspeção visual de PDFs em dispositivos reais.
 - Não declarar v1.0 concluída até os gates técnicos estarem fechados, a publicação estar READY e os smoke tests pós-deployment confirmados.
