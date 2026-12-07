@@ -17,7 +17,7 @@ test('v1.0 records destructive sports operations for every audited entity type',
   const club = await db.prisma.club.create({
     data: { slug: 'v100-audit-club', name: 'Clube Auditoria v1.0' },
   });
-  const entityTypes = ['TEAM', 'SPORTS_SEASON', 'PLANNING_CYCLE', 'TECHNICAL_CALENDAR_EVENT'];
+  const entityTypes = ['TEAM', 'SPORTS_SEASON', 'PLANNING_CYCLE', 'TECHNICAL_CALENDAR_EVENT', 'TRAINING_SESSION'];
 
   await db.prisma.$transaction(async tx => {
     for (const entityType of entityTypes) {
