@@ -77,8 +77,9 @@ export async function GET(req:NextRequest){
  const canUpdateLifecycle=scope
   ? await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:'UPDATE'})
   : role==='SUPER_ADMIN';
+ const archivePermissionTeamId=teamId||allowedTeamIds[0];
  const canManageArchive=canManageMatchArchive(role)&&(scope
-  ? await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:'DELETE'})
+  ? !!archivePermissionTeamId&&await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:'DELETE',teamId:archivePermissionTeamId})
   : role==='SUPER_ADMIN');
  const archivedMatches=canManageArchive?await prisma.match.findMany({
   where:{...(scope?{clubId:scope.clubId}:{}),archivedAt:{not:null},teamId:teamId||{in:allowedTeamIds}},
