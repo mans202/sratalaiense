@@ -59,7 +59,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     ]);
 
   const matches = canViewMatches ? await prisma.match.findMany({
-    where: { teamId: { in: teams }, ...(scope ? { clubId: scope.clubId } : {}), status: 'COMPLETED' },
+    where: { teamId: { in: teams }, ...(scope ? { clubId: scope.clubId } : {}), status: 'COMPLETED', sheetStatus: 'CLOSED', archivedAt: null },
     select: { id: true, kickoff: true, players: { where: { athleteId: id }, select: { calledUp: true, played: true, starter: true, minutes: true, goals: true, assists: true } } },
     orderBy: { kickoff: 'desc' }, take: 1000,
   }) : [];
