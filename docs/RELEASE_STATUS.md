@@ -8,12 +8,6 @@ Domínios: `www.newgameacademy.app` verificado; apex `newgameacademy.app` verifi
 
 Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e planos individuais em `docs/plans/`.
 
-Atualizado: 7 de dezembro de 2026, 09:25 UTC  
-Main de referência / produção: `df078e04b2fc49198cbadc6296486e0d2b882694` (v0.72 + hotfix P1 de retenção; Vercel production READY `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb`)  
-Branch de trabalho: `feat/v100-accessibility-and-audit` — PR #243
-
-Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e planos individuais em `docs/plans/`.
-
 ## v0.71 — ficha de jogo aberta/fechada e arquivo lógico
 
 <badge>Implementada e publicada em produção</badge>
