@@ -12,7 +12,8 @@ test('closing and reopening a match sheet do not require an operation reason', (
 test('coaches can reopen and archive matches within their assigned team', () => {
   assert.equal(canReopenMatchSheet('COACH'), true);
   assert.equal(canManageMatchArchive('COACH'), true);
-  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), true);
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), false);
+  assert.equal(effectivePermission('COACH', 'MATCHES', 'DELETE', true), false);
   assert.equal(defaultPermission('GUARDIAN', 'MATCHES', 'DELETE'), false);
 });
 
@@ -24,11 +25,13 @@ test('coaches can manage training and planning lifecycle actions without club ad
   }
   assert.equal(defaultPermission('COACH', 'USERS', 'MANAGE'), false);
   assert.equal(defaultPermission('COACH', 'CLUB_SETTINGS', 'UPDATE'), false);
-  for (const area of ['MATCHES', 'TRAINING', 'PLANNING'] as const) {
+  for (const area of ['TRAINING', 'PLANNING'] as const) {
     for (const action of ['VIEW', 'CREATE', 'UPDATE', 'DELETE'] as const) {
       assert.equal(effectivePermission('COACH', area, action, false), true);
     }
   }
+  assert.equal(effectivePermission('COACH', 'MATCHES', 'VIEW', false), true);
+  assert.equal(effectivePermission('COACH', 'MATCHES', 'DELETE', false), false);
   assert.equal(effectivePermission('GUARDIAN', 'MATCHES', 'VIEW', true), false);
 });
 
