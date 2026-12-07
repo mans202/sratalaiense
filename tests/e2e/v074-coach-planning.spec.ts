@@ -50,7 +50,8 @@ test.describe('v0.74 — autonomia do treinador no planeamento', () => {
     await expect(page.getByText('Semana sem treinos')).toHaveCount(0);
   });
 
-  test('treinador cria e elimina treinos e microciclos através das APIs reais', async ({ page }) => {
+  test('treinador cria e elimina treinos e microciclos através das APIs reais', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop');
     test.setTimeout(90000);
     await page.goto('/__test__/session?role=COACH&club=A');
 
