@@ -9,7 +9,7 @@
 - `CLUB_MANAGER` e `ADMIN`: gestão do clube, utilizadores, atletas, equipas, planeamento, avaliações e financeiro, respeitando o clube ativo.
 - `COORDINATOR`: gestão técnica e operacional do clube, incluindo utilizadores, planeamento e publicação de avaliações.
 - `ADMINISTRATIVE`: gestão administrativa, atletas/equipas, utilizadores e financeiro, sem criação/publicação de avaliações.
-- `COACH`: trabalho diário de atletas atribuídos, treinos, jogos, avaliações e coordenação técnica; sem financeiro ou gestão de utilizadores.
+- `COACH`: trabalho diário apenas nas equipas atribuídas; pode gerir treinos e ciclos de planeamento (incluindo eliminar sessões/ciclos sem dependências), jogos sem eliminação, avaliações e coordenação técnica; sem financeiro ou gestão de utilizadores.
 - `GUARDIAN`: apenas dados familiares ligados, avaliações publicadas e submissão de comprovativos financeiros próprios.
 
 ## Evidência automatizada
@@ -23,7 +23,7 @@
 ## Regras de validação
 
 1. Toda a autorização é aplicada no servidor; esconder menus não constitui controlo de acesso.
-2. Todos os recursos devem ser limitados pelo `clubId` da sessão, e por `teamId` atribuído quando o perfil é Coach.
+2. Todos os recursos devem ser limitados pelo `clubId` da sessão, e por `teamId` atribuído quando o perfil é Coach. As permissões de eliminação de `PLANNING` e `TRAINING` incluem COACH na equipa atribuída; `MATCHES:DELETE` continua reservado a CLUB_MANAGER, ADMIN e COORDINATOR.
 3. Um Guardian só acede a atletas ligados e a avaliações publicadas; overrides não podem elevar permissões familiares.
 4. Um utilizador não global nunca escolhe livremente outro clube por query, body ou identificador.
 5. `SUPER_ADMIN` mantém acesso global e não fica limitado à associação de clube.
