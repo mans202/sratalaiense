@@ -49,4 +49,45 @@ test.describe('v0.74 — autonomia do treinador no planeamento', () => {
     await expect(page.locator('.planning-cycle--micro')).toHaveCount(0);
     await expect(page.getByText('Semana sem treinos')).toHaveCount(0);
   });
+
+  test('treinador cria e elimina treinos e microciclos através das APIs reais', async ({ page }) => {
+    test.setTimeout(90000);
+    await page.goto('/__test__/session?role=COACH&club=A');
+
+    const training = await page.request.post('/api/trainings', {
+      data: {
+        teamId: 'team-a',
+        startsAt: '2026-12-17T17:00:00.000Z',
+        durationMinutes: 90,
+        location: 'Campo QA v0.74',
+        objectives: 'Treino de validação',
+        equipment: '',
+        volumeUnit: 'min',
+        volumeValue: null,
+        status: 'PLANNED',
+        planningCycleId: null,
+      },
+    });
+    expect(training.status(), await training.text()).toBe(201);
+    const trainingId = (await training.json()).session.id as string;
+    const deletedTraining = await page.request.delete('/api/trainings', { data: { id: trainingId } });
+    expect(deletedTraining.status(), await deletedTraining.text()).toBe(200);
+
+    const cycle = await page.request.post('/api/admin/planning', {
+      data: {
+        teamId: 'team-a',
+        kind: 'MACRO',
+        name: 'Macrociclo API QA v0.74',
+        startsAt: '2026-01-01',
+        endsAt: '2026-12-31',
+        parentId: null,
+        objectives: 'Validação de permissões',
+      },
+    });
+    expect(cycle.status(), await cycle.text()).toBe(201);
+    const cycleId = (await cycle.json()).cycle.id as string;
+    const deletedCycle = await page.request.delete('/api/admin/planning', { data: { id: cycleId } });
+    expect(deletedCycle.status(), await deletedCycle.text()).toBe(200);
+  });
+
 });
