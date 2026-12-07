@@ -134,7 +134,7 @@ export async function GET(req: NextRequest) {
       : Promise.resolve([]),
     canViewMatches && teamIds.length
       ? prisma.match.findMany({
-        where: { teamId: { in: teamIds }, ...(scope ? { clubId: scope.clubId } : {}), ...(dateFilter ? { kickoff: dateFilter } : {}) },
+        where: { teamId: { in: teamIds }, ...(scope ? { clubId: scope.clubId } : {}), ...(dateFilter ? { kickoff: dateFilter } : {}), archivedAt: null, OR: [{ status: { not: 'COMPLETED' } }, { status: 'COMPLETED', sheetStatus: 'CLOSED' }] },
         select: { id: true, teamId: true, kickoff: true, status: true, goalsFor: true, goalsAgainst: true },
         orderBy: { kickoff: 'asc' },
         take: 3000,
@@ -145,7 +145,7 @@ export async function GET(req: NextRequest) {
         where: {
           played: true,
           ...(scope ? { athlete: { clubId: scope.clubId } } : {}),
-          match: { teamId: { in: teamIds }, status: 'COMPLETED', ...(scope ? { clubId: scope.clubId } : {}), ...(dateFilter ? { kickoff: dateFilter } : {}) },
+          match: { teamId: { in: teamIds }, status: 'COMPLETED', sheetStatus: 'CLOSED', archivedAt: null, ...(scope ? { clubId: scope.clubId } : {}), ...(dateFilter ? { kickoff: dateFilter } : {}) },
         },
         select: { minutes: true, goals: true, assists: true, athleteId: true, match: { select: { teamId: true } }, athlete: { select: { name: true, fullName: true, jerseyNumber: true } } },
         take: 6000,
