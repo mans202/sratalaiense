@@ -90,3 +90,14 @@ Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e plano
 - PDFs, exportações, performance/Core Web Vitals e manual New Game continuam pendentes de validação específica.
 - Não declarar v1.0 concluída enquanto existirem findings P1/P2 sem resolução ou aceitação documentada.
 
+
+
+## Atualização operacional — 7 de dezembro de 2026, 21:50 UTC
+
+- Produção: v0.74 READY, commit e75ac9e6a44d673134b71e65ba9c94c42cb2c866, deployment dpl_FK7YbahoafFH9TWndLoWW9YBqaB6; aliases oficiais preservados.
+- Manual New Game: PR #166 integrada na main pelo commit 710d221c5bc0669b48bf5b3d42b00418951ee1a2; aguarda o próximo deployment para produção.
+- PR #244: CI #47925747346 SUCCESS em todas as etapas, incluindo matriz multi-clube, PDFs/print e WCAG 2.2 AA automatizado. A branch original ficou divergente após v0.73/v0.74; alterações portadas para feat/v100-audit-rebased-on-v074 sobre a main atual.
+- Reconciliação #246: portadas apenas as alterações ainda ausentes (exposição da permissão de eliminação de ciclos, proteção UI para dependências e auditoria transacional da eliminação de treinos). Manter o workspace antigo de jogos fora da integração.
+- Sem alterações ao schema Prisma ou migrações nesta fase.
+- Gates de v1.0 ainda pendentes: revisão manual WCAG 2.2 AA, recolha de métricas reais LCP/INP/CLS/Core Web Vitals e revisão de paginação/consultas. A auditoria estática identifica listas sem paginação em atletas, utilizadores e histórico de avaliações.
+- PR #165 não integrada: fluxo antigo com migração e modelo de auditoria separado; exige revisão de sobreposição com o audit trail atual e ensaio isolado.
