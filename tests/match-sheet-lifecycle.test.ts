@@ -69,6 +69,6 @@ test('matches API and database enforce the closed-sheet boundary', () => {
 });
 
 test('collective and individual match statistics require a closed sheet', () => {
-  assert.match(matchStats, /sheetStatus:'CLOSED'/);
-  assert.match(athleteHistory, /sheetStatus: 'CLOSED'/);
+  assert.match(matchStats, /sheetStatus:'CLOSED',archivedAt:null/);
+  assert.match(athleteHistory, /sheetStatus: 'CLOSED',[\\s\\S]*archivedAt: null/);
 });
