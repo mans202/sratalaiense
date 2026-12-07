@@ -71,3 +71,33 @@ test('v1.0 rolls back the destructive operation if its audit record cannot be wr
   assert.ok(await db.prisma.technicalCalendarEvent.findUnique({ where: { id: event.id } }));
   assert.equal(await db.prisma.sportsAuditLog.count(), beforeCount);
 });
+
+
+test('v1.0 rolls back training deletion when its audit record cannot be written', async () => {
+  const training = await db.prisma.trainingSession.create({
+    data: {
+      teamId: 'team-a',
+      startsAt: new Date('2026-12-17T17:00:00.000Z'),
+      durationMinutes: 90,
+      location: 'Campo QA',
+    },
+  });
+  const beforeCount = await db.prisma.sportsAuditLog.count();
+
+  await assert.rejects(db.prisma.$transaction(async tx => {
+    const current = await tx.trainingSession.findUniqueOrThrow({ where: { id: training.id } });
+    await tx.trainingSession.delete({ where: { id: training.id } });
+    await writeSportsAudit(tx, {
+      clubId: current.clubId,
+      actorId: 'missing-audit-actor',
+      entityType: 'TRAINING_SESSION',
+      entityId: training.id,
+      action: 'DELETED',
+      before: current,
+      metadata: { attendanceCount: 0 },
+    });
+  }));
+
+  assert.ok(await db.prisma.trainingSession.findUnique({ where: { id: training.id } }));
+  assert.equal(await db.prisma.sportsAuditLog.count(), beforeCount);
+});
