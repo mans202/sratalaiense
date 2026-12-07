@@ -13,6 +13,7 @@ test('Chromium generates an intact A4 evaluation PDF with the correct club and a
       periodYear: 2026,
       periodQuarter: 4,
       birthDate: '2014-04-15',
+      position: '',
       observation: 'PDF-REPORT-CONTENT — avaliação sintética para verificar a exportação.',
       strengths: 'Passe, receção e comunicação.',
       improvements: 'Velocidade de decisão.',
