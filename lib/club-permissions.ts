@@ -24,7 +24,7 @@ export function defaultPermission(role: MemberRole, area: Area, action: Action):
     if (action === 'CREATE') return ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role);
     return (['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role) && ['UPDATE','DELETE','MANAGE'].includes(action)) || (role === 'COACH' && area === 'ATHLETES' && action === 'UPDATE');
   }
-  if (['PLANNING','TRAINING','MATCHES'].includes(area)) return action === 'VIEW' ? staff.includes(role) : (action === 'DELETE' ? coordinators.includes(role) || role === 'COACH' : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
+  if (['PLANNING','TRAINING','MATCHES'].includes(area)) return action === 'VIEW' ? staff.includes(role) : (action === 'DELETE' ? coordinators.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
   if (area === 'EVALUATIONS') {
     if (action === 'VIEW') return [...coaches,'ADMINISTRATIVE'].includes(role);
     if (['CREATE','UPDATE'].includes(action)) return coaches.includes(role);
@@ -51,6 +51,15 @@ export function effectivePermission(role: MemberRole, area: Area, action: Action
   return override ?? baseline;
 }
 
+export function coachTeamScopedDeletePermission(
+  role: string, area: Area, action: Action, teamId?: string, override?: boolean,
+): boolean | null {
+  if (role !== 'COACH' || action !== 'DELETE' || !['PLANNING','TRAINING','MATCHES'].includes(area)) return null;
+  // Coaches may delete only team-owned resources after the caller has verified CoachAssignment.
+  // An explicit club-level denial remains authoritative; a grant can never remove the team boundary.
+  return Boolean(teamId) && override !== false;
+}
+
 export async function canPerformClubAction(input: {userId:string; clubId:string|null|undefined; role:string; area:Area; action:Action; teamId?:string}): Promise<boolean> {
   const {userId,clubId,role,area,action,teamId}=input;
   if (!userId || !clubId) return false;
@@ -63,5 +72,7 @@ export async function canPerformClubAction(input: {userId:string; clubId:string|
     if (memberRole === 'GUARDIAN' && !await prisma.teamMembership.findFirst({where:{teamId,athlete:{clubId,guardians:{some:{userId}}}},select:{teamId:true}})) return false;
   }
   const override = await prisma.clubPermission.findUnique({where:{clubId_role_area_action:{clubId,role:memberRole,area,action}},select:{allowed:true}});
+  const coachTeamDelete = coachTeamScopedDeletePermission(memberRole,area,action,teamId,override?.allowed);
+  if (coachTeamDelete !== null) return coachTeamDelete;
   return effectivePermission(memberRole,area,action,override?.allowed);
 }
