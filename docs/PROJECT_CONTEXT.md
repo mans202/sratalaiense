@@ -125,7 +125,7 @@ No fim de cada release atualizar `RELEASE_STATUS.md` e roadmap com PR, commit, C
 - `main` após PR #254: `90d797ac6fde3e2aeb94cb1d01a80851e384caf1`.
 - PR #253 integrada: testes do contrato de permissões de ADMINISTRATIVE, sem alteração funcional.
 - PR #254 integrada: audit trail transacional para eliminação de atletas, associações de equipas e alterações de utilizadores; CI #47942095617 SUCCESS.
-- PR #255 em validação: geração e integridade de PDFs de avaliação via Chromium; CI #47943201856 em execução no momento desta atualização.
+- PR #255 em validação: geração e integridade de PDFs de avaliação via Chromium; CI #47944000882 em execução no momento desta atualização.
 - Backup diário #47831920608 SUCCESS em 7 de dezembro: exportação read-only, cifragem AES-256 e restauro isolado verificado.
 - Domínios oficiais preservados e verificados: `newgameacademy.app` redireciona HTTP 308 para `www.newgameacademy.app`; o domínio www está associado ao projeto Vercel.
 - Sem alterações ao schema ou migrações nesta fase; produção contém dados reais e não é usada para testes.
