@@ -24,6 +24,17 @@ test.describe('v1.0 user administration server pagination', () => {
     expect(filtered.users.length).toBeGreaterThan(0);
     expect(filtered.users.every((user: { role: string; isActive: boolean; name: string | null; email: string }) =>
       user.role === 'COACH' && user.isActive && ((user.name || '') + ' ' + user.email).toLowerCase().includes('qa'))).toBe(true);
+
+    await page.goto('/admin/utilizadores');
+    const rows = page.locator('.users-table-scroll tbody tr');
+    await expect(page.getByRole('heading', { name: 'Gestão de utilizadores' })).toBeVisible();
+    await page.getByLabel('Por página').selectOption('10');
+    await expect(rows).toHaveCount(10);
+    await page.getByRole('button', { name: 'Seguinte' }).click();
+    await expect(rows).toHaveCount(10);
+    await page.getByPlaceholder('Nome ou email…').fill('QA Paginação 01');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('QA Paginação 01');
   });
 
   test('club manager pagination and filters never expose another club user', async ({ page }) => {
