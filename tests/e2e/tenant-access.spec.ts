@@ -127,3 +127,98 @@ test('all local roles are scoped without a club cookie and cannot switch clubs',
   expect((await page.request.get('/api/teams')).status()).toBe(403);
  }
 });
+
+test('v1.0 role matrix: non-global staff are restricted to their club and role capabilities', async ({ browser }) => {
+  test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires isolated synthetic club B');
+  const roles = [
+    { role: 'CLUB_MANAGER', users: true, createUsers: true, finance: true },
+    { role: 'ADMIN', users: true, createUsers: true, finance: true },
+    { role: 'COORDINATOR', users: true, createUsers: true, finance: true },
+    { role: 'ADMINISTRATIVE', users: true, createUsers: false, finance: true },
+    { role: 'COACH', users: false, createUsers: false, finance: false },
+  ] as const;
+
+  for (const item of roles) {
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto('/__test__/session?role=' + item.role + '&club=A');
+
+      const teamsResponse = await page.request.get('/api/admin/teams');
+      const athletesResponse = await page.request.get('/api/admin/athletes');
+
+      // The dashboard-tenant fixture deliberately denies these two areas to
+      // ADMINISTRATIVE through ClubPermission overrides. Verify the deny is
+      // enforced instead of expecting the role baseline to bypass the override.
+      if (item.role === 'ADMINISTRATIVE') {
+        expect(teamsResponse.status(), item.role + ' teams override').toBe(403);
+        expect(athletesResponse.status(), item.role + ' athletes override').toBe(403);
+      } else {
+        expect(teamsResponse.status(), item.role + ' teams').toBe(200);
+        const teams = await teamsResponse.json();
+        expect(teams.teams.some((team: { id: string }) => team.id === 'team-a')).toBe(true);
+        expect(teams.teams.some((team: { id: string }) => team.id === 'team-b')).toBe(false);
+
+        expect(athletesResponse.status(), item.role + ' athletes').toBe(200);
+        const athletes = await athletesResponse.json();
+        expect(athletes.athletes.some((athlete: { id: string }) => athlete.id === 'athlete-a')).toBe(true);
+        expect(athletes.athletes.some((athlete: { id: string }) => athlete.id === 'athlete-b')).toBe(false);
+      }
+
+      expect((await page.request.get('/api/admin/planning?teamId=team-a')).status()).toBe(200);
+      expect([403, 404]).toContain((await page.request.get('/api/admin/planning?teamId=team-b')).status());
+      expect((await page.request.get('/api/evaluations?athleteId=athlete-b')).status()).toBe(403);
+
+      const usersResponse = await page.request.get('/api/admin/users');
+      if (item.users) {
+        expect(usersResponse.status(), item.role + ' users').toBe(200);
+        const users = await usersResponse.json();
+        expect(users.users.some((user: { id: string }) => user.id === 'test-b-guardian')).toBe(false);
+      } else {
+        expect(usersResponse.status(), item.role + ' users').toBe(403);
+      }
+
+      const financeResponse = await page.request.get('/api/finance?athleteId=athlete-a');
+      expect(financeResponse.status(), item.role + ' finance').toBe(item.finance ? 200 : 403);
+
+      const createUserResponse = await page.request.post('/api/admin/users', { data: {} });
+      expect(createUserResponse.status(), item.role + ' create user').toBe(item.createUsers ? 400 : 403);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test('v1.0 role matrix: SUPER_ADMIN is global while GUARDIAN is limited to linked family data', async ({ browser }) => {
+  test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires isolated synthetic club B');
+
+  const superContext = await browser.newContext();
+  try {
+    const page = await superContext.newPage();
+    await page.goto('/__test__/session?role=SUPER_ADMIN');
+    const teams = await (await page.request.get('/api/admin/teams')).json();
+    expect(teams.teams.some((team: { id: string }) => team.id === 'team-a')).toBe(true);
+    expect(teams.teams.some((team: { id: string }) => team.id === 'team-b')).toBe(true);
+    const athletes = await (await page.request.get('/api/admin/athletes')).json();
+    expect(athletes.athletes.some((athlete: { id: string }) => athlete.id === 'athlete-b')).toBe(true);
+    expect((await page.request.get('/api/admin/planning?teamId=team-b')).status()).toBe(200);
+    expect((await page.request.get('/api/evaluations?athleteId=athlete-b')).status()).toBe(200);
+    expect((await page.request.get('/api/finance?athleteId=athlete-a')).status()).toBe(200);
+  } finally {
+    await superContext.close();
+  }
+
+  const guardianContext = await browser.newContext();
+  try {
+    const page = await guardianContext.newPage();
+    await page.goto('/__test__/session?role=GUARDIAN&club=A');
+    expect((await page.request.get('/api/admin/teams')).status()).toBe(403);
+    expect((await page.request.get('/api/admin/athletes')).status()).toBe(403);
+    expect((await page.request.get('/api/athletes/athlete-a/training-summary')).status()).toBe(200);
+    expect([403, 404]).toContain((await page.request.get('/api/athletes/athlete-b/training-summary')).status());
+    expect((await page.request.get('/api/finance?athleteId=athlete-a')).status()).toBe(200);
+    expect((await page.request.get('/api/finance?athleteId=athlete-b')).status()).toBe(403);
+  } finally {
+    await guardianContext.close();
+  }
+});
