@@ -1,5 +1,5 @@
 'use client';
-import {useCallback,useEffect,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import './users-admin.css';
 type Role='SUPER_ADMIN'|'CLUB_MANAGER'|'ADMIN'|'COORDINATOR' | 'ADMINISTRATIVE'|'COACH'|'GUARDIAN';
 type User={id:string;email:string;name:string|null;role:Role;isActive:boolean;clubMemberships?:{clubId:string;club:{id:string;name:string}}[]};
@@ -18,7 +18,9 @@ export default function UsersPage(){
  const [page,setPage]=useState(1),[pageSize,setPageSize]=useState(25);
  const [pagination,setPagination]=useState({page:1,pageSize:25,total:0,totalPages:1,hasPrevious:false,hasNext:false});
  const [stats,setStats]=useState({total:0,coaches:0,coordinators:0,guardians:0});
+ const requestId=useRef(0);
  const load=useCallback(async()=>{
+  const request=++requestId.current;
   try{
    const params=new URLSearchParams({page:String(page),pageSize:String(pageSize)});
    if(query.trim())params.set('q',query.trim());
@@ -27,16 +29,17 @@ export default function UsersPage(){
    const res=await fetch('/api/admin/users?'+params.toString(),{cache:'no-store'});
    if(!res.ok){setAllowed(false);setError(true);setMessage('Acesso reservado à gestão do clube e administração.');return;}
    const data=await res.json();
+   if(request!==requestId.current)return;
    setUsers(data.users||[]);
    if(data.pagination){setPagination(data.pagination);if(data.pagination.page!==page)setPage(data.pagination.page);}
    setStats(data.stats||{total:0,coaches:0,coordinators:0,guardians:0});
    setClubs(data.clubs||[]);
    setClubId(old=>old||(data.clubs?.length===1?data.clubs[0].id:''));
    setViewerRole(data.viewerRole);setViewerId(data.viewerId);setAllowed(true);setError(false);
-  }catch{setError(true);setMessage('Não foi possível carregar os utilizadores.')}
-  finally{setLoading(false)}
+  }catch{if(request===requestId.current){setError(true);setMessage('Não foi possível carregar os utilizadores.')}}
+  finally{if(request===requestId.current)setLoading(false)}
  },[page,pageSize,query,filter,statusFilter]);
- useEffect(()=>{void load()},[load]);
+ useEffect(()=>{const timer=setTimeout(()=>void load(),200);return ()=>clearTimeout(timer)},[load]);
  async function toggle(u:User){if(!window.confirm((u.isActive?'Desativar':'Reativar')+' o acesso de '+(u.name||u.email)+'?'))return;setBusy(true);setMessage('');try{const res=await fetch('/api/admin/users/'+encodeURIComponent(u.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:!u.isActive})});const data=await res.json();if(!res.ok)throw Error(data.error||'Erro ao alterar acesso');setMessage('Acesso atualizado.');setError(false);await load();}catch(e){setError(true);setMessage(e instanceof Error?e.message:'Erro');}finally{setBusy(false)}}
  function beginEdit(u:User){setEditing(u);setEditName(u.name||'');setEditEmail(u.email);setEditRole(u.role);setEditClubId(u.clubMemberships?.[0]?.clubId||'');setMessage('');}
  const protectedAccount=(u:User)=>u.email.trim().toLowerCase()==='mans202+sra@gmail.com';
