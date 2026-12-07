@@ -11,3 +11,145 @@
 .openfreemap-canvas{position:absolute;inset:0;width:100%;height:100%}
 .openfreemap-shell .maplibregl-ctrl-attrib{font-size:10px}
 .venue-map-preview{min-width:0}
+
+
+/* Competition list: clearer hierarchy, spacing and match rows */
+.competitions-page section:first-of-type .divide-y {
+  display: grid;
+  gap: 14px;
+  border: 0;
+}
+.competitions-page section:first-of-type .divide-y > article {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid #dbe3ec;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+}
+.competitions-page section:first-of-type .divide-y > article > .flex:first-child {
+  align-items: flex-start;
+}
+.competitions-page section:first-of-type .divide-y > article h3 {
+  margin: 0 0 8px;
+  color: #172033;
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  font-weight: 750;
+  line-height: 1.3;
+}
+.competitions-page section:first-of-type .divide-y > article > .flex:first-child p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  color: #64748b;
+  font-size: .875rem;
+  line-height: 1.6;
+}
+.competitions-page section:first-of-type .divide-y > article > .flex:first-child > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.competitions-page section:first-of-type .divide-y > article > .flex:first-child > div:last-child button {
+  min-height: 38px;
+  padding: 8px 13px;
+  border-radius: 9px;
+  font-size: .875rem;
+  transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
+}
+.competitions-page section:first-of-type .divide-y > article > .flex:first-child > div:last-child button:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+.competitions-page section:first-of-type .divide-y > article > .flex:first-child > div:last-child button:focus-visible,
+.competitions-page section:first-of-type .divide-y > article a:focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 2px;
+}
+.competitions-page section:first-of-type ol {
+  display: grid;
+  gap: 12px;
+}
+.competitions-page section:first-of-type ol > li {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+  background: #f8fafc;
+  line-height: 1.5;
+}
+.competitions-page section:first-of-type ol > li > strong {
+  color: #172033;
+  font-size: .98rem;
+}
+.competitions-page section:first-of-type ol > li > span {
+  color: #64748b;
+}
+.competitions-page section:first-of-type ol > li > button {
+  justify-self: start;
+  margin: 0;
+  padding: 5px 9px;
+  color: #334155;
+  font-size: .8125rem;
+}
+.competitions-page section:first-of-type ol > li > div {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.competitions-page section:first-of-type ol > li > div > a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid #dbe3ec;
+  border-radius: 10px;
+  background: #fff;
+  color: #1d4f91;
+  line-height: 1.45;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.competitions-page section:first-of-type ol > li > div > a:hover {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+.competitions-page section:first-of-type ol > li > div > a strong {
+  font-weight: 700;
+}
+.competitions-page section:first-of-type ol > li > div > a span {
+  margin: 0;
+  color: #64748b;
+  font-size: .875rem;
+}
+.competitions-page section:first-of-type ol > li > div > p {
+  padding: 10px 12px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 9px;
+  background: #fff;
+  font-size: .875rem;
+}
+@media (max-width: 640px) {
+  .competitions-page section:first-of-type .divide-y > article { padding: 15px; }
+  .competitions-page section:first-of-type .divide-y > article > .flex:first-child {
+    display: grid;
+    gap: 12px;
+  }
+  .competitions-page section:first-of-type .divide-y > article > .flex:first-child > div:last-child {
+    width: 100%;
+  }
+  .competitions-page section:first-of-type .divide-y > article > .flex:first-child > div:last-child button {
+    flex: 1 1 auto;
+  }
+  .competitions-page section:first-of-type ol > li { padding: 12px; }
+  .competitions-page section:first-of-type ol > li > div > a {
+    display: grid;
+    gap: 3px;
+  }
+}
