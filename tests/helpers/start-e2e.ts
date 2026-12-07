@@ -199,6 +199,7 @@ async function main() {
         opponent: "Jogo de equipa não atribuída",
         kickoff: new Date("2026-11-03T15:00:00Z"),
         status: "COMPLETED",
+        sheetStatus: "CLOSED",
         goalsFor: 2,
         goalsAgainst: 0,
       },
@@ -257,11 +258,11 @@ async function main() {
 
     await db.prisma.match.update({
       where: { id: "match-a" },
-      data: { status: "COMPLETED", goalsFor: 2, goalsAgainst: 1 },
+      data: { status: "COMPLETED", sheetStatus: "CLOSED", goalsFor: 2, goalsAgainst: 1 },
     });
     await db.prisma.match.update({
       where: { id: "match-b" },
-      data: { status: "COMPLETED", goalsFor: 9, goalsAgainst: 0 },
+      data: { status: "COMPLETED", sheetStatus: "CLOSED", goalsFor: 9, goalsAgainst: 0 },
     });
     await db.prisma.matchPlayerStat.createMany({
       data: [
