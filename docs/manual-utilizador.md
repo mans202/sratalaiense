@@ -58,7 +58,7 @@ O acesso é atribuído pela administração e pode variar consoante o clube.
 
 - O **SUPER_ADMIN** tem âmbito global.
 - Os restantes utilizadores só devem consultar e alterar informação dos clubes e equipas a que estão associados e autorizados.
-- Um atleta pode estar associado a mais do que um clube. A associação não significa que os dados de um clube sejam automaticamente partilhados com outro.
+- Cada atleta pertence ao clube registado na sua ficha e só pode ser associado a equipas desse mesmo clube. A associação a uma equipa não partilha dados com outros clubes.
 - Se mudares de clube ou de equipa e deixares de ver determinados registos, pede à administração que confirme as associações da tua conta.
 
 ### 3.2 Acesso temporário a outro perfil
@@ -184,6 +184,49 @@ Desativar o acesso não é o mesmo que apagar a conta ou o histórico.
 ## 8. Épocas, equipas e atletas
 
 A organização desportiva deve começar pela época e pelas equipas a que os atletas e treinadores pertencem.
+
+### 8.1 Criar uma equipa / escalão
+
+1. Abre **Administração desportiva** e seleciona o separador **Equipas**.
+2. Confirma que estás no clube correto.
+3. Em **Criar equipa**, introduz o nome do escalão/equipa.
+4. Introduz a época no formato `AAAA/AAAA`, com anos consecutivos (por exemplo, `2026/2027`).
+5. Seleciona **Criar equipa**.
+6. Confirma que a equipa aparece na lista com o clube e a época esperados.
+
+### 8.2 Registar um atleta
+
+1. Abre **Administração desportiva** e seleciona o separador **Atletas**.
+2. Escolhe **Novo atleta** / **Registar atleta**.
+3. Preenche o nome completo. O nome de utilização é opcional.
+4. Associa o atleta ao escalão/equipa, se já estiver definido. Um treinador só pode escolher os escalões que lhe estão atribuídos.
+5. Preenche a data de nascimento e o número de camisola, se conhecidos.
+6. Se aplicável, indica o número de licença e uma breve biografia.
+7. Carrega uma fotografia JPG, PNG ou WebP até 250 KB. Confirma a pré-visualização.
+8. Associa um ou mais encarregados de educação, pesquisando por nome ou email. O utilizador tem de existir e ter o perfil **GUARDIAN** no mesmo clube.
+9. Seleciona **Registar atleta** e confirma que o atleta aparece na lista.
+
+Se o encarregado ainda não existir, cria primeiro o utilizador na área **Utilizadores**, atribuindo-lhe o perfil GUARDIAN e o clube correto.
+
+### 8.3 Associar um atleta ou treinador a uma equipa
+
+1. Na página **Administração desportiva**, abre o separador **Associações**.
+2. Em **Nova associação**, escolhe primeiro a equipa/escalão. A opção apresenta nome, época e clube.
+3. Para associar um atleta, escolhe-o na lista e seleciona **Associar atleta**.
+4. Para associar um treinador, escolhe o treinador e seleciona **Associar treinador**.
+5. Confirma a associação na tabela **Associações atuais**.
+6. Para remover uma associação, utiliza a ação **Remover** na linha correspondente e confirma.
+
+As listas de atletas e treinadores são limitadas ao clube e às permissões do utilizador. Um treinador só pode gerir associações nas equipas que lhe estão atribuídas.
+
+### 8.4 Filtrar e manter a lista de atletas
+
+- Usa os separadores **Ativos** e **Atletas desativados** para alternar o estado.
+- Pesquisa por nome e filtra por equipa/escalão ou por atletas sem escalão.
+- Usa os controlos de ordenação e paginação para navegar na lista.
+- Desativa um atleta para preservar o histórico quando já não deve aparecer nas listas operacionais.
+- A eliminação definitiva só é permitida quando não existem avaliações, jogos, presenças, registos financeiros ou documentos associados.
+
 
 ### Boas práticas de organização
 
