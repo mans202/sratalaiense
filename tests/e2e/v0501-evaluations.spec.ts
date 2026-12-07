@@ -116,7 +116,12 @@ test.describe('v0.50.1 evaluation permissions and family visibility', () => {
       });
     });
     await page.getByRole('button', { name: 'Imprimir / Guardar PDF' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-print-requested', 'true');
+await expect(page.locator('html')).toHaveAttribute('data-print-requested', 'true');
+    if (testInfo.project.name === 'desktop') {
+      const pdf = await page.pdf({ format: 'A4', printBackground: true });
+      expect(pdf.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+      expect(pdf.byteLength).toBeGreaterThan(1000);
+    }
     await page.getByRole('button', { name: 'Fechar ficha' }).click();
 
 
