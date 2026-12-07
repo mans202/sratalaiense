@@ -134,7 +134,7 @@ export async function PATCH(req:NextRequest){
     return NextResponse.json({error:'Sem permissão para arquivar ou recuperar jogos.'},{status:403});
    const validation=validateMatchLifecycleAction({action,sheetStatus:old.sheetStatus,archivedAt:old.archivedAt,role,reason:b.reason});
    if(validation)return NextResponse.json({error:validation},{status:validation.toLowerCase().includes('permissão')?403:409});
-   const reason=String(b.reason).trim();
+   const reason=typeof b.reason==='string'?b.reason.trim():'';
    const auditAction={closeSheet:'SHEET_CLOSED',reopenSheet:'SHEET_REOPENED',archive:'MATCH_ARCHIVED',restore:'MATCH_RESTORED'}[action];
    const result=await prisma.$transaction(async tx=>{
     const locked=await tx.$queryRaw<Array<{sheetStatus:string;archivedAt:Date|null}>>`SELECT "sheetStatus","archivedAt" FROM "Match" WHERE "id"=${id} FOR UPDATE`;
@@ -147,7 +147,7 @@ export async function PATCH(req:NextRequest){
      :action==='archive'?{sheetStatus:'CLOSED' as const,archivedAt:new Date()}
      :{archivedAt:null};
     const updated=await tx.match.update({where:{id},data});
-    await writeSportsAudit(tx,{clubId:old.clubId,actorId:user.id,entityType:'MATCH_LIFECYCLE',entityId:id,action:auditAction,before:{sheetStatus:state.sheetStatus,archivedAt:state.archivedAt},after:{sheetStatus:updated.sheetStatus,archivedAt:updated.archivedAt},metadata:{reason,opponent:old.opponent,teamId:old.teamId}});
+    await writeSportsAudit(tx,{clubId:old.clubId,actorId:user.id,entityType:'MATCH_LIFECYCLE',entityId:id,action:auditAction,before:{sheetStatus:state.sheetStatus,archivedAt:state.archivedAt},after:{sheetStatus:updated.sheetStatus,archivedAt:updated.archivedAt},metadata:{reason:reason||null,opponent:old.opponent,teamId:old.teamId}});
     return {match:updated};
    });
    if('error' in result)return NextResponse.json({error:result.error},{status:result.status});
