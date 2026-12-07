@@ -1,6 +1,6 @@
 # v1.0 — Consolidação, estabilidade e handover
 
-Estado: em execução — PR #243 aberta; produção permanece no baseline `df078e04b2fc49198cbadc6296486e0d2b882694`.  
+Estado: em execução — missão de fecho coordenada; produção permanece na v0.74 (`710d221c5bc0669b48bf5b3d42b00418951ee1a2`); PRs #253 e #254 integradas, PR #255 em validação.  
 Dependências: v0.71 e v0.72 concluídas; v0.73 concluída ou bloqueio/limitação SCP formalmente aceite e documentado.
 
 ## Objetivo
@@ -101,7 +101,7 @@ A auditoria inicial e as evidências estão em `docs/audits/v100-audit-2026-12-0
 A v1.0 permanece em desenvolvimento até todos os gates e findings P1/P2 estarem fechados.
 
 
-## Progresso operacional — 7 de dezembro de 2026
+## Progresso operacional — 7 de dezembro de 2026 (atualização)
 
 - Baseline de produção confirmado: commit `df078e04b2fc49198cbadc6296486e0d2b882694`, deployment `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb` READY.
 - P1 retenção documental corrigido e publicado pela PR #242; sem migração.
@@ -111,3 +111,16 @@ A v1.0 permanece em desenvolvimento até todos os gates e findings P1/P2 estarem
 - Preview `dpl_6BoQUv1JNB7fHwbmAnrkKffM3Uo6` READY; sem migração Prisma ou alteração de schema.
 - Pendentes: matriz completa de permissões/IDOR, auditoria de PDFs/exportações, performance/Core Web Vitals, validação manual de UX/acessibilidade, manual New Game e runbooks.
 - A auditoria UX preliminar de 23-10-2026 é apenas backlog de hipóteses; revalidar contra o código atual antes de implementar cada item.
+
+## Estado após a missão de fecho — 7 de dezembro de 2026, 23:20 UTC
+
+- Produção confirmada: v0.74, SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`, deployment `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY` READY.
+- `main`: `90d797ac6fde3e2aeb94cb1d01a80851e384caf1`.
+- PR #253 merged: contrato de permissões de ADMINISTRATIVE coberto por regressões; sem alteração funcional.
+- PR #254 merged: audit trail transacional para eliminação de atletas, associações de atletas/treinadores e alterações/desativação de utilizadores; CI #47942095617 SUCCESS.
+- PR #255: geração de PDF A4 via Chromium, conteúdo, logótipo do clube, fotografia do atleta, assinatura/EOF/estrutura; CI #47943201856 em execução.
+- Backup #47831920608 SUCCESS: dump PostgreSQL read-only, cifragem AES-256, verificação de integridade e restauro isolado.
+- A revisão estática identificou listas ainda sem paginação server-side: administração de atletas/utilizadores/equipas, avaliações, catálogo de competições/recintos e associações; jogos usam limite fixo 200, treinos 500, ciclos de planeamento limitam treinos incluídos a 50 e relatórios financeiros usam limite 5000. Requerem plano de implementação compatível com os consumidores.
+- O audit trail ainda deve ser revisto para criação/edição de atletas e equipas e criação de utilizadores, além dos fluxos já cobertos.
+- Sem alterações de schema ou migrações nesta missão até ao momento.
+- Pendentes humanos não bloqueiam o desenvolvimento técnico: WCAG 2.2 AA manual, leitor de ecrã, contraste/foco/zoom, Core Web Vitals com dados reais, Turnstile oficial e inspeção visual dos PDFs em dispositivos reais.
