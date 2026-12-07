@@ -17,7 +17,7 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
     expect(coordinator.teams.map((team: { id: string }) => team.id)).toEqual(['team-a', 'team-c']);
     expect(coordinator.counts).toMatchObject({ teams: 2, athletes: 1, evaluations: 4, published: 1, drafts: 3 });
     expect(coordinator.training).toMatchObject({ sessions: 2, completed: 2, recorded: 2, attended: 2 });
-    expect(coordinator.matches).toMatchObject({ total: 3, completed: 3, goalsFor: 5, goalsAgainst: 1 });
+    expect(coordinator.matches).toMatchObject({ total: 2, completed: 2, goalsFor: 4, goalsAgainst: 1 });
     expect(coordinator.playerLeaders).toHaveLength(2); // atleta-a aparece uma vez por cada equipa do clube.
     expect(coordinator.playerLeaders.every((item: { athleteId: string }) => item.athleteId === 'athlete-a')).toBe(true);
     expect(coordinator.recent.map((item: { id: string }) => item.id).sort()).toEqual([
@@ -43,11 +43,11 @@ test.describe('v0.32 tenant HTTP isolation (synthetic only)', () => {
       'evaluation-dashboard-a-coach-draft',
       'evaluation-dashboard-a-published',
     ]);
-    expect(coach.permissions.training).toBe(false);
-    expect(coach.training).toBeNull();
-    expect(coach.attendanceTrend).toEqual([]);
-    expect(coach.teams[0].trainings).toBeNull();
-    expect(coach.matches.total).toBe(2);
+    expect(coach.permissions.training).toBe(true);
+    expect(coach.training).toMatchObject({ sessions: 1, completed: 1, recorded: 1, attended: 1 });
+    expect(coach.attendanceTrend).toMatchObject([{ month: '2026-11', recorded: 1, attended: 1, rate: 100 }]);
+    expect(coach.teams[0].trainings).toMatchObject({ sessions: 1, completed: 1, recorded: 1, attended: 1 });
+    expect(coach.matches.total).toBe(1);
     expect(coach.playerLeaders.map((item: { athleteId: string }) => item.athleteId)).toEqual(['athlete-a']);
     expect((await page.request.get('/api/dashboard?teamId=team-b')).status()).toBe(403);
 
