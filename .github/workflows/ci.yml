@@ -142,6 +142,11 @@ jobs:
       - name: Run v0.72 athlete identity E2E on desktop, tablet and mobile
         run: npx playwright test tests/e2e/v072-athlete-names.spec.ts --project=desktop --project=tablet --project=mobile --workers=1
         timeout-minutes: 8
+      - name: Run v0.74 coach sports autonomy E2E on desktop, tablet and mobile
+        env:
+          SRA_MULTICLUB_ENABLED: "true"
+        run: npx playwright test tests/e2e/v074-coach-planning.spec.ts --project=desktop --project=tablet --project=mobile --workers=1
+        timeout-minutes: 8
       - name: Run v1.0 WCAG 2.2 AA E2E on desktop, tablet and mobile
         run: npx playwright test tests/e2e/v100-accessibility.spec.ts --project=desktop --project=tablet --project=mobile --workers=1
         timeout-minutes: 10
