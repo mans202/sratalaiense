@@ -30,3 +30,13 @@ test('match statistics only include completed, closed, non-archived match sheets
   const source = readFileSync('app/api/match-stats/route.ts', 'utf8');
   assert.match(source, /status:'COMPLETED',sheetStatus:'CLOSED',archivedAt:null/);
 });
+
+test('coach planning and training screens expose the existing create, edit and delete workflows', () => {
+  const planning = readFileSync('app/admin/desporto/planeamento/page.tsx', 'utf8');
+  const training = readFileSync('app/treinos/page.tsx', 'utf8');
+  assert.match(planning, /removeCycle/);
+  assert.match(planning, /method: 'DELETE'/);
+  assert.match(training, /Data e hora<input required type="datetime-local"/);
+  assert.match(training, /Objetivos<textarea/);
+  assert.match(training, /Eliminar treino/);
+});
