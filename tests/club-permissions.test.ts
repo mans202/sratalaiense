@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ACTIONS, AREAS, defaultPermission, effectivePermission } from '../lib/club-permissions';
+import { ACTIONS, AREAS, coachTeamScopedDeletePermission, defaultPermission, effectivePermission } from '../lib/club-permissions';
 
 test('coordinator has the expected club-management and technical permissions', () => {
   assert.equal(defaultPermission('COORDINATOR', 'USERS', 'VIEW'), true);
@@ -20,13 +20,24 @@ test('coach can perform day-to-day work without receiving club administration', 
   assert.equal(defaultPermission('COACH', 'ATHLETES', 'UPDATE'), true);
   assert.equal(defaultPermission('COACH', 'TRAINING', 'CREATE'), true);
   assert.equal(defaultPermission('COACH', 'MATCHES', 'UPDATE'), true);
-  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), true);
-  assert.equal(defaultPermission('COACH', 'TRAINING', 'DELETE'), true);
-  assert.equal(defaultPermission('COACH', 'PLANNING', 'DELETE'), true);
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), false);
+  assert.equal(defaultPermission('COACH', 'TRAINING', 'DELETE'), false);
+  assert.equal(defaultPermission('COACH', 'PLANNING', 'DELETE'), false);
   assert.equal(defaultPermission('COACH', 'EVALUATIONS', 'CREATE'), true);
   assert.equal(defaultPermission('COACH', 'FINANCE', 'VIEW'), false);
   assert.equal(defaultPermission('COACH', 'USERS', 'MANAGE'), false);
   assert.equal(defaultPermission('COACH', 'TEAMS', 'DELETE'), false);
+});
+
+test('coach deletion is available only for assigned-team resources and respects explicit denial', () => {
+  assert.equal(coachTeamScopedDeletePermission('COACH', 'MATCHES', 'DELETE', 'team-a'), true);
+  assert.equal(coachTeamScopedDeletePermission('COACH', 'TRAINING', 'DELETE', 'team-a'), true);
+  assert.equal(coachTeamScopedDeletePermission('COACH', 'PLANNING', 'DELETE', 'team-a'), true);
+  assert.equal(coachTeamScopedDeletePermission('COACH', 'MATCHES', 'DELETE'), false);
+  assert.equal(coachTeamScopedDeletePermission('COACH', 'MATCHES', 'DELETE', 'team-a', false), false);
+  assert.equal(coachTeamScopedDeletePermission('COACH', 'MATCHES', 'DELETE', 'team-a', true), true);
+  assert.equal(coachTeamScopedDeletePermission('COACH', 'EVALUATIONS', 'DELETE', 'team-a'), null);
+  assert.equal(coachTeamScopedDeletePermission('GUARDIAN', 'MATCHES', 'DELETE', 'team-a'), null);
 });
 
 test('finance defaults separate staff finance operations from guardian receipt submission', () => {
@@ -54,7 +65,7 @@ test('competition management reuses match permissions and excludes guardians', (
   assert.equal(defaultPermission('COACH', 'MATCHES', 'VIEW'), true);
   assert.equal(defaultPermission('COACH', 'MATCHES', 'CREATE'), true);
   assert.equal(defaultPermission('COACH', 'MATCHES', 'UPDATE'), true);
-  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), true);
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), false);
   assert.equal(defaultPermission('GUARDIAN', 'MATCHES', 'VIEW'), false);
   assert.equal(defaultPermission('GUARDIAN', 'MATCHES', 'CREATE'), false);
 });
