@@ -111,3 +111,15 @@ A v1.0 permanece em desenvolvimento até todos os gates e findings P1/P2 estarem
 - Preview `dpl_6BoQUv1JNB7fHwbmAnrkKffM3Uo6` READY; sem migração Prisma ou alteração de schema.
 - Pendentes: matriz completa de permissões/IDOR, auditoria de PDFs/exportações, performance/Core Web Vitals, validação manual de UX/acessibilidade, manual New Game e runbooks.
 - A auditoria UX preliminar de 23-10-2026 é apenas backlog de hipóteses; revalidar contra o código atual antes de implementar cada item.
+
+
+## Progresso operacional — 7 de dezembro de 2026, 21:50 UTC
+
+- Produção v0.74 confirmada READY em dpl_FK7YbahoafFH9TWndLoWW9YBqaB6 (commit e75ac9e6a44d673134b71e65ba9c94c42cb2c866); domínios oficiais preservados.
+- Manual New Game PR #166 integrado na main por 710d221c5bc0669b48bf5b3d42b00418951ee1a2; ainda não refletido no deployment de produção.
+- PR #244 passou CI #47925747346: unit, integration, Prisma validate, TypeScript, build, E2E desktop/tablet/mobile, tenant/role matrix, ciclo de vida de jogos, PDFs/print e WCAG 2.2 AA automatizado.
+- A branch #244 original divergiu após v0.73/v0.74. Os testes e documentos foram reconciliados numa branch nova baseada na main atual: feat/v100-audit-rebased-on-v074.
+- Reconciliação #246: API/UI de planeamento agora distingue canWrite de canDelete, desativa eliminação quando há dependências e acrescenta TRAINING_SESSION ao audit trail transacional. Sem migração.
+- PR #165 continua fora do caminho crítico por ser uma implementação antiga com migração Prisma e fluxo de eliminação separado.
+- Gates por fechar: repetir CI na branch reconciliada; revisão manual WCAG (teclado, foco, contraste, zoom e leitor de ecrã); Core Web Vitals reais em produção; rever paginação de atletas/utilizadores/histórico; smoke test dos PDFs em browser real e documentação/runbooks finais.
+- A auditoria estática não é prova de performance. A recolha de métricas reais ainda não está concluída; não declarar v1.0 pronta enquanto este gate estiver pendente.
