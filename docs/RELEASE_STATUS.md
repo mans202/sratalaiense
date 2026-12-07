@@ -1,8 +1,9 @@
 # New Game — Estado de releases e ponto de retoma
 
-Atualizado: 7 de dezembro de 2026, 09:25 UTC  
-Main de referência / produção: `df078e04b2fc49198cbadc6296486e0d2b882694` (v0.72 + hotfix P1 de retenção; Vercel production READY `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb`)  
-Branch de trabalho: `feat/v100-accessibility-and-audit` — PR #243
+Atualizado: 7 de dezembro de 2026, 10:00 UTC  
+Main de referência / produção: `5c131137e4ae72fc2b09b0bcc7e4b828b0b4209b` (PR #243 integrada; Vercel production READY `dpl_427Gxahdi73JEjDq4XULeqmb2Z6B`)  
+Domínios: `www.newgameacademy.app` e `newgameacademy.app`  
+Branch de trabalho: `feat/v100-final-audit-permissions-print` — próxima etapa v1.0
 
 Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e planos individuais em `docs/plans/`.
 
@@ -82,11 +83,11 @@ Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e plano
 - Relatório inicial: `docs/audits/v100-audit-2026-12-06.md`.
 - P1 retenção de documentos familiares corrigido: PR #242 merged; CI #47668864109 SUCCESS; commit `df078e04b2fc49198cbadc6296486e0d2b882694`.
 - Deployment production READY: `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb`, SHA exato; domínios preservados.
-- PR #243: https://github.com/mans202/sratalaiense/pull/243 — aberta, branch `feat/v100-accessibility-and-audit`; último commit funcional `d378105b0efc13fa0a2e744275a47857bf4d07d2`; documentação de estado atualizada no commit `b7ca7d9c8d8154a6a28ed36b9d84acb3007d1acb`.
+- PR #243: integrada em produção por squash merge `5c131137`; deployment `dpl_427Gxahdi73JEjDq4XULeqmb2Z6B` READY. CI #47790865090 SUCCESS no SHA funcional `ff030449`.
 - WCAG 2.2 AA: teste axe cobre ADMIN, CLUB_MANAGER, COACH, GUARDIAN e ADMINISTRATIVE em desktop, tablet e mobile; execução E2E #47789076219 em curso no momento desta atualização.
 - Preview Vercel: `dpl_6BoQUv1JNB7fHwbmAnrkKffM3Uo6` READY, commit `d378105b0efc13fa0a2e744275a47857bf4d07d2`; smoke tests públicos: raiz/login 200 e APIs administrativas sem sessão 403.
 - Eliminações/audit trail: PR #243 inclui transações Serializable e registos append-only para TEAM, SPORTS_SEASON, PLANNING_CYCLE e TECHNICAL_CALENDAR_EVENT; testes de integração cobrem tipos de evento e rollback se o audit falhar. Sem alteração Prisma/schema ou migração.
-- Matriz completa de permissões/IDOR: cobertura existente forte para Guardian, Coach, família, finanças, jogos e isolamento multi-clube; matriz total por ação/rota ainda por fechar.
-- PDFs, exportações, performance/Core Web Vitals e manual New Game continuam pendentes de validação específica.
+- Matriz de permissões: cobertura de política completa por role/area/action e E2E multi-clube em preparação na branch `feat/v100-final-audit-permissions-print`.
+- Relatório de avaliação: logo do clube, fotografia do atleta e radar já existem; regressão de carregamento/print/PDF está a ser adicionada. Performance/Core Web Vitals e manual New Game continuam pendentes de validação específica.
 - Não declarar v1.0 concluída enquanto existirem findings P1/P2 sem resolução ou aceitação documentada.
 

@@ -98,8 +98,8 @@ No fim de cada release atualizar `RELEASE_STATUS.md` e roadmap com PR, commit, C
 ## Estado operacional — 7 de dezembro de 2026
 
 ### Produção atual — v0.72 + hotfix P1 v1.0
-- SHA de produção: `df078e04b2fc49198cbadc6296486e0d2b882694`.
-- Deployment Vercel production READY: `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb`.
+- SHA de produção: `5c131137e4ae72fc2b09b0bcc7e4b828b0b4209b` (PR #243).
+- Deployment Vercel production READY: `dpl_427Gxahdi73JEjDq4XULeqmb2Z6B`.
 - PR #242 corrigiu a retenção de documentos familiares; sem alteração de schema/migração.
 - Domínios mantidos: `www.newgameacademy.app` e `newgameacademy.app` (apex redireciona para www).
 
@@ -122,10 +122,11 @@ No fim de cada release atualizar `RELEASE_STATUS.md` e roadmap com PR, commit, C
 ### v1.0 — em consolidação
 - Plano: `docs/plans/v100/plan.md`.
 - Auditoria inicial: `docs/audits/v100-audit-2026-12-06.md`.
-- PR #243 em curso: `https://github.com/mans202/sratalaiense/pull/243`.
-- WCAG 2.2 AA: testes axe por cinco perfis e três viewports; CI #47789076219 SUCCESS: unit, integration, TypeScript, build, regressões de autorização/tenant e E2E desktop/tablet/mobile, incluindo WCAG 2.2 AA automatizado.
+- PR #243 integrada e publicada; CI #47790865090 SUCCESS e smoke tests em produção concluídos.
+- WCAG 2.2 AA automatizado: cinco perfis e três viewports aprovados; revisão manual de teclado, foco, contraste, zoom e leitores de ecrã continua pendente.
+- Nova etapa: matriz integral de permissões/IDOR e regressão de impressão/PDF do relatório de avaliação na branch `feat/v100-final-audit-permissions-print`.
 - Eliminações: épocas e ciclos usam transações Serializable; equipas, épocas, ciclos e eventos do calendário técnico geram registos de auditoria na mesma transação.
 - Testes de integração confirmam os novos tipos de evento e rollback quando o registo de auditoria falha.
 - Sem alteração de schema ou migração nesta fase.
-- Matriz integral de permissões, PDFs/exportações, performance/Core Web Vitals e manual New Game continuam pendentes.
+- Matriz integral de permissões/IDOR e regressão de impressão/PDF estão em execução; performance/Core Web Vitals, revisão manual WCAG e manual New Game continuam pendentes.
 - Não declarar v1.0 concluída até fechar os findings e os gates do plano.

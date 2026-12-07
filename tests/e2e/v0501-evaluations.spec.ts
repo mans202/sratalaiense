@@ -98,6 +98,27 @@ test.describe('v0.50.1 evaluation permissions and family visibility', () => {
     const publishedEvaluation = evaluationList.evaluations.find((item: { observation?: string }) => item.observation?.includes(marker));
     expect(publishedEvaluation?.id).toBeTruthy();
 
+    const reportCard = page.locator('.evaluation-history article.card').filter({ hasText: marker });
+    await reportCard.getByRole('button', { name: 'Ver ficha / Imprimir' }).click();
+    const report = page.getByRole('dialog', { name: 'Ficha de avaliação do jogador' });
+    await expect(report).toBeVisible();
+    await expect(report.locator('.report-club-logo')).toHaveAttribute('src', /^data:image\/png;base64,/);
+    await expect(report.locator('.report-athlete-photo')).toHaveAttribute('src', /^data:image\/png;base64,/);
+    await expect(report.locator('.evaluation-radar')).toBeVisible();
+    await expect(report.locator('.evaluation-radar polygon')).toHaveCount(6);
+    const imageWidths = await report.locator('img').evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth));
+    expect(imageWidths.length).toBe(2);
+    expect(imageWidths.every(width => width > 0)).toBe(true);
+    await page.evaluate(() => {
+      Object.defineProperty(window, 'print', {
+        configurable: true,
+        value: () => { document.documentElement.dataset.printRequested = 'true'; },
+      });
+    });
+    await page.getByRole('button', { name: 'Imprimir / Guardar PDF' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-print-requested', 'true');
+    await page.getByRole('button', { name: 'Fechar ficha' }).click();
+
     await page.goto('/__test__/session?role=GUARDIAN');
     const profileResponse = await page.request.get('/api/athletes/athlete-a/training-summary');
     expect(profileResponse.status(), await profileResponse.text()).toBe(200);

@@ -103,11 +103,13 @@ A v1.0 permanece em desenvolvimento até todos os gates e findings P1/P2 estarem
 
 ## Progresso operacional — 7 de dezembro de 2026
 
-- Baseline de produção confirmado: commit `df078e04b2fc49198cbadc6296486e0d2b882694`, deployment `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb` READY.
+- Baseline de produção confirmado: commit `5c131137e4ae72fc2b09b0bcc7e4b828b0b4209b`, deployment `dpl_427Gxahdi73JEjDq4XULeqmb2Z6B` READY.
 - P1 retenção documental corrigido e publicado pela PR #242; sem migração.
 - PR #243: cobertura axe WCAG 2.2 AA para cinco perfis (ADMIN, CLUB_MANAGER, COACH, GUARDIAN, ADMINISTRATIVE) nos projetos desktop, tablet e mobile.
 - PR #243: eliminações de época/ciclo tornadas atómicas com isolamento Serializable; audit trail append-only para TEAM, SPORTS_SEASON, PLANNING_CYCLE e TECHNICAL_CALENDAR_EVENT dentro da mesma transação.
 - Testes de integração para tipos de evento e rollback transacional adicionados. CI #47789076219 SUCCESS na revisão funcional `d378105b0efc13fa0a2e744275a47857bf4d07d2`: unit, integration, TypeScript, build, regressões de autorização/tenant e E2E desktop/tablet/mobile, incluindo WCAG 2.2 AA automatizado. A revisão manual WCAG continua pendente.
 - Preview `dpl_6BoQUv1JNB7fHwbmAnrkKffM3Uo6` READY; sem migração Prisma ou alteração de schema.
-- Pendentes: matriz completa de permissões/IDOR, auditoria de PDFs/exportações, performance/Core Web Vitals, validação manual de UX/acessibilidade, manual New Game e runbooks.
+- PR #243 integrada em produção; WCAG 2.2 AA automatizado e operações destrutivas transacionais/auditáveis aprovados.
+- Branch seguinte `feat/v100-final-audit-permissions-print`: matriz role/area/action + E2E multi-clube e regressão do relatório de avaliação (logótipo, fotografia, radar e chamada de impressão).
+- Pendentes após esta etapa: revisão manual WCAG, medição real de Core Web Vitals, auditoria de paginação/queries e manual New Game/runbooks.
 - A auditoria UX preliminar de 23-10-2026 é apenas backlog de hipóteses; revalidar contra o código atual antes de implementar cada item.
