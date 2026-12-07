@@ -81,6 +81,12 @@ jobs:
       - name: Install Chromium for focused release E2E
         run: npx playwright install chromium
         timeout-minutes: 8
+      - name: Generate and verify evaluation PDF with Chromium
+        env:
+          SRA_MULTICLUB_ENABLED: "true"
+          SRA_EVALUATION_PDF_E2E: "true"
+        run: npx playwright test tests/e2e/v100-evaluation-pdf.spec.ts --project=desktop --workers=1
+        timeout-minutes: 8
       # Release-critical evaluation, match workflow, dashboard and v0.60 integrated flow.
       - name: Run release-critical UI E2E on desktop, tablet and mobile
         env:
@@ -108,7 +114,6 @@ jobs:
           tests/e2e/v055-athletes.spec.ts
           tests/e2e/v032-tenant-http.spec.ts
           tests/e2e/tenant-access.spec.ts
-          --project=desktop --workers=1
         timeout-minutes: 12
       - name: Run v0.65 role boundary API regression once on desktop
         env:
