@@ -1,6 +1,6 @@
 # New Game — Contexto permanente do projeto
 
-Atualizado: 6 de dezembro de 2026  
+Atualizado: 7 de dezembro de 2026  
 Repositório: https://github.com/mans202/sratalaiense  
 Produção: https://www.newgameacademy.app/  
 Domínio apex: https://newgameacademy.app/ (redireciona para www; não alterar)
@@ -119,13 +119,16 @@ No fim de cada release atualizar `RELEASE_STATUS.md` e roadmap com PR, commit, C
 - Não inventar critérios, escalas, perfis, progressões por escalão ou processos internos que não constem das fontes.
 - A implementação funcional depende do manual operacional integral ou de validação explícita do âmbito limitado às fontes públicas.
 
-### v1.0 — em consolidação
-- Plano: `docs/plans/v100/plan.md`.
-- Auditoria inicial: `docs/audits/v100-audit-2026-12-06.md`.
-- PR #243 em curso: `https://github.com/mans202/sratalaiense/pull/243`.
-- WCAG 2.2 AA: testes axe por cinco perfis e três viewports; CI #47789076219 SUCCESS: unit, integration, TypeScript, build, regressões de autorização/tenant e E2E desktop/tablet/mobile, incluindo WCAG 2.2 AA automatizado.
-- Eliminações: épocas e ciclos usam transações Serializable; equipas, épocas, ciclos e eventos do calendário técnico geram registos de auditoria na mesma transação.
-- Testes de integração confirmam os novos tipos de evento e rollback quando o registo de auditoria falha.
-- Sem alteração de schema ou migração nesta fase.
-- Matriz integral de permissões, PDFs/exportações, performance/Core Web Vitals e manual New Game continuam pendentes.
-- Não declarar v1.0 concluída até fechar os findings e os gates do plano.
+### v1.0 — missão de fecho em execução (7 de dezembro de 2026)
+- Plano de execução: Issue #252 e `docs/plans/v100/plan.md`.
+- Produção confirmada: v0.74, SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`, deployment Vercel `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY` READY.
+- `main` após PR #254: `90d797ac6fde3e2aeb94cb1d01a80851e384caf1`.
+- PR #253 integrada: testes do contrato de permissões de ADMINISTRATIVE, sem alteração funcional.
+- PR #254 integrada: audit trail transacional para eliminação de atletas, associações de equipas e alterações de utilizadores; CI #47942095617 SUCCESS.
+- PR #255 em validação: geração e integridade de PDFs de avaliação via Chromium; CI #47943201856 em execução no momento desta atualização.
+- Backup diário #47831920608 SUCCESS em 7 de dezembro: exportação read-only, cifragem AES-256 e restauro isolado verificado.
+- Domínios oficiais preservados e verificados: `newgameacademy.app` redireciona HTTP 308 para `www.newgameacademy.app`; o domínio www está associado ao projeto Vercel.
+- Sem alterações ao schema ou migrações nesta fase; produção contém dados reais e não é usada para testes.
+- Pendentes técnicos: fechar a validação de PDF, concluir a matriz sistemática de permissões/IDOR, implementar paginação server-side nas listas grandes, rever performance técnica e consolidar documentação/runbooks.
+- Pendentes humanos: WCAG 2.2 AA manual, leitor de ecrã, contraste/foco/zoom, Core Web Vitals com dados reais, Turnstile nos domínios oficiais e inspeção visual de PDFs em dispositivos reais.
+- A v1.0 não está concluída nem publicada. A produção continua na v0.74 até os gates técnicos e a publicação coordenada serem concluídos.
