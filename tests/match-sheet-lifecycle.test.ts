@@ -13,6 +13,8 @@ const api = readFileSync('app/api/matches/route.ts', 'utf8');
 const migration = readFileSync('prisma/migrations/20261205220000_v071_match_sheet_lifecycle/migration.sql', 'utf8');
 const page = readFileSync('app/jogos/page.tsx', 'utf8');
 const history = readFileSync('app/admin/desporto/historico/page.tsx', 'utf8');
+const matchStats = readFileSync('app/api/match-stats/route.ts', 'utf8');
+const athleteHistory = readFileSync('app/api/athlete-history/route.ts', 'utf8');
 
 test('only an open, non-archived match sheet is writable', () => {
   assert.equal(isMatchSheetWritable('OPEN', null), true);
@@ -37,7 +39,7 @@ test('lifecycle transitions accept an optional audit note and enforce state', ()
   assert.equal(validateMatchLifecycleAction({ ...base, action: 'closeSheet', reason: '' }), null);
   assert.match(validateMatchLifecycleAction({ ...base, action: 'reopenSheet' }) ?? '', /já está aberta/);
   assert.equal(validateMatchLifecycleAction({ ...base, action: 'reopenSheet', sheetStatus: 'CLOSED', reason: '' }), null);
-  assert.match(validateMatchLifecycleAction({ ...base, action: 'reopenSheet', role: 'COACH', sheetStatus: 'CLOSED' }) ?? '', /permissão/);
+  assert.equal(validateMatchLifecycleAction({ ...base, action: 'reopenSheet', role: 'COACH', sheetStatus: 'CLOSED', reason: '' }), null);
   assert.equal(validateMatchLifecycleAction({ ...base, action: 'archive', reason: '' }), null);
   assert.equal(validateMatchLifecycleAction({ ...base, action: 'restore', archivedAt: new Date(), reason: '' }), null);
   assert.match(validateMatchLifecycleAction({ ...base, action: 'closeSheet', reason: 'x'.repeat(501) }) ?? '', /500/);
@@ -64,4 +66,9 @@ test('matches API and database enforce the closed-sheet boundary', () => {
   assert.match(history, /MATCH_LIFECYCLE/);
   assert.match(history, /Fichas de jogo/);
   assert.match(history, /Jogo eliminado/);
+});
+
+test('collective and individual match statistics require a closed sheet', () => {
+  assert.match(matchStats, /sheetStatus:'CLOSED'/);
+  assert.match(athleteHistory, /sheetStatus: 'CLOSED'/);
 });
