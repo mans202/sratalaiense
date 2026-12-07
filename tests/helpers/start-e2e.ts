@@ -199,10 +199,13 @@ async function main() {
         opponent: "Jogo de equipa não atribuída",
         kickoff: new Date("2026-11-03T15:00:00Z"),
         status: "COMPLETED",
-        sheetStatus: "CLOSED",
         goalsFor: 2,
         goalsAgainst: 0,
       },
+    });
+    await db.prisma.match.update({
+      where: { id: "match-unassigned-team" },
+      data: { sheetStatus: "CLOSED" },
     });
     await db.prisma.matchPlayerStat.create({
       data: {
