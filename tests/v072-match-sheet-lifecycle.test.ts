@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { canManageMatchArchive, canReopenMatchSheet, validateMatchLifecycleAction } from '../lib/match-sheet-policy';
-import { defaultPermission } from '../lib/club-permissions';
+import { defaultPermission, effectivePermission } from '../lib/club-permissions';
 
 test('closing and reopening a match sheet do not require an operation reason', () => {
   assert.equal(validateMatchLifecycleAction({ action: 'closeSheet', sheetStatus: 'OPEN', archivedAt: null, role: 'COACH', reason: undefined }), null);
@@ -24,6 +24,12 @@ test('coaches can manage training and planning lifecycle actions without club ad
   }
   assert.equal(defaultPermission('COACH', 'USERS', 'MANAGE'), false);
   assert.equal(defaultPermission('COACH', 'CLUB_SETTINGS', 'UPDATE'), false);
+  for (const area of ['MATCHES', 'TRAINING', 'PLANNING'] as const) {
+    for (const action of ['VIEW', 'CREATE', 'UPDATE', 'DELETE'] as const) {
+      assert.equal(effectivePermission('COACH', area, action, false), true);
+    }
+  }
+  assert.equal(effectivePermission('GUARDIAN', 'MATCHES', 'VIEW', true), false);
 });
 
 test('match statistics only include completed, closed, non-archived match sheets', () => {
