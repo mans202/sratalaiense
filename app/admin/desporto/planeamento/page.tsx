@@ -11,6 +11,7 @@ export default function PlanningPage() {
   const [teamId, setTeamId] = useState('');
   const [cycles, setCycles] = useState<Cycle[]>([]);
   const [canWrite, setCanWrite] = useState(false);
+  const [canDelete, setCanDelete] = useState(false);
   const [kind, setKind] = useState<'MACRO'|'MESO'|'MICRO'>('MACRO');
   const [parentId, setParentId] = useState('');
   const [name, setName] = useState('');
@@ -48,7 +49,7 @@ export default function PlanningPage() {
     fetch('/api/admin/planning?teamId=' + encodeURIComponent(teamId), { cache: 'no-store' }).then(async response => {
       const result = await response.json();
       if (!response.ok) throw Error(result.error || 'Não foi possível carregar o planeamento');
-      if (alive) { setCycles(result.cycles || []); setCanWrite(result.canWrite === true); }
+      if (alive) { setCycles(result.cycles || []); setCanWrite(result.canWrite === true); setCanDelete(result.canDelete === true); }
     }).catch(e => { if (alive) setError(e.message); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [teamId, cyclesRevision]);
@@ -85,6 +86,27 @@ export default function PlanningPage() {
     setObjectives(cycle.objectives || ''); setError('');
     document.querySelector('.planning-cycle-disclosure')?.setAttribute('open', '');
     document.getElementById('planning-cycle-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function hasCycleDependencies(cycle: Cycle) {
+    return cycles.some(child => child.parentId === cycle.id) || (cycle.trainingCount ?? cycle.trainings.length) > 0;
+  }
+  async function removeCycle(cycle: Cycle) {
+    if (!window.confirm(`Eliminar ${kindNames[cycle.kind].toLowerCase()} "${cycle.name}"? Esta operação não pode ser desfeita.`)) return;
+    setBusy(true); setError('');
+    try {
+      const response = await fetch('/api/admin/planning', {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: cycle.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error || 'Não foi possível eliminar o ciclo');
+      if (editingCycleId === cycle.id) {
+        setEditingCycleId(''); setName(''); setObjectives(''); setParentId('');
+      }
+      if (selectedMicrocycle === cycle.id) setSelectedMicrocycle('');
+      setCyclesRevision(value => value + 1);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Erro de ligação'); }
+    finally { setBusy(false); }
   }
   async function createTraining(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
@@ -177,7 +199,7 @@ export default function PlanningPage() {
             <small>{kindNames.MACRO}</small><h3>{macro.name}</h3>
             <p><time dateTime={macro.startsAt.slice(0,10)}>{macro.startsAt.slice(0,10)}</time> — <time dateTime={macro.endsAt.slice(0,10)}>{macro.endsAt.slice(0,10)}</time></p>
             {macro.objectives && <p>{macro.objectives}</p>}
-            {canWrite && <button type="button" onClick={() => editCycle(macro)}>Editar ciclo</button>}
+            {canWrite && <button type="button" onClick={() => editCycle(macro)}>Editar ciclo</button>}{canDelete && <button type="button" disabled={busy || hasCycleDependencies(macro)} title={hasCycleDependencies(macro) ? 'Remove primeiro os ciclos subordinados.' : 'Eliminar ciclo'} onClick={() => void removeCycle(macro)}>Eliminar ciclo</button>}
           </div>
           <div className="planning-meso-children">
             {mesocycles.map(meso => {
@@ -187,7 +209,7 @@ export default function PlanningPage() {
                   <small>{kindNames.MESO}</small><h3>{meso.name}</h3>
                   <p><time dateTime={meso.startsAt.slice(0,10)}>{meso.startsAt.slice(0,10)}</time> — <time dateTime={meso.endsAt.slice(0,10)}>{meso.endsAt.slice(0,10)}</time></p>
                   {meso.objectives && <p>{meso.objectives}</p>}
-                  {canWrite && <button type="button" onClick={() => editCycle(meso)}>Editar ciclo</button>}
+                  {canWrite && <button type="button" onClick={() => editCycle(meso)}>Editar ciclo</button>}{canDelete && <button type="button" disabled={busy || hasCycleDependencies(meso)} title={hasCycleDependencies(meso) ? 'Remove primeiro os ciclos subordinados.' : 'Eliminar ciclo'} onClick={() => void removeCycle(meso)}>Eliminar ciclo</button>}
                 </div>
                 <div className="planning-micro-children">
                   {microcycles.map(micro => <article className="planning-cycle-card planning-cycle--micro" key={micro.id}>
@@ -203,7 +225,7 @@ export default function PlanningPage() {
                       </li>)}
                     </ul>}
                     {(micro.trainingCount ?? micro.trainings.length) > micro.trainings.length && <p className="planning-empty-child">A mostrar os {micro.trainings.length} treinos mais recentes.</p>}
-                    {canWrite && <button type="button" onClick={() => editCycle(micro)}>Editar ciclo</button>}
+                    {canWrite && <button type="button" onClick={() => editCycle(micro)}>Editar ciclo</button>}{canDelete && <button type="button" disabled={busy || hasCycleDependencies(micro)} title={hasCycleDependencies(micro) ? 'Remove primeiro os treinos associados.' : 'Eliminar ciclo'} onClick={() => void removeCycle(micro)}>Eliminar ciclo</button>}
                   </article>)}
                   {microcycles.length === 0 && <p className="planning-empty-child">Ainda sem microciclos.</p>}
                 </div>
@@ -216,7 +238,7 @@ export default function PlanningPage() {
       {cycles.filter(c => c.kind !== 'MACRO' && !cycles.some(parent => parent.id === c.parentId)).map(cycle => <article className="planning-cycle-card planning-cycle--orphan" key={cycle.id}>
         <small>{kindNames[cycle.kind]}</small><h3>{cycle.name}</h3>
         <p>Este ciclo não tem um ciclo superior associado.</p>
-        {canWrite && <button type="button" onClick={() => editCycle(cycle)}>Editar ciclo</button>}
+        {canWrite && <button type="button" onClick={() => editCycle(cycle)}>Editar ciclo</button>}{canDelete && <button type="button" disabled={busy || hasCycleDependencies(cycle)} title={hasCycleDependencies(cycle) ? 'Remove primeiro os ciclos subordinados ou treinos associados.' : 'Eliminar ciclo'} onClick={() => void removeCycle(cycle)}>Eliminar ciclo</button>}
       </article>)}
     </div></section>
   </main>;
