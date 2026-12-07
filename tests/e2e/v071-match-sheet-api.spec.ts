@@ -9,17 +9,27 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
         teamId: 'team-a',
         opponent: 'Adversário API v0.71',
         kickoff: '2026-12-15T15:00:00.000Z',
-        status: 'SCHEDULED',
+        status: 'COMPLETED',
+        goalsFor: 1,
+        goalsAgainst: 0,
         isHome: true,
       },
     });
     expect(created.status()).toBe(201);
     const matchId = (await created.json()).match.id as string;
 
+    const statsWhileOpen = await page.request.get('/api/match-stats?teamId=team-a');
+    expect(statsWhileOpen.status(), await statsWhileOpen.text()).toBe(200);
+    expect((await statsWhileOpen.json()).summary.games).toBe(0);
+
     const closed = await page.request.patch('/api/matches', {
       data: { id: matchId, action: 'closeSheet' },
     });
     expect(closed.status(), await closed.text()).toBe(200);
+
+    const statsAfterClose = await page.request.get('/api/match-stats?teamId=team-a');
+    expect(statsAfterClose.status(), await statsAfterClose.text()).toBe(200);
+    expect((await statsAfterClose.json()).summary.games).toBe(1);
 
     const blockedWrites = [
       { id: matchId, opponent: 'Alteração ao adversário', teamId: 'team-a', kickoff: '2026-12-15T15:00:00.000Z', status: 'SCHEDULED', isHome: true },
@@ -36,6 +46,10 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
       data: { id: matchId, action: 'reopenSheet' },
     });
     expect(reopened.status(), await reopened.text()).toBe(200);
+
+    const statsAfterReopen = await page.request.get('/api/match-stats?teamId=team-a');
+    expect(statsAfterReopen.status(), await statsAfterReopen.text()).toBe(200);
+    expect((await statsAfterReopen.json()).summary.games).toBe(0);
 
     const archived = await page.request.patch('/api/matches', {
       data: { id: matchId, action: 'archive' },
@@ -55,6 +69,10 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
     const restoredPayload = await restoredList.json();
     const restoredMatch = restoredPayload.matches.find((match: { id: string }) => match.id === matchId);
     expect(restoredMatch).toMatchObject({ sheetStatus: 'CLOSED', archivedAt: null });
+
+    const statsAfterRestore = await page.request.get('/api/match-stats?teamId=team-a');
+    expect(statsAfterRestore.status(), await statsAfterRestore.text()).toBe(200);
+    expect((await statsAfterRestore.json()).summary.games).toBe(1);
 
     const reopenedAgain = await page.request.patch('/api/matches', {
       data: { id: matchId, action: 'reopenSheet' },
