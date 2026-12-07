@@ -12,4 +12,4 @@ This workflow is intentionally **manual** and does not run on pushes or deployme
 
 Do not configure this as an automatic Vercel build step: database writes should not be triggered by previews, redeployments, or failed builds.
 
-**Current status:** The workflow alone will not fix missing `Match` or `Athlete.isActive`. Review and reconcile the existing schema and migration history before execution.
+**Estado atual (7 de dezembro de 2026):** a missão v1.0 não introduziu alterações ao schema nem migrações novas. A produção permanece na v0.74. Não executar este workflow para uma release apenas de código. O backup diário #47831920608 teve sucesso e foi restaurado em ambiente isolado. Qualquer migração futura exige finding comprovado, ensaio isolado, backup protegido e aprovação do Environment `production-db`.
