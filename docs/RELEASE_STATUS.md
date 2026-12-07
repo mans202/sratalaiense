@@ -1,5 +1,13 @@
 # New Game — Estado de releases e ponto de retoma
 
+Atualizado: 7 de dezembro de 2026, 23:20 UTC  
+Produção: **v0.74** — SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`; Vercel production READY `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY`.  
+Main: `90d797ac6fde3e2aeb94cb1d01a80851e384caf1` (PR #254 integrada).  
+PR de trabalho: #255 — validação automatizada de PDFs via Chromium; CI #47943201856 em execução.  
+Domínios: `www.newgameacademy.app` verificado; apex `newgameacademy.app` verificado e configurado com redirect 308 para www.
+
+Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e planos individuais em `docs/plans/`.
+
 Atualizado: 7 de dezembro de 2026, 09:25 UTC  
 Main de referência / produção: `df078e04b2fc49198cbadc6296486e0d2b882694` (v0.72 + hotfix P1 de retenção; Vercel production READY `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb`)  
 Branch de trabalho: `feat/v100-accessibility-and-audit` — PR #243
@@ -76,17 +84,16 @@ Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e plano
 
 ## v1.0 — Consolidação
 
-<badge>Em desenvolvimento — auditoria inicial em curso</badge>
+<badge>Em execução — produção continua na v0.74</badge>
 
-- Plano: `docs/plans/v100/plan.md`.
-- Relatório inicial: `docs/audits/v100-audit-2026-12-06.md`.
-- P1 retenção de documentos familiares corrigido: PR #242 merged; CI #47668864109 SUCCESS; commit `df078e04b2fc49198cbadc6296486e0d2b882694`.
-- Deployment production READY: `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb`, SHA exato; domínios preservados.
-- PR #243: https://github.com/mans202/sratalaiense/pull/243 — aberta, branch `feat/v100-accessibility-and-audit`; último commit funcional `d378105b0efc13fa0a2e744275a47857bf4d07d2`; documentação de estado atualizada no commit `b7ca7d9c8d8154a6a28ed36b9d84acb3007d1acb`.
-- WCAG 2.2 AA: teste axe cobre ADMIN, CLUB_MANAGER, COACH, GUARDIAN e ADMINISTRATIVE em desktop, tablet e mobile; execução E2E #47789076219 em curso no momento desta atualização.
-- Preview Vercel: `dpl_6BoQUv1JNB7fHwbmAnrkKffM3Uo6` READY, commit `d378105b0efc13fa0a2e744275a47857bf4d07d2`; smoke tests públicos: raiz/login 200 e APIs administrativas sem sessão 403.
-- Eliminações/audit trail: PR #243 inclui transações Serializable e registos append-only para TEAM, SPORTS_SEASON, PLANNING_CYCLE e TECHNICAL_CALENDAR_EVENT; testes de integração cobrem tipos de evento e rollback se o audit falhar. Sem alteração Prisma/schema ou migração.
-- Matriz completa de permissões/IDOR: cobertura existente forte para Guardian, Coach, família, finanças, jogos e isolamento multi-clube; matriz total por ação/rota ainda por fechar.
-- PDFs, exportações, performance/Core Web Vitals e manual New Game continuam pendentes de validação específica.
-- Não declarar v1.0 concluída enquanto existirem findings P1/P2 sem resolução ou aceitação documentada.
-
+- Plano global: Issue #252; plano técnico: `docs/plans/v100/plan.md`.
+- Auditoria inicial histórica: `docs/audits/v100-audit-2026-12-06.md`; estado de fecho: `docs/audits/v100-closeout-2026-12-07.md`.
+- PR #253 merged; commit `e9958537f1bebc345b87aff67bda46bca85d167c`; testes de contrato ADMINISTRATIVE, sem alterações de runtime.
+- PR #254 merged; commit `90d797ac6fde3e2aeb94cb1d01a80851e384caf1`; audit trail transacional para atletas, associações e gestão de utilizadores. CI #47942095617 SUCCESS (unit, integration, TypeScript, build, E2E e axe WCAG 2.2 AA em desktop/tablet/mobile).
+- PR #255 em validação: `tests/e2e/v100-evaluation-pdf.spec.ts` gera PDF A4 via Chromium e verifica conteúdo, imagens, assinatura, EOF e estrutura de páginas. CI #47943201856 ainda em execução.
+- Produção confirmada: v0.74, SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`, deployment `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY` READY. Nenhuma das PRs #253/#254 foi promovida como nova release funcional.
+- Backup cifrado e restauro isolado: workflow #47831920608 SUCCESS em 7 de dezembro de 2026.
+- Schema/migrações: sem alterações na consolidação atual; não executar migração em produção sem necessidade comprovada e ensaio isolado.
+- Pendentes técnicos: matriz completa de permissões/IDOR, paginação server-side e filtros/ordenação nas listas grandes, validação PDF final, performance/queries e documentação operacional integral.
+- Pendentes humanos: revisão WCAG 2.2 AA manual, leitor de ecrã, contraste/foco/zoom, Core Web Vitals com dados reais, Turnstile nos domínios oficiais e inspeção visual de PDFs em dispositivos reais.
+- Não declarar v1.0 concluída até os gates técnicos estarem fechados, a publicação estar READY e os smoke tests pós-deployment confirmados.
