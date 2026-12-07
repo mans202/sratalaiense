@@ -77,7 +77,7 @@ Pontos observados por inspeção estática em 5 de dezembro de 2026; validar por
 - Produção verificada: v0.74, SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`, deployment `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY` READY.
 - PR #253 integrada: regressões do contrato de permissões de ADMINISTRATIVE.
 - PR #254 integrada: audit trail transacional para eliminação de atletas, associações e alterações de utilizadores; CI #47942095617 SUCCESS.
-- PR #255 em validação: PDF A4 via Chromium, incluindo imagens e integridade do ficheiro; CI #47943201856.
+- PR #255 em validação: PDF A4 via Chromium, incluindo imagens e integridade do ficheiro; CI #47944000882 (rerun após corrigir o payload de posição inválido no teste).
 - Backup #47831920608 SUCCESS: dump read-only, AES-256 e restauro isolado.
 - Pendências técnicas: paginação server-side das listas grandes, matriz sistemática de permissões/IDOR, audit trail remanescente, validação PDF final e performance técnica.
 - Pendências humanas: WCAG 2.2 AA manual, leitor de ecrã, contraste/foco/zoom, Core Web Vitals com dados reais, Turnstile oficial e inspeção visual de PDFs.
