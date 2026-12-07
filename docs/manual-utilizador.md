@@ -163,6 +163,9 @@ O utilizador não deve partilhar credenciais. Cada pessoa deve utilizar a sua pr
 
 Utiliza a pesquisa por nome ou email e o filtro por perfil para localizar rapidamente uma conta.
 
+
+A lista é carregada por páginas no servidor. Usa o controlo **Por página** para escolher 10, 25, 50 ou 100 registos e os botões **Anterior** e **Seguinte** para navegar. A pesquisa por nome/email, o filtro de perfil e o filtro de estado são aplicados no servidor; o total apresentado corresponde ao resultado completo do filtro, não apenas à página visível.
+
 ### 7.3 Editar um utilizador
 
 1. Localiza o utilizador.

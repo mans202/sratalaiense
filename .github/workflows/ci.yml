@@ -102,6 +102,14 @@ jobs:
           tests/e2e/v064-guardian-sports-admin.spec.ts
           --project=desktop --project=tablet --project=mobile --workers=1
         timeout-minutes: 15
+      - name: Run user administration pagination E2E on desktop, tablet and mobile
+        env:
+          SRA_MULTICLUB_ENABLED: "true"
+          SRA_USERS_PAGINATION_E2E: "true"
+        run: >-
+          npx playwright test
+          tests/e2e/v100-user-pagination.spec.ts
+        timeout-minutes: 12
       - name: Run athlete status, dashboard API and tenant HTTP E2E once on desktop
         env:
           SRA_MULTICLUB_ENABLED: "true"

@@ -118,9 +118,11 @@ A v1.0 permanece em desenvolvimento até todos os gates e findings P1/P2 estarem
 - `main`: `90d797ac6fde3e2aeb94cb1d01a80851e384caf1`.
 - PR #253 merged: contrato de permissões de ADMINISTRATIVE coberto por regressões; sem alteração funcional.
 - PR #254 merged: audit trail transacional para eliminação de atletas, associações de atletas/treinadores e alterações/desativação de utilizadores; CI #47942095617 SUCCESS.
-- PR #255: geração de PDF A4 via Chromium, conteúdo, logótipo do clube, fotografia do atleta, assinatura/EOF/estrutura; CI #47944000882 em execução.
+- PR #255 merged: geração de PDF A4 via Chromium, conteúdo, logótipo do clube, fotografia do atleta, assinatura/EOF/estrutura; CI #47944000882 SUCCESS.
 - Backup #47831920608 SUCCESS: dump PostgreSQL read-only, cifragem AES-256, verificação de integridade e restauro isolado.
 - A revisão estática identificou listas ainda sem paginação server-side: administração de atletas/utilizadores/equipas, avaliações, catálogo de competições/recintos e associações; jogos usam limite fixo 200, treinos 500, ciclos de planeamento limitam treinos incluídos a 50 e relatórios financeiros usam limite 5000. Requerem plano de implementação compatível com os consumidores.
 - O audit trail ainda deve ser revisto para criação/edição de atletas e equipas e criação de utilizadores, além dos fluxos já cobertos.
 - Sem alterações de schema ou migrações nesta missão até ao momento.
 - Pendentes humanos não bloqueiam o desenvolvimento técnico: WCAG 2.2 AA manual, leitor de ecrã, contraste/foco/zoom, Core Web Vitals com dados reais, Turnstile oficial e inspeção visual dos PDFs em dispositivos reais.
+
+- PR #262 (em validação): paginação server-side da gestão de utilizadores, filtros por nome/email/perfil/estado, ordenação estável, contagens agregadas, limite máximo de 100 e regressões de isolamento multi-clube.
