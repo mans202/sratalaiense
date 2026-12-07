@@ -154,6 +154,26 @@ async function main() {
     await db.prisma.financeCharge.create({ data: { id: "tenant-charge-b", clubId: clubB, athleteId: "athlete-b", description: "Synthetic B only", amountCents: 500, dueAt: new Date("2026-10-28T12:00:00Z"), status: "OPEN" } });
     await db.prisma.financePayment.create({ data: { id: "tenant-payment-b", clubId: clubB, chargeId: "tenant-charge-b", amountCents: 200, method: "BANK_TRANSFER", paidAt: new Date(), validationStatus: "PENDING", recordedById: "test-admin", submittedById: "test-b-guardian" } });
   }
+  if (process.env.SRA_USERS_PAGINATION_E2E === "true") {
+    const paginationUsers = Array.from({ length: 31 }, (_, index) => {
+      const suffix = String(index + 1).padStart(2, "0");
+      return {
+        id: "pagination-user-" + suffix,
+        email: "qa-pagination-" + suffix + "@example.invalid",
+        name: "QA Paginação " + suffix,
+        role: "GUARDIAN" as const,
+      };
+    });
+    await db.prisma.user.createMany({ data: paginationUsers, skipDuplicates: true });
+    await db.prisma.clubMembership.createMany({
+      data: paginationUsers.map(user => ({
+        userId: user.id,
+        clubId: "sra-legacy-club",
+        role: "GUARDIAN" as const,
+      })),
+      skipDuplicates: true,
+    });
+  }
   if (process.env.SRA_EVALUATION_SCOPE_E2E === "true") {
     // Same-club athlete belongs to two teams, but the coach is assigned only to team-a.
     // The coach authored a draft for team-c; authorship must not bypass team scope.
