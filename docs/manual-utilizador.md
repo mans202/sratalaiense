@@ -19,7 +19,7 @@ Este manual foi escrito para utilização prática. Explica o que cada área ser
 
 ### 2.1 Entrar na plataforma
 
-1. Abre [https://sratalaiense.vercel.app/](https://sratalaiense.vercel.app/) no navegador.
+1. Abre [https://www.newgameacademy.app/](https://www.newgameacademy.app/) no navegador.
 2. Introduz o endereço de email associado à tua conta.
 3. Introduz a palavra-passe.
 4. Resolve a verificação de segurança apresentada no ecrã, se solicitada.
