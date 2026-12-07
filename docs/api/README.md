@@ -49,7 +49,7 @@ Esta referência descreve os contratos e fronteiras de autorização mais releva
 |---|---|---|---|
 | GET/POST/PATCH/DELETE | `/api/competitions` | Competições, jornadas e recintos de competição | Contexto de clube e permissões MATCHES |
 | GET/POST/PATCH/DELETE | `/api/venues` | Gestão de recintos | Clube responsável e dependências de jogos |
-| GET/POST/PATCH/DELETE | `/api/matches` | Jogos, convocatórias, estatísticas e ciclo de vida | Verificação de equipa/clube, adversário, competição, jornada e recinto |
+| GET/POST/PATCH | `/api/matches` | Jogos, convocatórias, estatísticas e ciclo de vida | Verificação de equipa/clube, adversário, competição, jornada e recinto |
 | GET/POST/PATCH/DELETE | `/api/trainings` | Sessões e presenças | Período, equipa e âmbito do utilizador |
 | GET/POST/PATCH/DELETE | `/api/admin/planning` | Macrociclo, mesociclo e microciclo | Equipa e clube verificados no servidor |
 
