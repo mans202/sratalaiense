@@ -5,6 +5,7 @@ import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction, type Action } from '../../../../lib/club-permissions';
 import { canAccessSportsAdministration } from '../../../../lib/sports-admin-access';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 async function access(action: Action = 'VIEW') {
  const session = await sessionContext();
@@ -122,7 +123,7 @@ export async function DELETE(req:NextRequest){
  const b=await req.json().catch(()=>null);
  const id=typeof b?.id==='string'?b.id.trim():'';
  if(!id||id.length>100)return NextResponse.json({error:'Atleta inválido'},{status:400});
- const athlete=await prisma.athlete.findFirst({where:{id,...(scope.global?{}:{clubId:scope.clubId!})},select:{id:true,name:true}});
+ const athlete=await prisma.athlete.findFirst({where:{id,...(scope.global?{}:{clubId:scope.clubId!})},select:{id:true,name:true,clubId:true,memberships:{select:{teamId:true}}}});
  if(!athlete)return NextResponse.json({error:'Atleta não encontrado'},{status:404});
  let outcome:{deleted:boolean;dependencies:Record<string,number>};
  try{
@@ -141,6 +142,7 @@ export async function DELETE(req:NextRequest){
    await tx.teamMembership.deleteMany({where:{athleteId:id}});
    await tx.guardianLink.deleteMany({where:{athleteId:id}});
    await tx.athlete.delete({where:{id}});
+   await writeSportsAudit(tx,{clubId:athlete.clubId??scope.clubId??null,actorId:scope.userId!,entityType:'ATHLETE',entityId:id,action:'PERMANENTLY_DELETED',before:{id:athlete.id,name:athlete.name},after:{deleted:true,permanent:true},metadata:{role:scope.role,teamIds:athlete.memberships.map(m=>m.teamId),dependencies}});
    return {deleted:true,dependencies};
   });
  }catch{
