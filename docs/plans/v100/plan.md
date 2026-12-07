@@ -101,7 +101,7 @@ A auditoria inicial e as evidências estão em `docs/audits/v100-audit-2026-12-0
 A v1.0 permanece em desenvolvimento até todos os gates e findings P1/P2 estarem fechados.
 
 
-## Progresso operacional — 7 de dezembro de 2026 (atualização)
+## Progresso operacional — snapshot inicial de 7 de dezembro de 2026 (histórico; ver estado após missão abaixo)
 
 - Baseline de produção confirmado: commit `df078e04b2fc49198cbadc6296486e0d2b882694`, deployment `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb` READY.
 - P1 retenção documental corrigido e publicado pela PR #242; sem migração.
