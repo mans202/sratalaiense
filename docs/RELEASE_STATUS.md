@@ -3,7 +3,7 @@
 Atualizado: 7 de dezembro de 2026, 23:20 UTC  
 Produção: **v0.74** — SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`; Vercel production READY `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY`.  
 Main: `90d797ac6fde3e2aeb94cb1d01a80851e384caf1` (PR #254 integrada).  
-PR de trabalho: #255 — validação automatizada de PDFs via Chromium; CI #47943201856 em execução.  
+PR de trabalho: #255 — validação automatizada de PDFs via Chromium; CI #47944000882 em execução.  
 Domínios: `www.newgameacademy.app` verificado; apex `newgameacademy.app` verificado e configurado com redirect 308 para www.
 
 Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e planos individuais em `docs/plans/`.
@@ -84,7 +84,7 @@ Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e plano
 - Auditoria inicial histórica: `docs/audits/v100-audit-2026-12-06.md`; estado de fecho: `docs/audits/v100-closeout-2026-12-07.md`.
 - PR #253 merged; commit `e9958537f1bebc345b87aff67bda46bca85d167c`; testes de contrato ADMINISTRATIVE, sem alterações de runtime.
 - PR #254 merged; commit `90d797ac6fde3e2aeb94cb1d01a80851e384caf1`; audit trail transacional para atletas, associações e gestão de utilizadores. CI #47942095617 SUCCESS (unit, integration, TypeScript, build, E2E e axe WCAG 2.2 AA em desktop/tablet/mobile).
-- PR #255 em validação: `tests/e2e/v100-evaluation-pdf.spec.ts` gera PDF A4 via Chromium e verifica conteúdo, imagens, assinatura, EOF e estrutura de páginas. CI #47943201856 ainda em execução.
+- PR #255 em validação: `tests/e2e/v100-evaluation-pdf.spec.ts` gera PDF A4 via Chromium e verifica conteúdo, imagens, assinatura, EOF e estrutura de páginas. CI #47944000882 em execução.
 - Produção confirmada: v0.74, SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`, deployment `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY` READY. Nenhuma das PRs #253/#254 foi promovida como nova release funcional.
 - Backup cifrado e restauro isolado: workflow #47831920608 SUCCESS em 7 de dezembro de 2026.
 - Schema/migrações: sem alterações na consolidação atual; não executar migração em produção sem necessidade comprovada e ensaio isolado.
