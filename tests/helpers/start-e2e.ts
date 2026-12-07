@@ -85,8 +85,8 @@ async function main() {
     { userId: "test-other-guardian", clubId: "sra-legacy-club", role: "GUARDIAN" },
   ], skipDuplicates: true });
   // Synthetic visual assets make the evaluation print/PDF regression deterministic.
-  await db.prisma.club.update({ where: { id: "sra-legacy-club" }, data: { logoUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=" } });
-  await db.prisma.athlete.update({ where: { id: "athlete-a" }, data: { photoDataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=" } });
+  await db.prisma.club.update({ where: { id: "sra-legacy-club" }, data: { logoUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGOQm+b2HwADygH68eePzQAAAABJRU5ErkJggg==" } });
+  await db.prisma.athlete.update({ where: { id: "athlete-a" }, data: { photoDataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGOQm+b2HwADygH68eePzQAAAABJRU5ErkJggg==" } });
   if (process.env.SRA_MULTICLUB_ENABLED === "true") {
     const clubA = "sra-legacy-club", clubB = "synthetic-club-b";
     await db.prisma.club.create({ data: { id: clubB, slug: "synthetic-b", name: "Synthetic B" } });
