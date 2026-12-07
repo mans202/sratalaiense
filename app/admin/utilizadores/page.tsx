@@ -27,6 +27,7 @@ export default function UsersPage(){
    if(filter!=='ALL')params.set('role',filter);
    if(statusFilter!=='ALL')params.set('status',statusFilter.toLowerCase());
    const res=await fetch('/api/admin/users?'+params.toString(),{cache:'no-store'});
+   if(request!==requestId.current)return;
    if(!res.ok){setAllowed(false);setError(true);setMessage('Acesso reservado à gestão do clube e administração.');return;}
    const data=await res.json();
    if(request!==requestId.current)return;
