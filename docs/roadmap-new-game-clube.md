@@ -82,3 +82,5 @@ Pontos observados por inspeção estática em 5 de dezembro de 2026; validar por
 - Pendências técnicas: paginação server-side das listas grandes, matriz sistemática de permissões/IDOR, audit trail remanescente, validação PDF final e performance técnica.
 - Pendências humanas: WCAG 2.2 AA manual, leitor de ecrã, contraste/foco/zoom, Core Web Vitals com dados reais, Turnstile oficial e inspeção visual de PDFs.
 - Runbooks e documentação operacional estão a ser consolidados em `docs/runbooks/`, `docs/api/`, `docs/PROJECT_CONTEXT.md` e `docs/RELEASE_STATUS.md`.
+
+- PR #265 em validação: matriz completa de permissões e regressão HTTP ADMINISTRATIVE/IDOR em `/api/admin/teams`.
