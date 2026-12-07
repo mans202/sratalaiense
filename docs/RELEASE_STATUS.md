@@ -101,3 +101,5 @@ Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e plano
 - Sem alterações ao schema Prisma ou migrações nesta fase.
 - Gates de v1.0 ainda pendentes: revisão manual WCAG 2.2 AA, recolha de métricas reais LCP/INP/CLS/Core Web Vitals e revisão de paginação/consultas. A auditoria estática identifica listas sem paginação em atletas, utilizadores e histórico de avaliações.
 - PR #165 não integrada: fluxo antigo com migração e modelo de auditoria separado; exige revisão de sobreposição com o audit trail atual e ensaio isolado.
+
+- Autenticação/Turnstile: a configuração Vercel de produção tinha apenas o hostname legado sratalaiense.vercel.app. Foi adicionada a variável TURNSTILE_ALLOWED_HOSTNAMES com newgameacademy.app, www.newgameacademy.app e sratalaiense.vercel.app. A alteração só entra em vigor no próximo deployment; a allowlist de hostnames da chave Cloudflare e o widget em browser real ainda têm de ser confirmados antes do smoke test final de login.
