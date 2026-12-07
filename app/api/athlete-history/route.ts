@@ -108,6 +108,8 @@ export async function GET(req: NextRequest) {
       played: true,
       match: {
         status: 'COMPLETED',
+        sheetStatus: 'CLOSED',
+        archivedAt: null,
         ...(scope ? { clubId: scope.clubId, team: { clubId: scope.clubId } } : {}),
         ...(coachTeamIds ? { teamId: { in: coachTeamIds } } : {}),
         ...(isGuardian ? { teamId: { in: visibleTeamIds } } : {}),

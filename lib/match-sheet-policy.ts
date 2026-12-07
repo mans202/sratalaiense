@@ -1,8 +1,8 @@
 export type MatchSheetStatus = 'OPEN' | 'CLOSED';
 export type MatchLifecycleAction = 'closeSheet' | 'reopenSheet' | 'archive' | 'restore';
 
-const REOPEN_ROLES = ['SUPER_ADMIN', 'CLUB_MANAGER', 'ADMIN', 'COORDINATOR'] as const;
-const ARCHIVE_ROLES = ['SUPER_ADMIN', 'CLUB_MANAGER', 'ADMIN', 'COORDINATOR'] as const;
+const REOPEN_ROLES = ['SUPER_ADMIN', 'CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'COACH'] as const;
+const ARCHIVE_ROLES = ['SUPER_ADMIN', 'CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'COACH'] as const;
 
 export function isMatchSheetWritable(sheetStatus: string, archivedAt: Date | string | null | undefined): boolean {
   return sheetStatus === 'OPEN' && archivedAt == null;
@@ -28,7 +28,7 @@ export function validateMatchLifecycleAction(input: {
   reason: unknown;
 }): string | null {
   const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
-  if (!reason || reason.length > 500) return 'Indica um motivo (até 500 caracteres).';
+  if (reason.length > 500) return 'O motivo não pode exceder 500 caracteres.';
   if (input.action === 'closeSheet' && input.sheetStatus !== 'OPEN') return 'A ficha já está fechada.';
   if (input.action === 'reopenSheet') {
     if (!canReopenMatchSheet(input.role)) return 'Não tens permissão para reabrir esta ficha.';

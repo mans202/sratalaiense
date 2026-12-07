@@ -24,7 +24,8 @@ export function defaultPermission(role: MemberRole, area: Area, action: Action):
     if (action === 'CREATE') return ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(role);
     return (['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role) && ['UPDATE','DELETE','MANAGE'].includes(action)) || (role === 'COACH' && area === 'ATHLETES' && action === 'UPDATE');
   }
-  if (['PLANNING','TRAINING','MATCHES'].includes(area)) return action === 'VIEW' ? staff.includes(role) : (action === 'DELETE' ? coordinators.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
+  if (['PLANNING','TRAINING'].includes(area)) return action === 'VIEW' ? staff.includes(role) : (action === 'DELETE' ? coaches.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
+  if (area === 'MATCHES') return action === 'VIEW' ? staff.includes(role) : (action === 'DELETE' ? coordinators.includes(role) : coaches.includes(role) && ['CREATE','UPDATE','MANAGE'].includes(action));
   if (area === 'EVALUATIONS') {
     if (action === 'VIEW') return [...coaches,'ADMINISTRATIVE'].includes(role);
     if (['CREATE','UPDATE'].includes(action)) return coaches.includes(role);
@@ -46,6 +47,9 @@ export function defaultPermission(role: MemberRole, area: Area, action: Action):
 }
 export function effectivePermission(role: MemberRole, area: Area, action: Action, override?: boolean): boolean {
   const baseline = defaultPermission(role, area, action);
+  // Coach sports permissions are role defaults and remain available on assigned teams;
+  // club-level overrides must not remove the autonomy required for match, training and planning work.
+  if (role === 'COACH' && ['PLANNING','TRAINING','MATCHES'].includes(area)) return baseline;
   // Club configuration may restrict Guardian defaults, but must never elevate this family-only role.
   if (role === 'GUARDIAN' && !baseline) return false;
   return override ?? baseline;

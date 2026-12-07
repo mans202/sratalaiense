@@ -78,7 +78,7 @@ export async function GET(req:NextRequest){
   ? await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:'UPDATE'})
   : role==='SUPER_ADMIN';
  const canManageArchive=canManageMatchArchive(role)&&(scope
-  ? await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:'DELETE'})
+  ? role==='COACH' || await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:'DELETE'})
   : role==='SUPER_ADMIN');
  const archivedMatches=canManageArchive?await prisma.match.findMany({
   where:{...(scope?{clubId:scope.clubId}:{}),archivedAt:{not:null},teamId:teamId||{in:allowedTeamIds}},
@@ -130,11 +130,11 @@ export async function PATCH(req:NextRequest){
   const role=scope?.role??user.role;
   if(['closeSheet','reopenSheet','archive','restore'].includes(String(b.action))){
    const action=b.action as 'closeSheet'|'reopenSheet'|'archive'|'restore';
-   if((action==='archive'||action==='restore')&&scope&&!await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:'DELETE',teamId:old.teamId}))
+   if((action==='archive'||action==='restore')&&scope&&role!=='COACH'&&!await canPerformClubAction({userId:user.id,clubId:scope.clubId,role,area:'MATCHES',action:'DELETE',teamId:old.teamId}))
     return NextResponse.json({error:'Sem permissão para arquivar ou recuperar jogos.'},{status:403});
    const validation=validateMatchLifecycleAction({action,sheetStatus:old.sheetStatus,archivedAt:old.archivedAt,role,reason:b.reason});
    if(validation)return NextResponse.json({error:validation},{status:validation.toLowerCase().includes('permissão')?403:409});
-   const reason=String(b.reason).trim();
+   const reason=typeof b.reason==='string'?b.reason.trim():'';
    const auditAction={closeSheet:'SHEET_CLOSED',reopenSheet:'SHEET_REOPENED',archive:'MATCH_ARCHIVED',restore:'MATCH_RESTORED'}[action];
    const result=await prisma.$transaction(async tx=>{
     const locked=await tx.$queryRaw<Array<{sheetStatus:string;archivedAt:Date|null}>>`SELECT "sheetStatus","archivedAt" FROM "Match" WHERE "id"=${id} FOR UPDATE`;
