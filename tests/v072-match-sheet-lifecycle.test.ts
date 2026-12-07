@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { canManageMatchArchive, canReopenMatchSheet, validateMatchLifecycleAction } from '../lib/match-sheet-policy';
+import { defaultPermission } from '../lib/club-permissions';
+
+test('closing and reopening a match sheet do not require an operation reason', () => {
+  assert.equal(validateMatchLifecycleAction({ action: 'closeSheet', sheetStatus: 'OPEN', archivedAt: null, role: 'COACH', reason: undefined }), null);
+  assert.equal(validateMatchLifecycleAction({ action: 'reopenSheet', sheetStatus: 'CLOSED', archivedAt: null, role: 'COACH', reason: '' }), null);
+});
+
+test('coaches can reopen and archive matches within their assigned team', () => {
+  assert.equal(canReopenMatchSheet('COACH'), true);
+  assert.equal(canManageMatchArchive('COACH'), true);
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), true);
+  assert.equal(defaultPermission('GUARDIAN', 'MATCHES', 'DELETE'), false);
+});
+
+test('coaches can manage training and planning lifecycle actions without club administration', () => {
+  for (const area of ['TRAINING', 'PLANNING'] as const) {
+    assert.equal(defaultPermission('COACH', area, 'CREATE'), true);
+    assert.equal(defaultPermission('COACH', area, 'UPDATE'), true);
+    assert.equal(defaultPermission('COACH', area, 'DELETE'), true);
+  }
+  assert.equal(defaultPermission('COACH', 'USERS', 'MANAGE'), false);
+  assert.equal(defaultPermission('COACH', 'CLUB_SETTINGS', 'UPDATE'), false);
+});
+
+test('match statistics only include completed, closed, non-archived match sheets', () => {
+  const source = readFileSync('app/api/match-stats/route.ts', 'utf8');
+  assert.match(source, /status:'COMPLETED',sheetStatus:'CLOSED',archivedAt:null/);
+});
