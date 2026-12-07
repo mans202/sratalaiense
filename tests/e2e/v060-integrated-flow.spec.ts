@@ -128,6 +128,17 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
     expect(reportResponse.status(), await reportResponse.text()).toBe(200);
     expect((await reportResponse.json()).match.collectiveReport.statistics).toContain('2-1');
 
+    // A completed result is still provisional until the match sheet is closed.
+    const statsWhileSheetOpen = await page.request.get('/api/match-stats?teamId=team-a');
+    expect(statsWhileSheetOpen.status(), await statsWhileSheetOpen.text()).toBe(200);
+    expect((await statsWhileSheetOpen.json()).summary.games).toBe(baselineGames);
+
+    const closeSheetResponse = await page.request.patch('/api/matches', {
+      data: { id: match.id, action: 'closeSheet' },
+    });
+    expect(closeSheetResponse.status(), await closeSheetResponse.text()).toBe(200);
+    expect((await closeSheetResponse.json()).match.sheetStatus).toBe('CLOSED');
+
     const statsResponse = await page.request.get('/api/match-stats?teamId=team-a');
     expect(statsResponse.status(), await statsResponse.text()).toBe(200);
     const statsPayload = await statsResponse.json();
