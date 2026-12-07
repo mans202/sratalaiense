@@ -122,10 +122,20 @@ No fim de cada release atualizar `RELEASE_STATUS.md` e roadmap com PR, commit, C
 ### v1.0 — em consolidação
 - Plano: `docs/plans/v100/plan.md`.
 - Auditoria inicial: `docs/audits/v100-audit-2026-12-06.md`.
-- PR #243 em curso: `https://github.com/mans202/sratalaiense/pull/243`.
+- PR #243 integrada; releases v0.73 e v0.74 estão publicadas. Produção v0.74: commit e75ac9e6a44d673134b71e65ba9c94c42cb2c866, deployment dpl_FK7YbahoafFH9TWndLoWW9YBqaB6 READY.
 - WCAG 2.2 AA: testes axe por cinco perfis e três viewports; CI #47789076219 SUCCESS: unit, integration, TypeScript, build, regressões de autorização/tenant e E2E desktop/tablet/mobile, incluindo WCAG 2.2 AA automatizado.
 - Eliminações: épocas e ciclos usam transações Serializable; equipas, épocas, ciclos e eventos do calendário técnico geram registos de auditoria na mesma transação.
 - Testes de integração confirmam os novos tipos de evento e rollback quando o registo de auditoria falha.
 - Sem alteração de schema ou migração nesta fase.
-- Matriz integral de permissões, PDFs/exportações, performance/Core Web Vitals e manual New Game continuam pendentes.
+- Matriz integral de permissões e regressão PDF foram acrescentadas na branch feat/v100-audit-rebased-on-v074; CI completo anterior #47925747346 SUCCESS. A revisão manual WCAG e Core Web Vitals reais continuam pendentes.
 - Não declarar v1.0 concluída até fechar os findings e os gates do plano.
+
+
+### Atualização operacional — 7 de dezembro de 2026, 21:50 UTC
+- Produção mantém v0.74 READY em https://newgameacademy.app/ e https://www.newgameacademy.app/; deployment dpl_FK7YbahoafFH9TWndLoWW9YBqaB6, commit e75ac9e6a44d673134b71e65ba9c94c42cb2c866.
+- PR #166 (manual New Game) integrada na main pelo squash commit 710d221c5bc0669b48bf5b3d42b00418951ee1a2; o deployment de produção ainda não inclui esse commit.
+- PR #244 passou CI completo #47925747346 (unit, integration, Prisma validate, TypeScript, build, E2E desktop/tablet/mobile, tenant/role matrix, match lifecycle e WCAG 2.2 AA automatizado). A branch antiga divergiu da main; as alterações estão a ser reconciliadas na branch feat/v100-audit-rebased-on-v074.
+- A matriz confirma ADMINISTRATIVE 403 para equipas/atletas quando os overrides do clube negam explicitamente a área; COACH pode eliminar planeamento e treinos apenas nas equipas atribuídas, mas não eliminar jogos.
+- A reconciliação de #246 está a portar apenas o que faltava: controlo UI/API de canDelete nos ciclos e auditoria atómica da eliminação de treinos. O workspace de jogos mais antigo de #246 não será reaproveitado, porque a v0.74 já tem UI mais recente.
+- PR #165 permanece fora do caminho crítico: branch antiga com migração Prisma e fluxo separado de pré-visualização de eliminações; requer rebase, avaliação de sobreposição com SportsAuditLog e ensaio isolado antes de qualquer decisão.
+- Gates ainda abertos: revisão manual WCAG 2.2 AA, recolha de Core Web Vitals reais e revisão de paginação/consultas. Não declarar v1.0 concluída antes de fechar ou aceitar formalmente estes pontos.
