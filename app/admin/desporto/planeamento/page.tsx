@@ -43,7 +43,8 @@ export default function PlanningPage() {
   }, []);
   useEffect(() => {
     setSelectedMicrocycle(''); setTrainingId(''); setEditingCycleId('');
-    if (!teamId) { setCycles([]); return; }
+    setCycles([]); setCanWrite(false); setCanDelete(false);
+    if (!teamId) return;
     let alive = true;
     setLoading(true); setError('');
     fetch('/api/admin/planning?teamId=' + encodeURIComponent(teamId), { cache: 'no-store' }).then(async response => {
