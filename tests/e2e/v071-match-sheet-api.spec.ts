@@ -105,6 +105,12 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
     const restoredPayload = await restoredList.json();
     const restoredMatch = restoredPayload.matches.find((match: { id: string }) => match.id === matchId);
     expect(restoredMatch).toMatchObject({ sheetStatus: 'CLOSED', archivedAt: null });
+    const restoredStats = await page.request.get('/api/match-stats?teamId=team-a');
+    expect(restoredStats.status(), await restoredStats.text()).toBe(200);
+    expect((await restoredStats.json()).results.some((match: { id: string }) => match.id === matchId)).toBe(true);
+    const restoredAthleteHistory = await page.request.get('/api/athlete-history?athleteId=athlete-a');
+    expect(restoredAthleteHistory.status(), await restoredAthleteHistory.text()).toBe(200);
+    expect((await restoredAthleteHistory.json()).matchStats.some((row: { match: { id: string } }) => row.match.id === matchId)).toBe(true);
 
     const reopenedAgain = await page.request.patch('/api/matches', {
       data: { id: matchId, action: 'reopenSheet' },
