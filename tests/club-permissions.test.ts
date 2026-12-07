@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ACTIONS, AREAS, defaultPermission, effectivePermission } from '../lib/club-permissions';
+import { ACTIONS, AREAS, ROLES, defaultPermission, effectivePermission } from '../lib/club-permissions';
 
 test('coordinator has the expected club-management and technical permissions', () => {
   assert.equal(defaultPermission('COORDINATOR', 'USERS', 'VIEW'), true);
@@ -89,4 +89,97 @@ test('Guardian permission overrides can restrict defaults but cannot elevate the
   assert.equal(effectivePermission('GUARDIAN', 'FINANCE', 'CREATE'), true);
   assert.equal(effectivePermission('GUARDIAN', 'USERS', 'MANAGE', true), false);
   assert.equal(effectivePermission('GUARDIAN', 'PLANNING', 'VIEW', true), false);
+});
+
+test('complete role-area-action matrix matches the documented club policy', () => {
+  const expected: Partial<Record<(typeof AREAS)[number], Partial<Record<(typeof ACTIONS)[number], readonly string[]>>>> = {
+    CLUB_SETTINGS: { VIEW: ['CLUB_MANAGER'], UPDATE: ['CLUB_MANAGER'], MANAGE: ['CLUB_MANAGER'] },
+    USERS: {
+      VIEW: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'],
+      CREATE: ['CLUB_MANAGER','ADMIN','COORDINATOR'],
+      UPDATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'],
+      MANAGE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'],
+    },
+    ATHLETES: {
+      VIEW: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'],
+      CREATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'],
+      UPDATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'],
+      DELETE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'],
+      MANAGE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'],
+    },
+    TEAMS: {
+      VIEW: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'],
+      CREATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'],
+      UPDATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'],
+      DELETE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'],
+      MANAGE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'],
+    },
+    PLANNING: {
+      VIEW: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'],
+      CREATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+      UPDATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+      DELETE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+      MANAGE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+    },
+    TRAINING: {
+      VIEW: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'],
+      CREATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+      UPDATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+      DELETE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+      MANAGE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+    },
+    MATCHES: {
+      VIEW: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'],
+      CREATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+      UPDATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+      DELETE: ['CLUB_MANAGER','ADMIN','COORDINATOR'],
+      MANAGE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+    },
+    EVALUATIONS: {
+      VIEW: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'],
+      CREATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+      UPDATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+      PUBLISH: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+      DELETE: ['CLUB_MANAGER','ADMIN','COORDINATOR'],
+      MANAGE: ['CLUB_MANAGER','ADMIN','COORDINATOR'],
+    },
+    COMMUNICATIONS: {
+      VIEW: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'],
+      CREATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'],
+      UPDATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'],
+      PUBLISH: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'],
+      DELETE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'],
+      MANAGE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'],
+    },
+    FINANCE: {
+      VIEW: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','GUARDIAN'],
+      CREATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','GUARDIAN'],
+      UPDATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'],
+      VALIDATE: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'],
+      DELETE: ['CLUB_MANAGER','ADMIN'],
+      MANAGE: ['CLUB_MANAGER','ADMIN'],
+    },
+    FAMILY: {
+      VIEW: ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'],
+      CREATE: ['CLUB_MANAGER','ADMIN','COORDINATOR'],
+      UPDATE: ['CLUB_MANAGER','ADMIN','COORDINATOR'],
+      DELETE: ['CLUB_MANAGER','ADMIN','COORDINATOR'],
+      MANAGE: ['CLUB_MANAGER','ADMIN','COORDINATOR'],
+    },
+    TECHNICAL_COORDINATION: {
+      VIEW: ['CLUB_MANAGER','ADMIN','COORDINATOR','COACH'],
+      CREATE: ['CLUB_MANAGER','ADMIN','COORDINATOR'],
+      UPDATE: ['CLUB_MANAGER','ADMIN','COORDINATOR'],
+      DELETE: ['CLUB_MANAGER','ADMIN','COORDINATOR'],
+      MANAGE: ['CLUB_MANAGER','ADMIN','COORDINATOR'],
+    },
+  };
+  for (const area of AREAS) {
+    for (const action of ACTIONS) {
+      const allowed = expected[area]?.[action] ?? [];
+      for (const role of ROLES) {
+        assert.equal(defaultPermission(role, area, action), allowed.includes(role), role + ':' + area + ':' + action);
+      }
+    }
+  }
 });
