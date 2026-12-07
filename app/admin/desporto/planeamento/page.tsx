@@ -198,7 +198,7 @@ export default function PlanningPage() {
             <small>{kindNames.MACRO}</small><h3>{macro.name}</h3>
             <p><time dateTime={macro.startsAt.slice(0,10)}>{macro.startsAt.slice(0,10)}</time> — <time dateTime={macro.endsAt.slice(0,10)}>{macro.endsAt.slice(0,10)}</time></p>
             {macro.objectives && <p>{macro.objectives}</p>}
-            {canWrite && <div className="planning-cycle-actions"><button type="button" onClick={() => editCycle(macro)}>Editar ciclo</button>}{canDelete && <button type="button" disabled={busy || hasCycleDependencies(macro)} title={hasCycleDependencies(macro) ? 'Remove primeiro os ciclos subordinados.' : 'Eliminar ciclo'} onClick={() => void removeCycle(macro)}>Eliminar ciclo</button>}</div>}
+            {canWrite && <div className="planning-cycle-actions"><button type="button" onClick={() => editCycle(macro)}>Editar ciclo</button>{canDelete && <button type="button" disabled={busy || hasCycleDependencies(macro)} title={hasCycleDependencies(macro) ? 'Remove primeiro os ciclos subordinados.' : 'Eliminar ciclo'} onClick={() => void removeCycle(macro)}>Eliminar ciclo</button>}</div>}
           </div>
           <div className="planning-meso-children">
             {mesocycles.map(meso => {
@@ -208,7 +208,7 @@ export default function PlanningPage() {
                   <small>{kindNames.MESO}</small><h3>{meso.name}</h3>
                   <p><time dateTime={meso.startsAt.slice(0,10)}>{meso.startsAt.slice(0,10)}</time> — <time dateTime={meso.endsAt.slice(0,10)}>{meso.endsAt.slice(0,10)}</time></p>
                   {meso.objectives && <p>{meso.objectives}</p>}
-                  {canWrite && <div className="planning-cycle-actions"><button type="button" onClick={() => editCycle(meso)}>Editar ciclo</button>}{canDelete && <button type="button" disabled={busy || hasCycleDependencies(meso)} title={hasCycleDependencies(meso) ? 'Remove primeiro os ciclos subordinados.' : 'Eliminar ciclo'} onClick={() => void removeCycle(meso)}>Eliminar ciclo</button>}</div>}
+                  {canWrite && <div className="planning-cycle-actions"><button type="button" onClick={() => editCycle(meso)}>Editar ciclo</button>{canDelete && <button type="button" disabled={busy || hasCycleDependencies(meso)} title={hasCycleDependencies(meso) ? 'Remove primeiro os ciclos subordinados.' : 'Eliminar ciclo'} onClick={() => void removeCycle(meso)}>Eliminar ciclo</button>}</div>}
                 </div>
                 <div className="planning-micro-children">
                   {microcycles.map(micro => <article className="planning-cycle-card planning-cycle--micro" key={micro.id}>
@@ -224,7 +224,7 @@ export default function PlanningPage() {
                       </li>)}
                     </ul>}
                     {(micro.trainingCount ?? micro.trainings.length) > micro.trainings.length && <p className="planning-empty-child">A mostrar os {micro.trainings.length} treinos mais recentes.</p>}
-                    {canWrite && <div className="planning-cycle-actions"><button type="button" onClick={() => editCycle(micro)}>Editar ciclo</button>}{canDelete && <button type="button" disabled={busy || hasCycleDependencies(micro)} title={hasCycleDependencies(micro) ? 'Remove primeiro os treinos associados.' : 'Eliminar ciclo'} onClick={() => void removeCycle(micro)}>Eliminar ciclo</button>}</div>}
+                    {canWrite && <div className="planning-cycle-actions"><button type="button" onClick={() => editCycle(micro)}>Editar ciclo</button>{canDelete && <button type="button" disabled={busy || hasCycleDependencies(micro)} title={hasCycleDependencies(micro) ? 'Remove primeiro os treinos associados.' : 'Eliminar ciclo'} onClick={() => void removeCycle(micro)}>Eliminar ciclo</button>}</div>}
                   </article>)}
                   {microcycles.length === 0 && <p className="planning-empty-child">Ainda sem microciclos.</p>}
                 </div>
@@ -237,7 +237,7 @@ export default function PlanningPage() {
       {cycles.filter(c => c.kind !== 'MACRO' && !cycles.some(parent => parent.id === c.parentId)).map(cycle => <article className="planning-cycle-card planning-cycle--orphan" key={cycle.id}>
         <small>{kindNames[cycle.kind]}</small><h3>{cycle.name}</h3>
         <p>Este ciclo não tem um ciclo superior associado.</p>
-        {canWrite && <div className="planning-cycle-actions"><button type="button" onClick={() => editCycle(cycle)}>Editar ciclo</button>}{canDelete && <button type="button" disabled={busy || hasCycleDependencies(cycle)} title={hasCycleDependencies(cycle) ? 'Remove primeiro os ciclos subordinados ou treinos associados.' : 'Eliminar ciclo'} onClick={() => void removeCycle(cycle)}>Eliminar ciclo</button>}</div>}
+        {canWrite && <div className="planning-cycle-actions"><button type="button" onClick={() => editCycle(cycle)}>Editar ciclo</button>{canDelete && <button type="button" disabled={busy || hasCycleDependencies(cycle)} title={hasCycleDependencies(cycle) ? 'Remove primeiro os ciclos subordinados ou treinos associados.' : 'Eliminar ciclo'} onClick={() => void removeCycle(cycle)}>Eliminar ciclo</button>}</div>}
       </article>)}
     </div></section>
   </main>;
