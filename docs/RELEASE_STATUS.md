@@ -1,8 +1,8 @@
 # New Game — Estado de releases e ponto de retoma
 
-Atualizado: 6 de dezembro de 2026, 15:40 UTC  
-Main de referência: `2a34b6e1bb6dc374761181a7fc6762f617d7b5da` (v0.72 em produção)  
-Branch de trabalho seguinte: `docs/v073-mcj-source-analysis`
+Atualizado: 7 de dezembro de 2026, 09:25 UTC  
+Main de referência / produção: `df078e04b2fc49198cbadc6296486e0d2b882694` (v0.72 + hotfix P1 de retenção; Vercel production READY `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb`)  
+Branch de trabalho: `feat/v100-accessibility-and-audit` — PR #243
 
 Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e planos individuais em `docs/plans/`.
 
@@ -76,26 +76,17 @@ Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e plano
 
 ## v1.0 — Consolidação
 
+<badge>Em desenvolvimento — auditoria inicial em curso</badge>
+
 - Plano: `docs/plans/v100/plan.md`.
-- Auditoria final de segurança, permissões, isolamento multi-clube, funcionalidades por perfil, planeamento, competições/jogos, avaliações, documentos, UX/UI, acessibilidade, testes, desempenho e estabilidade.
-- A auditoria dirigida anterior não equivale a auditoria integral ou pentest; confirmar e fechar cada achado com evidência.
+- Relatório inicial: `docs/audits/v100-audit-2026-12-06.md`.
+- P1 retenção de documentos familiares corrigido: PR #242 merged; CI #47668864109 SUCCESS; commit `df078e04b2fc49198cbadc6296486e0d2b882694`.
+- Deployment production READY: `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb`, SHA exato; domínios preservados.
+- PR #243: https://github.com/mans202/sratalaiense/pull/243 — aberta, branch `feat/v100-accessibility-and-audit`; último commit funcional `d378105b0efc13fa0a2e744275a47857bf4d07d2`; documentação de estado atualizada no commit `b7ca7d9c8d8154a6a28ed36b9d84acb3007d1acb`.
+- WCAG 2.2 AA: teste axe cobre ADMIN, CLUB_MANAGER, COACH, GUARDIAN e ADMINISTRATIVE em desktop, tablet e mobile; execução E2E #47789076219 em curso no momento desta atualização.
+- Preview Vercel: `dpl_6BoQUv1JNB7fHwbmAnrkKffM3Uo6` READY, commit `d378105b0efc13fa0a2e744275a47857bf4d07d2`; smoke tests públicos: raiz/login 200 e APIs administrativas sem sessão 403.
+- Eliminações/audit trail: PR #243 inclui transações Serializable e registos append-only para TEAM, SPORTS_SEASON, PLANNING_CYCLE e TECHNICAL_CALENDAR_EVENT; testes de integração cobrem tipos de evento e rollback se o audit falhar. Sem alteração Prisma/schema ou migração.
+- Matriz completa de permissões/IDOR: cobertura existente forte para Guardian, Coach, família, finanças, jogos e isolamento multi-clube; matriz total por ação/rota ainda por fechar.
+- PDFs, exportações, performance/Core Web Vitals e manual New Game continuam pendentes de validação específica.
+- Não declarar v1.0 concluída enquanto existirem findings P1/P2 sem resolução ou aceitação documentada.
 
-## Documentação central
-
-- `docs/PROJECT_CONTEXT.md`
-- `docs/RELEASE_STATUS.md`
-- `docs/roadmap-new-game-clube.md`
-- `docs/plans/v069/plan.md`
-- `docs/plans/v070/plan.md`
-- `docs/plans/v071/plan.md`
-- `docs/plans/v072/plan.md`
-- `docs/plans/v073/plan.md`
-- `docs/plans/v100/plan.md`
-
-## Registo obrigatório por release
-
-Branch/PR, commit, CI e resultados, migração, backup/restore, deployment READY, domínios, smoke tests, rollback e pendências. Não declarar qualquer gate concluído sem evidência.
-
-## Ponto de retoma
-
-v0.72 está publicada e verificada; não repetir a sua migração. Concluir a PR #241 de documentação da metodologia MCJ. Depois avançar para a auditoria v1.0; a implementação funcional do MCJ continua bloqueada pela ausência do manual operacional integral.

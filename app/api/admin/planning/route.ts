@@ -6,6 +6,7 @@ import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
 import { canAccessSportsAdministration } from '../../../../lib/sports-admin-access';
 import { validatePlanningCycle, type PlanningCycleKind } from '../../../../lib/sports-planning';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 async function scope() {
@@ -100,8 +101,37 @@ export async function DELETE(req: NextRequest) {
   const old = id ? await prisma.planningCycle.findUnique({ where: { id } }) : null;
   if (!old || !(await teamAccess(ctx, old.teamId, true))) return fail('Ciclo não encontrado', 404);
   if (!ctx.global && !await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'DELETE',teamId:old.teamId})) return fail('Sem permissão para eliminar planeamento',403);
-  const [children, trainings] = await Promise.all([prisma.planningCycle.count({ where: { parentId: id } }), prisma.trainingSession.count({ where: { planningCycleId: id } })]);
-  if (children || trainings) return fail('O ciclo tem subciclos ou treinos associados', 409);
-  await prisma.planningCycle.delete({ where: { id } });
-  return NextResponse.json({ ok: true });
+
+  try {
+    const outcome = await prisma.$transaction(async tx => {
+      const cycle = await tx.planningCycle.findFirst({
+        where: { id, teamId: old.teamId, clubId: old.clubId },
+        select: { id: true, clubId: true, teamId: true, kind: true, name: true, startsAt: true, endsAt: true, parentId: true },
+      });
+      if (!cycle) return { status: 'NOT_FOUND' as const };
+      const [children, trainings] = await Promise.all([
+        tx.planningCycle.count({ where: { parentId: id } }),
+        tx.trainingSession.count({ where: { planningCycleId: id } }),
+      ]);
+      const dependencies = { children, trainings };
+      if (children || trainings) return { status: 'IN_USE' as const, dependencies };
+      await tx.planningCycle.delete({ where: { id } });
+      await writeSportsAudit(tx, {
+        clubId: cycle.clubId,
+        actorId: ctx.userId,
+        entityType: 'PLANNING_CYCLE',
+        entityId: id,
+        action: 'DELETED',
+        before: cycle,
+        metadata: { dependencies },
+      });
+      return { status: 'DELETED' as const };
+    }, { isolationLevel: 'Serializable' });
+
+    if (outcome.status === 'NOT_FOUND') return fail('Ciclo não encontrado', 404);
+    if (outcome.status === 'IN_USE') return NextResponse.json({ error: 'O ciclo tem subciclos ou treinos associados', dependencies: outcome.dependencies }, { status: 409 });
+    return NextResponse.json({ ok: true });
+  } catch {
+    return fail('O ciclo foi alterado em simultâneo ou existem registos associados. Atualiza a página e tenta novamente.', 409);
+  }
 }

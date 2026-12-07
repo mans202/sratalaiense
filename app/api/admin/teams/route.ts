@@ -5,6 +5,7 @@ import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction, type Action } from '../../../../lib/club-permissions';
 import { isValidSportsSeason } from '../../../../lib/sports-season';
 import { canAccessSportsAdministration } from '../../../../lib/sports-admin-access';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 async function access(action: Action = 'VIEW') {
  const session = await sessionContext();
@@ -92,6 +93,15 @@ export async function DELETE(req:NextRequest) {
    await tx.teamMembership.deleteMany({where:{teamId:id}});
    await tx.coachAssignment.deleteMany({where:{teamId:id}});
    await tx.team.delete({where:{id}});
+   await writeSportsAudit(tx, {
+    clubId: team.clubId,
+    actorId: scope.userId!,
+    entityType: 'TEAM',
+    entityId: id,
+    action: 'DELETED',
+    before: { id: team.id, name: team.name, clubId: team.clubId },
+    metadata: { dependencies },
+   });
    return {deleted:true,dependencies};
   });
  }catch{

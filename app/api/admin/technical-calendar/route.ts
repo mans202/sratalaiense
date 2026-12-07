@@ -4,6 +4,7 @@ import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 async function context(action: 'VIEW' | 'CREATE' | 'UPDATE' | 'DELETE' = 'VIEW') {
@@ -72,7 +73,28 @@ export async function DELETE(req: NextRequest) {
   if (!ctx) return fail('Sem permissão para eliminar eventos', 403);
   const body = await req.json().catch(() => null);
   const id = typeof body?.id === 'string' ? body.id : '';
-  const result = await prisma.technicalCalendarEvent.deleteMany({ where: { id, ...(ctx.global ? {} : { clubId: ctx.clubId! }) } });
-  if (!result.count) return fail('Evento não encontrado', 404);
-  return NextResponse.json({ ok: true });
+  if (!id) return fail('Evento obrigatório');
+
+  try {
+    const deleted = await prisma.$transaction(async tx => {
+      const event = await tx.technicalCalendarEvent.findFirst({
+        where: { id, ...(ctx.global ? {} : { clubId: ctx.clubId! }) },
+      });
+      if (!event) return false;
+      await tx.technicalCalendarEvent.delete({ where: { id: event.id } });
+      await writeSportsAudit(tx, {
+        clubId: event.clubId,
+        actorId: ctx.userId,
+        entityType: 'TECHNICAL_CALENDAR_EVENT',
+        entityId: event.id,
+        action: 'DELETED',
+        before: event,
+      });
+      return true;
+    }, { isolationLevel: 'Serializable' });
+    if (!deleted) return fail('Evento não encontrado', 404);
+    return NextResponse.json({ ok: true });
+  } catch {
+    return fail('Não foi possível eliminar o evento devido a uma alteração simultânea. Atualiza a página e tenta novamente.', 409);
+  }
 }

@@ -95,9 +95,15 @@ No fim de cada release atualizar `RELEASE_STATUS.md` e roadmap com PR, commit, C
 
 
 
-## Estado operacional — 6 de dezembro de 2026
+## Estado operacional — 7 de dezembro de 2026
 
-### v0.72 em produção
+### Produção atual — v0.72 + hotfix P1 v1.0
+- SHA de produção: `df078e04b2fc49198cbadc6296486e0d2b882694`.
+- Deployment Vercel production READY: `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb`.
+- PR #242 corrigiu a retenção de documentos familiares; sem alteração de schema/migração.
+- Domínios mantidos: `www.newgameacademy.app` e `newgameacademy.app` (apex redireciona para www).
+
+### v0.72 — histórico de publicação
 - PR #239 merged; merge commit `2a34b6e1bb6dc374761181a7fc6762f617d7b5da`.
 - CI #47666363957 e CI pós-merge #47667059950 passaram.
 - Gates de produção #47665825016 passaram: backup cifrado, checksum, descifragem byte-a-byte, restauro PostgreSQL 17 isolado, ensaio da migração e verificação da identidade da base de dados.
@@ -113,6 +119,13 @@ No fim de cada release atualizar `RELEASE_STATUS.md` e roadmap com PR, commit, C
 - Não inventar critérios, escalas, perfis, progressões por escalão ou processos internos que não constem das fontes.
 - A implementação funcional depende do manual operacional integral ou de validação explícita do âmbito limitado às fontes públicas.
 
-### v1.0
+### v1.0 — em consolidação
 - Plano: `docs/plans/v100/plan.md`.
-- Próxima fase: auditoria funcional e de segurança completa, findings com evidência, correções prioritárias, regressões, acessibilidade, performance, recuperação, documentação e handover.
+- Auditoria inicial: `docs/audits/v100-audit-2026-12-06.md`.
+- PR #243 em curso: `https://github.com/mans202/sratalaiense/pull/243`.
+- WCAG 2.2 AA: testes axe por cinco perfis e três viewports; CI #47789076219 SUCCESS: unit, integration, TypeScript, build, regressões de autorização/tenant e E2E desktop/tablet/mobile, incluindo WCAG 2.2 AA automatizado.
+- Eliminações: épocas e ciclos usam transações Serializable; equipas, épocas, ciclos e eventos do calendário técnico geram registos de auditoria na mesma transação.
+- Testes de integração confirmam os novos tipos de evento e rollback quando o registo de auditoria falha.
+- Sem alteração de schema ou migração nesta fase.
+- Matriz integral de permissões, PDFs/exportações, performance/Core Web Vitals e manual New Game continuam pendentes.
+- Não declarar v1.0 concluída até fechar os findings e os gates do plano.
