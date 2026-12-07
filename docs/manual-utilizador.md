@@ -224,7 +224,7 @@ Os nomes exatos dos campos e as ações disponíveis dependem do estado do plane
 
 A página **Treinos** permite acompanhar a execução das sessões planeadas.
 
-1. Abre **Treinos**.
+1. Abre **Calendário desportivo**.
 2. Consulta o calendário e localiza a sessão pela data/equipa.
 3. Abre a sessão para consultar os respetivos detalhes.
 4. Atualiza o estado operacional, quando permitido.
