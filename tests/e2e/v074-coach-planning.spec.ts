@@ -5,11 +5,11 @@ test.describe('v0.74 — autonomia do treinador no planeamento', () => {
     await page.goto('/__test__/session?role=COACH&club=A');
     page.on('dialog', dialog => dialog.accept());
 
-    const team = { id: 'team-v073', name: 'Iniciados A', season: '2026/2027', clubName: 'Clube QA' };
+    const team = { id: 'team-v074', name: 'Iniciados A', season: '2026/2027', clubName: 'Clube QA' };
     let cycles: any[] = [
-      { id: 'macro-v073', kind: 'MACRO', name: 'Época 2026/2027', startsAt: '2026-09-01T00:00:00.000Z', endsAt: '2027-06-30T00:00:00.000Z', parentId: null, objectives: null, trainingCount: 0, trainings: [] },
-      { id: 'meso-v073', kind: 'MESO', name: 'Preparação', startsAt: '2026-09-01T00:00:00.000Z', endsAt: '2026-10-31T00:00:00.000Z', parentId: 'macro-v073', objectives: null, trainingCount: 0, trainings: [] },
-      { id: 'micro-v073', kind: 'MICRO', name: 'Semana sem treinos', startsAt: '2026-09-14T00:00:00.000Z', endsAt: '2026-09-20T00:00:00.000Z', parentId: 'meso-v073', objectives: null, trainingCount: 0, trainings: [] },
+      { id: 'macro-v074', kind: 'MACRO', name: 'Época 2026/2027', startsAt: '2026-09-01T00:00:00.000Z', endsAt: '2027-06-30T00:00:00.000Z', parentId: null, objectives: null, trainingCount: 0, trainings: [] },
+      { id: 'meso-v074', kind: 'MESO', name: 'Preparação', startsAt: '2026-09-01T00:00:00.000Z', endsAt: '2026-10-31T00:00:00.000Z', parentId: 'macro-v074', objectives: null, trainingCount: 0, trainings: [] },
+      { id: 'micro-v074', kind: 'MICRO', name: 'Semana sem treinos', startsAt: '2026-09-14T00:00:00.000Z', endsAt: '2026-09-20T00:00:00.000Z', parentId: 'meso-v074', objectives: null, trainingCount: 0, trainings: [] },
     ];
 
     await page.route('**/api/admin/teams*', route => route.fulfill({
