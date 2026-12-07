@@ -21,25 +21,26 @@ test('only an open, non-archived match sheet is writable', () => {
 });
 
 test('reopen and archive actions are limited to authorized management roles', () => {
-  for (const role of ['SUPER_ADMIN', 'CLUB_MANAGER', 'ADMIN', 'COORDINATOR']) {
+  for (const role of ['SUPER_ADMIN', 'CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'COACH']) {
     assert.equal(canReopenMatchSheet(role), true);
     assert.equal(canManageMatchArchive(role), true);
   }
-  for (const role of ['COACH', 'ADMINISTRATIVE', 'GUARDIAN', 'UNKNOWN']) {
+  for (const role of ['ADMINISTRATIVE', 'GUARDIAN', 'UNKNOWN']) {
     assert.equal(canReopenMatchSheet(role), false);
     assert.equal(canManageMatchArchive(role), false);
   }
 });
 
-test('lifecycle transitions require a reason and enforce state', () => {
+test('lifecycle transitions accept an optional audit note and enforce state', () => {
   const base = { sheetStatus: 'OPEN', archivedAt: null, role: 'COORDINATOR', reason: 'Fecho validado' };
   assert.equal(validateMatchLifecycleAction({ ...base, action: 'closeSheet' }), null);
-  assert.match(validateMatchLifecycleAction({ ...base, action: 'closeSheet', reason: '' }) ?? '', /motivo/);
+  assert.equal(validateMatchLifecycleAction({ ...base, action: 'closeSheet', reason: '' }), null);
   assert.match(validateMatchLifecycleAction({ ...base, action: 'reopenSheet' }) ?? '', /já está aberta/);
-  assert.equal(validateMatchLifecycleAction({ ...base, action: 'reopenSheet', sheetStatus: 'CLOSED' }), null);
+  assert.equal(validateMatchLifecycleAction({ ...base, action: 'reopenSheet', sheetStatus: 'CLOSED', reason: '' }), null);
   assert.match(validateMatchLifecycleAction({ ...base, action: 'reopenSheet', role: 'COACH', sheetStatus: 'CLOSED' }) ?? '', /permissão/);
-  assert.equal(validateMatchLifecycleAction({ ...base, action: 'archive' }), null);
-  assert.equal(validateMatchLifecycleAction({ ...base, action: 'restore', archivedAt: new Date() }), null);
+  assert.equal(validateMatchLifecycleAction({ ...base, action: 'archive', reason: '' }), null);
+  assert.equal(validateMatchLifecycleAction({ ...base, action: 'restore', archivedAt: new Date(), reason: '' }), null);
+  assert.match(validateMatchLifecycleAction({ ...base, action: 'closeSheet', reason: 'x'.repeat(501) }) ?? '', /500/);
 });
 
 test('only scheduled and completed are operational statuses for new or changed matches', () => {
