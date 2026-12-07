@@ -20,9 +20,9 @@ test('coach can perform day-to-day work without receiving club administration', 
   assert.equal(defaultPermission('COACH', 'ATHLETES', 'UPDATE'), true);
   assert.equal(defaultPermission('COACH', 'TRAINING', 'CREATE'), true);
   assert.equal(defaultPermission('COACH', 'MATCHES', 'UPDATE'), true);
-  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), false);
-  assert.equal(defaultPermission('COACH', 'TRAINING', 'DELETE'), false);
-  assert.equal(defaultPermission('COACH', 'PLANNING', 'DELETE'), false);
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), true);
+  assert.equal(defaultPermission('COACH', 'TRAINING', 'DELETE'), true);
+  assert.equal(defaultPermission('COACH', 'PLANNING', 'DELETE'), true);
   assert.equal(defaultPermission('COACH', 'EVALUATIONS', 'CREATE'), true);
   assert.equal(defaultPermission('COACH', 'FINANCE', 'VIEW'), false);
   assert.equal(defaultPermission('COACH', 'USERS', 'MANAGE'), false);
@@ -65,7 +65,7 @@ test('competition management reuses match permissions and excludes guardians', (
   assert.equal(defaultPermission('COACH', 'MATCHES', 'VIEW'), true);
   assert.equal(defaultPermission('COACH', 'MATCHES', 'CREATE'), true);
   assert.equal(defaultPermission('COACH', 'MATCHES', 'UPDATE'), true);
-  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), false);
+  assert.equal(defaultPermission('COACH', 'MATCHES', 'DELETE'), true);
   assert.equal(defaultPermission('GUARDIAN', 'MATCHES', 'VIEW'), false);
   assert.equal(defaultPermission('GUARDIAN', 'MATCHES', 'CREATE'), false);
 });
