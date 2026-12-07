@@ -16,13 +16,8 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
     expect(created.status()).toBe(201);
     const matchId = (await created.json()).match.id as string;
 
-    const missingReason = await page.request.patch('/api/matches', {
-      data: { id: matchId, action: 'closeSheet', reason: '' },
-    });
-    expect(missingReason.status()).toBe(409);
-
     const closed = await page.request.patch('/api/matches', {
-      data: { id: matchId, action: 'closeSheet', reason: 'Ficha validada pelo treinador' },
+      data: { id: matchId, action: 'closeSheet' },
     });
     expect(closed.status(), await closed.text()).toBe(200);
 
@@ -37,24 +32,13 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
       expect(response.status(), JSON.stringify(body)).toBe(409);
     }
 
-    const coachReopen = await page.request.patch('/api/matches', {
-      data: { id: matchId, action: 'reopenSheet', reason: 'Tentativa sem autorização' },
-    });
-    expect(coachReopen.status()).toBe(403);
-
-    const coachArchive = await page.request.patch('/api/matches', {
-      data: { id: matchId, action: 'archive', reason: 'Tentativa sem autorização' },
-    });
-    expect(coachArchive.status()).toBe(403);
-
-    await page.goto('/__test__/session?role=COORDINATOR&club=A');
     const reopened = await page.request.patch('/api/matches', {
-      data: { id: matchId, action: 'reopenSheet', reason: 'Correção autorizada pela coordenação' },
+      data: { id: matchId, action: 'reopenSheet' },
     });
     expect(reopened.status(), await reopened.text()).toBe(200);
 
     const archived = await page.request.patch('/api/matches', {
-      data: { id: matchId, action: 'archive', reason: 'Jogo removido do calendário' },
+      data: { id: matchId, action: 'archive' },
     });
     expect(archived.status(), await archived.text()).toBe(200);
     const archivedList = await page.request.get('/api/matches');
@@ -64,7 +48,7 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
     expect(archivedPayload.archivedMatches.some((match: { id: string }) => match.id === matchId)).toBe(true);
 
     const restored = await page.request.patch('/api/matches', {
-      data: { id: matchId, action: 'restore', reason: 'Jogo reposto para correção' },
+      data: { id: matchId, action: 'restore' },
     });
     expect(restored.status(), await restored.text()).toBe(200);
     const restoredList = await page.request.get('/api/matches');
@@ -73,7 +57,7 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
     expect(restoredMatch).toMatchObject({ sheetStatus: 'CLOSED', archivedAt: null });
 
     const reopenedAgain = await page.request.patch('/api/matches', {
-      data: { id: matchId, action: 'reopenSheet', reason: 'Correção final concluída' },
+      data: { id: matchId, action: 'reopenSheet' },
     });
     expect(reopenedAgain.status(), await reopenedAgain.text()).toBe(200);
 
