@@ -4,6 +4,7 @@ import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 import { canPerformClubAction, type Action } from '../../../../lib/club-permissions';
 import { canAccessSportsAdministration } from '../../../../lib/sports-admin-access';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 const denied = () => NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
 async function access(action: Action = 'VIEW') {
@@ -48,13 +49,33 @@ async function mutate(req: NextRequest, remove: boolean) {
     if (!scope.global && !['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(scope.role!)) return denied();
     const member = await prisma.clubMembership.findUnique({ where: { clubId_userId: { clubId: team.clubId, userId: targetId } }, include: { user: { select: { isActive: true } } } });
     if (!member || !member.isActive || !member.user.isActive || member.role !== 'COACH') return NextResponse.json({ error: 'Treinador não pertence ao clube' }, { status: 403 });
-    if (remove) await prisma.coachAssignment.deleteMany({ where: { teamId, userId: targetId } });
-    else await prisma.coachAssignment.upsert({ where: { teamId_userId: { teamId, userId: targetId } }, create: { teamId, userId: targetId }, update: {} });
+    await prisma.$transaction(async tx => {
+      const key = { teamId_userId: { teamId, userId: targetId } };
+      const previous = await tx.coachAssignment.findUnique({ where: key, select: { teamId: true, userId: true } });
+      if (remove) await tx.coachAssignment.deleteMany({ where: { teamId, userId: targetId } });
+      else if (!previous) await tx.coachAssignment.create({ data: { teamId, userId: targetId } });
+      if ((remove && previous) || (!remove && !previous)) await writeSportsAudit(tx, {
+        clubId: team.clubId, actorId: scope.userId!, entityType: 'COACH_ASSIGNMENT',
+        entityId: `${teamId}:${targetId}`, action: remove ? 'REMOVED' : 'ASSIGNED',
+        before: previous, after: remove ? null : { teamId, userId: targetId },
+        metadata: { kind: 'coach', teamId, targetId },
+      });
+    });
   } else {
     const athlete = await prisma.athlete.findUnique({ where: { id: targetId }, select: { clubId: true } });
     if (!athlete || athlete.clubId !== team.clubId) return NextResponse.json({ error: 'Atleta não pertence ao clube' }, { status: 403 });
-    if (remove) await prisma.teamMembership.deleteMany({ where: { teamId, athleteId: targetId } });
-    else await prisma.teamMembership.upsert({ where: { teamId_athleteId: { teamId, athleteId: targetId } }, create: { teamId, athleteId: targetId }, update: {} });
+    await prisma.$transaction(async tx => {
+      const key = { teamId_athleteId: { teamId, athleteId: targetId } };
+      const previous = await tx.teamMembership.findUnique({ where: key, select: { teamId: true, athleteId: true } });
+      if (remove) await tx.teamMembership.deleteMany({ where: { teamId, athleteId: targetId } });
+      else if (!previous) await tx.teamMembership.create({ data: { teamId, athleteId: targetId } });
+      if ((remove && previous) || (!remove && !previous)) await writeSportsAudit(tx, {
+        clubId: team.clubId, actorId: scope.userId!, entityType: 'TEAM_MEMBERSHIP',
+        entityId: `${teamId}:${targetId}`, action: remove ? 'REMOVED' : 'ASSIGNED',
+        before: previous, after: remove ? null : { teamId, athleteId: targetId },
+        metadata: { kind: 'athlete', teamId, targetId },
+      });
+    });
   }
   return NextResponse.json({ ok: true });
 }
