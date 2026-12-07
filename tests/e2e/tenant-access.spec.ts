@@ -146,16 +146,25 @@ test('v1.0 role matrix: non-global staff are restricted to their club and role c
       await page.goto('/__test__/session?role=' + item.role + '&club=A');
 
       const teamsResponse = await page.request.get('/api/admin/teams');
-      expect(teamsResponse.status(), item.role + ' teams').toBe(200);
-      const teams = await teamsResponse.json();
-      expect(teams.teams.some((team: { id: string }) => team.id === 'team-a')).toBe(true);
-      expect(teams.teams.some((team: { id: string }) => team.id === 'team-b')).toBe(false);
-
       const athletesResponse = await page.request.get('/api/admin/athletes');
-      expect(athletesResponse.status(), item.role + ' athletes').toBe(200);
-      const athletes = await athletesResponse.json();
-      expect(athletes.athletes.some((athlete: { id: string }) => athlete.id === 'athlete-a')).toBe(true);
-      expect(athletes.athletes.some((athlete: { id: string }) => athlete.id === 'athlete-b')).toBe(false);
+
+      // The dashboard-tenant fixture deliberately denies these two areas to
+      // ADMINISTRATIVE through ClubPermission overrides. Verify the deny is
+      // enforced instead of expecting the role baseline to bypass the override.
+      if (item.role === 'ADMINISTRATIVE') {
+        expect(teamsResponse.status(), item.role + ' teams override').toBe(403);
+        expect(athletesResponse.status(), item.role + ' athletes override').toBe(403);
+      } else {
+        expect(teamsResponse.status(), item.role + ' teams').toBe(200);
+        const teams = await teamsResponse.json();
+        expect(teams.teams.some((team: { id: string }) => team.id === 'team-a')).toBe(true);
+        expect(teams.teams.some((team: { id: string }) => team.id === 'team-b')).toBe(false);
+
+        expect(athletesResponse.status(), item.role + ' athletes').toBe(200);
+        const athletes = await athletesResponse.json();
+        expect(athletes.athletes.some((athlete: { id: string }) => athlete.id === 'athlete-a')).toBe(true);
+        expect(athletes.athletes.some((athlete: { id: string }) => athlete.id === 'athlete-b')).toBe(false);
+      }
 
       expect((await page.request.get('/api/admin/planning?teamId=team-a')).status()).toBe(200);
       expect([403, 404]).toContain((await page.request.get('/api/admin/planning?teamId=team-b')).status());
