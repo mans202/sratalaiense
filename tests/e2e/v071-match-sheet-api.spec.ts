@@ -90,6 +90,12 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
     const archivedPayload = await archivedList.json();
     expect(archivedPayload.matches.some((match: { id: string }) => match.id === matchId)).toBe(false);
     expect(archivedPayload.archivedMatches.some((match: { id: string }) => match.id === matchId)).toBe(true);
+    const archivedStats = await page.request.get('/api/match-stats?teamId=team-a');
+    expect(archivedStats.status(), await archivedStats.text()).toBe(200);
+    expect((await archivedStats.json()).results.some((match: { id: string }) => match.id === matchId)).toBe(false);
+    const archivedAthleteHistory = await page.request.get('/api/athlete-history?athleteId=athlete-a');
+    expect(archivedAthleteHistory.status(), await archivedAthleteHistory.text()).toBe(200);
+    expect((await archivedAthleteHistory.json()).matchStats.some((row: { match: { id: string } }) => row.match.id === matchId)).toBe(false);
 
     const restored = await page.request.patch('/api/matches', {
       data: { id: matchId, action: 'restore' },
