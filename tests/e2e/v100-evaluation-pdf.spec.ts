@@ -56,5 +56,5 @@ test('Chromium generates an intact A4 evaluation PDF with the correct club and a
   expect(pdf.byteLength).toBeGreaterThan(5_000);
   const pdfStructure = pdf.toString('latin1');
   expect(pdfStructure).toContain('%%EOF');
-  expect((pdfStructure.match(/\\/Type\\s*\\/Page\\b/g) || []).length).toBeGreaterThan(0);
+  expect((pdfStructure.match(/\/Type\s*\/Page\b/g) || []).length).toBeGreaterThan(0);
 });
