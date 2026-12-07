@@ -85,7 +85,7 @@ test('guardian cannot access another club financial records or evaluations',asyn
 
 test('administrative sees only members of the authorized active club',async({page})=>{
   await page.goto('/__test__/session?role=ADMINISTRATIVE');
-  const response=await page.request.get('/api/admin/users');
+  const response=await page.request.get('/api/admin/users?page=1&pageSize=100');
   expect(response.status()).toBe(200);
   const payload=await response.json();
   expect(payload.users.some((u:{id:string})=>u.id==='test-administrative')).toBe(true);

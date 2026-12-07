@@ -154,16 +154,24 @@ async function main() {
     await db.prisma.financeCharge.create({ data: { id: "tenant-charge-b", clubId: clubB, athleteId: "athlete-b", description: "Synthetic B only", amountCents: 500, dueAt: new Date("2026-10-28T12:00:00Z"), status: "OPEN" } });
     await db.prisma.financePayment.create({ data: { id: "tenant-payment-b", clubId: clubB, chargeId: "tenant-charge-b", amountCents: 200, method: "BANK_TRANSFER", paidAt: new Date(), validationStatus: "PENDING", recordedById: "test-admin", submittedById: "test-b-guardian" } });
   }
-  if (process.env.SRA_EVALUATION_PDF_E2E === "true") {
-    const logoSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" rx="12" fill="#08743b"/><path d="M48 12 78 30v36L48 84 18 66V30z" fill="#fff"/><text x="48" y="56" text-anchor="middle" font-size="24" font-family="sans-serif" font-weight="700" fill="#08743b">NG</text></svg>';
-    const athleteSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="140" viewBox="0 0 120 140"><rect width="120" height="140" fill="#e7f2eb"/><circle cx="60" cy="43" r="25" fill="#c98d67"/><path d="M18 140c2-37 18-56 42-56s40 19 42 56" fill="#08743b"/><path d="M35 39c2-25 48-32 52 2-12-9-33-12-52-2" fill="#3d2c24"/></svg>';
-    await db.prisma.club.update({
-      where: { id: "sra-legacy-club" },
-      data: { logoUrl: "data:image/svg+xml;base64," + Buffer.from(logoSvg).toString("base64") },
+  if (process.env.SRA_USERS_PAGINATION_E2E === "true") {
+    const paginationUsers = Array.from({ length: 31 }, (_, index) => {
+      const suffix = String(index + 1).padStart(2, "0");
+      return {
+        id: "pagination-user-" + suffix,
+        email: "qa-pagination-" + suffix + "@example.invalid",
+        name: "QA Paginação " + suffix,
+        role: "GUARDIAN" as const,
+      };
     });
-    await db.prisma.athlete.update({
-      where: { id: "athlete-a" },
-      data: { photoDataUrl: "data:image/svg+xml;base64," + Buffer.from(athleteSvg).toString("base64") },
+    await db.prisma.user.createMany({ data: paginationUsers, skipDuplicates: true });
+    await db.prisma.clubMembership.createMany({
+      data: paginationUsers.map(user => ({
+        userId: user.id,
+        clubId: "sra-legacy-club",
+        role: "GUARDIAN" as const,
+      })),
+      skipDuplicates: true,
     });
   }
   if (process.env.SRA_EVALUATION_SCOPE_E2E === "true") {

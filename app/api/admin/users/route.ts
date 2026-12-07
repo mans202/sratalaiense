@@ -5,8 +5,9 @@ import { currentClubScope } from '../../../../lib/tenant-context';
 import { sendPasswordSetup } from '../../../../lib/password-reset';
 import { canAssignRole } from '../../../../lib/user-admin-policy';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
+import { parseServerPagination, serverPaginationMetadata } from '../../../../lib/server-pagination';
 const roles = ['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'] as const;
-export async function GET() {
+export async function GET(request: NextRequest) {
   const session=await sessionContext();
   if(!session)return NextResponse.json({error:'Acesso negado'},{status:403});
   const {user,impersonator}=session;
@@ -14,13 +15,45 @@ export async function GET() {
   const scope=globalAdmin?null:await currentClubScope(user.id);
   if(!globalAdmin&&(!scope||!await canPerformClubAction({userId:user.id,clubId:scope.clubId,role:scope.role,area:'USERS',action:'VIEW'})))
     return NextResponse.json({error:'Acesso negado'},{status:403});
+  const params=request.nextUrl.searchParams;
+  const requestedPagination=parseServerPagination(params);
+  const search=(params.get('q')||'').trim().slice(0,100);
+  const roleParam=params.get('role')||'';
+  const roleFilter=roles.includes(roleParam as typeof roles[number])?roleParam as typeof roles[number]:undefined;
+  const statusParam=params.get('status');
+  const statusFilter=statusParam==='active'?true:statusParam==='inactive'?false:undefined;
+  const baseWhere=scope?{clubMemberships:{some:{clubId:scope.clubId,isActive:true}}}:{};
+  const where={
+    ...baseWhere,
+    ...(roleFilter?{role:roleFilter}:{}),
+    ...(statusFilter===undefined?{}:{isActive:statusFilter}),
+    ...(search?{OR:[
+      {name:{contains:search,mode:'insensitive' as const}},
+      {email:{contains:search,mode:'insensitive' as const}},
+    ]}:{}),
+  };
+  const [total,totalUsers,coachCount,coordinatorCount,guardianCount,clubs]=await Promise.all([
+    prisma.user.count({where}),
+    prisma.user.count({where:baseWhere}),
+    prisma.user.count({where:{...baseWhere,role:'COACH'}}),
+    prisma.user.count({where:{...baseWhere,role:'COORDINATOR'}}),
+    prisma.user.count({where:{...baseWhere,role:'GUARDIAN'}}),
+    prisma.club.findMany({where:globalAdmin?{isActive:true}:{id:scope!.clubId,isActive:true},select:{id:true,name:true},orderBy:{name:'asc'}}),
+  ]);
+  const totalPages=Math.max(1,Math.ceil(total/requestedPagination.pageSize));
+  const page=Math.min(requestedPagination.page,totalPages);
   const users=await prisma.user.findMany({
-    where:scope?{clubMemberships:{some:{clubId:scope.clubId,isActive:true}}}:{},
+    where,
+    skip:(page-1)*requestedPagination.pageSize,
+    take:requestedPagination.pageSize,
     select:{id:true,email:true,name:true,role:true,isActive:true,createdAt:true,clubMemberships:{where:{isActive:true},select:{clubId:true,club:{select:{id:true,name:true}}}}},
-    orderBy:{createdAt:'desc'},
+    orderBy:[{createdAt:'desc'},{id:'asc'}],
   });
-  const clubs = await prisma.club.findMany({ where: globalAdmin ? {isActive:true} : {id:scope!.clubId,isActive:true}, select:{id:true,name:true},orderBy:{name:'asc'} });
-  return NextResponse.json({clubs,users,viewerRole:globalAdmin?'SUPER_ADMIN':scope!.role,viewerId:user.id});
+  return NextResponse.json({
+    clubs,users,viewerRole:globalAdmin?'SUPER_ADMIN':scope!.role,viewerId:user.id,
+    pagination:serverPaginationMetadata(page,requestedPagination.pageSize,total),
+    stats:{total:totalUsers,coaches:coachCount,coordinators:coordinatorCount,guardians:guardianCount},
+  });
 }
 export async function POST(request: NextRequest) {
   const session = await sessionContext();
