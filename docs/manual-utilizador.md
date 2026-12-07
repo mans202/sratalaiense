@@ -1,15 +1,15 @@
-# Manual de Utilizador — SRA
+# Manual de Utilizador — New Game
 
-**Plataforma:** SR Atalaiense (SRA)  
+**Plataforma:** New Game  
 **Versão do manual:** 1.0  
 **Data:** 11 de novembro de 2026  
-**Acesso à plataforma:** https://sratalaiense.vercel.app/
+**Acesso à plataforma:** https://www.newgameacademy.app/
 
 ---
 
 ## 1. Bem-vindo ao SRA
 
-O SRA é a plataforma de gestão desportiva do clube. Reúne, num único local, informação sobre atletas, equipas, épocas, planeamento e sessões de treino, jogos, avaliações, comunicação, documentação e gestão administrativa/financeira.
+A New Game é a plataforma de gestão desportiva do clube. Reúne, num único local, informação sobre atletas, equipas, épocas, planeamento e sessões de treino, jogos, avaliações, comunicação, documentação e gestão administrativa/financeira.
 
 Este manual foi escrito para utilização prática. Explica o que cada área serve, como executar as tarefas habituais e o que fazer quando algo não corre como esperado.
 
@@ -218,7 +218,7 @@ A sequência recomendada é: definir o macrociclo, organizar os mesociclos, estr
 6. Cria as sessões de treino dentro do microciclo adequado.
 7. Revê datas, objetivos e coerência entre os níveis antes de guardar.
 
-Os nomes exatos dos campos e as ações disponíveis dependem do estado do planeamento e das permissões atribuídas.
+Os nomes exatos dos campos e as ações disponíveis dependem do estado do planeamento e das permissões atribuídas. O treinador pode criar e editar ciclos e sessões nas equipas que lhe estão atribuídas. A eliminação de um ciclo só é possível quando não existem subciclos nem sessões de treino associados; a eliminação de uma sessão pode estar sujeita a regras de histórico e auditoria.
 
 ### 9.3 Calendário operacional — área Treinos
 
@@ -267,6 +267,26 @@ Confirma sempre a data, equipa e adversário antes de introduzir ou corrigir dad
 Quando a gestão estiver disponível para o teu perfil, podes consultar ou registar clubes adversários, incluindo o respetivo nome e logótipo. Mantém os nomes consistentes para evitar duplicados.
 
 A remoção de um clube adversário pode afetar referências em jogos existentes. Se o sistema indicar que há relações, lê o impacto antes de confirmar. Não apagues informação histórica para corrigir apenas o nome de um adversário.
+
+### 11.3 Gerir a ficha de jogo
+
+Ao abrir um jogo, confirma primeiro a competição, jornada, equipa, adversário, data e recinto. A área de trabalho organiza a informação em separadores:
+
+- **Detalhes:** dados gerais do jogo e estado.
+- **Convocatória e registos:** atletas convocados, titulares/suplentes, participação, minutos, golos, autogolos, assistências e observações.
+- **Relatório pós-jogo:** disponível para jogos concluídos e perfis autorizados.
+- **Estatísticas da época:** indicadores coletivos e individuais.
+
+Na convocatória, utiliza a pesquisa por nome ou número e os filtros disponíveis para localizar rapidamente atletas. Guarda cada registo e confirma a mensagem de resultado.
+
+### 11.4 Fechar, reabrir e arquivar jogos
+
+- **Fechar ficha:** termina a edição da ficha. Os dados passam a integrar as estatísticas quando o jogo está concluído e a ficha fechada.
+- **Reabrir ficha:** permite corrigir dados; enquanto estiver aberta, o jogo deixa de contar nas estatísticas.
+- **Eliminar jogo:** arquiva o jogo de forma recuperável, preservando o histórico.
+- **Recuperar jogo:** repõe o jogo no calendário; se a ficha continuar fechada e o jogo concluído, volta a integrar as estatísticas.
+
+O treinador pode executar estas operações apenas nas equipas que lhe estão atribuídas. O motivo/nota de auditoria é opcional quando o campo é apresentado. Não elimines informação para corrigir resultados: reabre a ficha, corrige e fecha novamente.
 
 ## 12. Avaliações e histórico dos atletas
 
@@ -406,7 +426,7 @@ Antes de qualquer eliminação:
 
 Alguns registos podem estar bloqueados por terem histórico, sessões, equipas ou relações que não devem ser apagadas automaticamente. Não tentes contornar esses bloqueios. Solicita apoio à administração.
 
-A eliminação segura para SUPER_ADMIN está a ser introduzida por fases. A disponibilidade do fluxo central e dos tipos de registo suportados depende da versão instalada. Não assumas que todos os módulos permitem eliminação.
+A eliminação depende sempre do tipo de registo, do perfil e das relações existentes. Algumas operações são bloqueadas quando há dependências ou histórico. Não assumas que todos os módulos permitem eliminação nem tentes contornar os bloqueios; utiliza apenas as ações apresentadas pela versão instalada.
 
 ## 18. Privacidade e boas práticas
 
