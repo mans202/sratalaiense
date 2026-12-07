@@ -28,7 +28,11 @@ test('coaches can manage training and planning lifecycle actions without club ad
 
 test('match statistics only include completed, closed, non-archived match sheets', () => {
   const source = readFileSync('app/api/match-stats/route.ts', 'utf8');
+  const athleteHistory = readFileSync('app/api/athlete-history/route.ts', 'utf8');
+  const trainingSummary = readFileSync('app/api/athletes/[id]/training-summary/route.ts', 'utf8');
   assert.match(source, /status:'COMPLETED',sheetStatus:'CLOSED',archivedAt:null/);
+  assert.match(athleteHistory, /sheetStatus: 'CLOSED',[\s\S]*archivedAt: null/);
+  assert.match(trainingSummary, /sheetStatus: 'CLOSED', archivedAt: null/);
 });
 
 test('coach planning and training screens expose the existing create, edit and delete workflows', () => {
