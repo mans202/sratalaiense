@@ -25,7 +25,11 @@ export async function PATCH(req:NextRequest){
   if(scope&&await prisma.clubMembership.count({where:{clubId:scope.clubId,userId:target.id,isActive:true}})===0)return NextResponse.json({error:'Utilizador não encontrado'},{status:404});
   if(scope&&await prisma.clubMembership.count({where:{userId:target.id,isActive:true}})>1)return NextResponse.json({error:'Conta partilhada entre clubes; gestão global necessária'},{status:409});
   if(target.id===admin.id)return NextResponse.json({error:'Não podes alterar o teu próprio acesso'},{status:403});
-  const user=await prisma.user.update({where:{id:b.id},data:{isActive:b.isActive},select:{id:true,isActive:true}});
+  const user=await prisma.$transaction(async tx=>{
+   const updated=await tx.user.update({where:{id:b.id},data:{isActive:b.isActive},select:{id:true,isActive:true}});
+   await writeSportsAudit(tx,{clubId:scope?.clubId??null,actorId:admin.id,entityType:'USER',entityId:b.id,action:b.isActive?'REACTIVATED':'DEACTIVATED',before:{role:target.role,isActive:target.isActive},after:{role:target.role,isActive:updated.isActive},metadata:{scope:globalAdmin?'global':'club'}});
+   return updated;
+  });
   return NextResponse.json({user});
  }
  const old=await prisma.athlete.findFirst({where:{id:b.id,...(scope?{clubId:scope.clubId}:{})},select:{id:true,name:true,isActive:true,clubId:true,memberships:{select:{teamId:true,team:{select:{id:true,clubId:true,coaches:{select:{userId:true}}}}}}}});

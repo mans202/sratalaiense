@@ -5,6 +5,7 @@ import { sessionContext } from '../../../../../lib/session';
 import { currentClubScope } from '../../../../../lib/tenant-context';
 import { canAssignRole, canManageUser, mayChangeOwnAccess, mayManageProtectedGlobalAdmin } from '../../../../../lib/user-admin-policy';
 import { canPerformClubAction } from '../../../../../lib/club-permissions';
+import { writeSportsAudit } from '../../../../../lib/sports-audit';
 
 const roles: Role[] = ['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH', 'GUARDIAN'];
 const select = { id: true, name: true, email: true, role: true, isActive: true } as const;
@@ -73,7 +74,14 @@ export async function PATCH(request: NextRequest, { params }: Params) {
         await tx.clubMembership.updateMany({where:{userId:id,isActive:true,clubId:{not:requestedClubId}},data:{isActive:false}});
         await tx.clubMembership.upsert({where:{clubId_userId:{clubId:requestedClubId,userId:id}},create:{clubId:requestedClubId,userId:id,role:changes.role ?? target.role,isActive:true},update:{role:changes.role ?? target.role,isActive:true}});
       }
-      return tx.user.update({ where: { id }, data: changes, select });
+      const updated = await tx.user.update({ where: { id }, data: changes, select });
+      await writeSportsAudit(tx, {
+        clubId: scope?.clubId ?? null, actorId: actor.id, entityType: 'USER', entityId: id,
+        action: 'UPDATED', before: { role: target.role, isActive: target.isActive },
+        after: { role: updated.role, isActive: updated.isActive },
+        metadata: { changedFields: keys, clubAssociationChanged: typeof requestedClubId === 'string' },
+      });
+      return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (!user) return NextResponse.json({ error: 'Utilizador não encontrado' }, { status: 404 });
     return NextResponse.json({ user });

@@ -99,7 +99,7 @@ test('administrative team visibility follows baseline and explicit club override
   assert.equal(effectivePermission('ADMINISTRATIVE', 'TEAMS', 'VIEW', false), false);
   // An explicit allow preserves the baseline permission.
   assert.equal(effectivePermission('ADMINISTRATIVE', 'TEAMS', 'VIEW', true), true);
-  // Administrative access does not imply team deletion or global access.
+  // Team deletion is a separate permission checked by the API; the current baseline grants it.
   assert.equal(defaultPermission('ADMINISTRATIVE', 'TEAMS', 'DELETE'), true);
   assert.equal(defaultPermission('ADMINISTRATIVE', 'CLUB_SETTINGS', 'UPDATE'), false);
 });
