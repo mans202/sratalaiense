@@ -20,24 +20,25 @@ test('only an open, non-archived match sheet is writable', () => {
   assert.equal(isMatchSheetWritable('OPEN', new Date()), false);
 });
 
-test('reopen and archive actions are limited to authorized management roles', () => {
-  for (const role of ['SUPER_ADMIN', 'CLUB_MANAGER', 'ADMIN', 'COORDINATOR']) {
+test('reopen and archive actions include coaches while preserving other role boundaries', () => {
+  for (const role of ['SUPER_ADMIN', 'CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'COACH']) {
     assert.equal(canReopenMatchSheet(role), true);
     assert.equal(canManageMatchArchive(role), true);
   }
-  for (const role of ['COACH', 'ADMINISTRATIVE', 'GUARDIAN', 'UNKNOWN']) {
+  for (const role of ['ADMINISTRATIVE', 'GUARDIAN', 'UNKNOWN']) {
     assert.equal(canReopenMatchSheet(role), false);
     assert.equal(canManageMatchArchive(role), false);
   }
 });
 
-test('lifecycle transitions require a reason and enforce state', () => {
+test('lifecycle transitions do not require a reason and enforce state', () => {
   const base = { sheetStatus: 'OPEN', archivedAt: null, role: 'COORDINATOR', reason: 'Fecho validado' };
   assert.equal(validateMatchLifecycleAction({ ...base, action: 'closeSheet' }), null);
-  assert.match(validateMatchLifecycleAction({ ...base, action: 'closeSheet', reason: '' }) ?? '', /motivo/);
+  assert.equal(validateMatchLifecycleAction({ ...base, action: 'closeSheet', reason: '' }), null);
   assert.match(validateMatchLifecycleAction({ ...base, action: 'reopenSheet' }) ?? '', /já está aberta/);
   assert.equal(validateMatchLifecycleAction({ ...base, action: 'reopenSheet', sheetStatus: 'CLOSED' }), null);
-  assert.match(validateMatchLifecycleAction({ ...base, action: 'reopenSheet', role: 'COACH', sheetStatus: 'CLOSED' }) ?? '', /permissão/);
+  assert.equal(validateMatchLifecycleAction({ ...base, action: 'reopenSheet', role: 'COACH', sheetStatus: 'CLOSED' }), null);
+  assert.equal(validateMatchLifecycleAction({ ...base, action: 'archive', role: 'COACH' }), null);
   assert.equal(validateMatchLifecycleAction({ ...base, action: 'archive' }), null);
   assert.equal(validateMatchLifecycleAction({ ...base, action: 'restore', archivedAt: new Date() }), null);
 });
@@ -58,6 +59,7 @@ test('matches API and database enforce the closed-sheet boundary', () => {
   assert.match(migration, /MatchPlayerStat_lifecycle_guard/);
   assert.match(migration, /FOR UPDATE/);
   assert.match(page, /Ficha fechada/);
+  assert.doesNotMatch(page, /Motivo da operação \(obrigatório\)/);
   assert.doesNotMatch(page, /<option value="POSTPONED">Adiado<\/option>/);
   assert.doesNotMatch(page, /<option value="CANCELLED">Cancelado<\/option>/);
   assert.match(history, /MATCH_LIFECYCLE/);
