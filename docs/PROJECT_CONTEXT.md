@@ -122,13 +122,13 @@ No fim de cada release atualizar `RELEASE_STATUS.md` e roadmap com PR, commit, C
 ### v1.0 — missão de fecho em execução (7 de dezembro de 2026)
 - Plano de execução: Issue #252 e `docs/plans/v100/plan.md`.
 - Produção confirmada: v0.74, SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`, deployment Vercel `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY` READY.
-- `main` após PR #254: `90d797ac6fde3e2aeb94cb1d01a80851e384caf1`.
+- `main` após PR #255: `d2be6586b4afd75e36e56843737fd16dfcca81ec`.
 - PR #253 integrada: testes do contrato de permissões de ADMINISTRATIVE, sem alteração funcional.
 - PR #254 integrada: audit trail transacional para eliminação de atletas, associações de equipas e alterações de utilizadores; CI #47942095617 SUCCESS.
-- PR #255 em validação: geração e integridade de PDFs de avaliação via Chromium; CI #47944000882 em execução no momento desta atualização.
+- PR #255 integrada: geração e integridade de PDFs de avaliação via Chromium; CI #47944000882 SUCCESS.
 - Backup diário #47831920608 SUCCESS em 7 de dezembro: exportação read-only, cifragem AES-256 e restauro isolado verificado.
 - Domínios oficiais preservados e verificados: `newgameacademy.app` redireciona HTTP 308 para `www.newgameacademy.app`; o domínio www está associado ao projeto Vercel.
 - Sem alterações ao schema ou migrações nesta fase; produção contém dados reais e não é usada para testes.
-- Pendentes técnicos: fechar a validação de PDF, concluir a matriz sistemática de permissões/IDOR, implementar paginação server-side nas listas grandes, rever performance técnica e consolidar documentação/runbooks.
+- PR #261 em validação: paginação server-side da gestão de utilizadores. Pendentes técnicos: concluir a matriz sistemática de permissões/IDOR, paginação server-side das restantes listas grandes e rever performance técnica.
 - Pendentes humanos: WCAG 2.2 AA manual, leitor de ecrã, contraste/foco/zoom, Core Web Vitals com dados reais, Turnstile nos domínios oficiais e inspeção visual de PDFs em dispositivos reais.
 - A v1.0 não está concluída nem publicada. A produção continua na v0.74 até os gates técnicos e a publicação coordenada serem concluídos.

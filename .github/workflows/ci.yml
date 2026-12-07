@@ -107,12 +107,13 @@ jobs:
           SRA_MULTICLUB_ENABLED: "true"
           SRA_DASHBOARD_TENANT_E2E: "true"
           SRA_EVALUATION_SCOPE_E2E: "true"
+          SRA_USERS_PAGINATION_E2E: "true"
         run: >-
           npx playwright test
+          tests/e2e/v100-user-pagination.spec.ts
           tests/e2e/v055-athletes.spec.ts
           tests/e2e/v032-tenant-http.spec.ts
           tests/e2e/tenant-access.spec.ts
-          --project=desktop --workers=1
         timeout-minutes: 12
       - name: Run v0.65 role boundary API regression once on desktop
         env:
