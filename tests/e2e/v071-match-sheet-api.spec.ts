@@ -40,6 +40,9 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
     const openStatsPayload = await openStats.json();
     expect(openStatsPayload.results.some((match: { id: string }) => match.id === matchId)).toBe(false);
     expect(openStatsPayload.stats.find((athlete: { id: string }) => athlete.id === 'athlete-a')?.games ?? 0).toBe(0);
+    const openAthleteHistory = await page.request.get('/api/athlete-history?athleteId=athlete-a');
+    expect(openAthleteHistory.status(), await openAthleteHistory.text()).toBe(200);
+    expect((await openAthleteHistory.json()).matchStats.some((row: { match: { id: string } }) => row.match.id === matchId)).toBe(false);
 
     const closed = await page.request.patch('/api/matches', {
       data: { id: matchId, action: 'closeSheet' },
@@ -51,6 +54,9 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
     const closedStatsPayload = await closedStats.json();
     expect(closedStatsPayload.results.some((match: { id: string }) => match.id === matchId)).toBe(true);
     expect(closedStatsPayload.stats.find((athlete: { id: string }) => athlete.id === 'athlete-a')?.games).toBe(1);
+    const closedAthleteHistory = await page.request.get('/api/athlete-history?athleteId=athlete-a');
+    expect(closedAthleteHistory.status(), await closedAthleteHistory.text()).toBe(200);
+    expect((await closedAthleteHistory.json()).matchStats.some((row: { match: { id: string } }) => row.match.id === matchId)).toBe(true);
 
     const blockedWrites = [
       { id: matchId, opponent: 'Alteração ao adversário', teamId: 'team-a', kickoff: '2026-12-15T15:00:00.000Z', status: 'SCHEDULED', isHome: true },
@@ -71,6 +77,9 @@ test.describe('v0.71 — autorização e bloqueio real das APIs de jogos', () =>
     const reopenedStats = await page.request.get('/api/match-stats?teamId=team-a');
     expect(reopenedStats.status(), await reopenedStats.text()).toBe(200);
     expect((await reopenedStats.json()).results.some((match: { id: string }) => match.id === matchId)).toBe(false);
+    const reopenedAthleteHistory = await page.request.get('/api/athlete-history?athleteId=athlete-a');
+    expect(reopenedAthleteHistory.status(), await reopenedAthleteHistory.text()).toBe(200);
+    expect((await reopenedAthleteHistory.json()).matchStats.some((row: { match: { id: string } }) => row.match.id === matchId)).toBe(false);
 
     const coachArchive = await page.request.patch('/api/matches', {
       data: { id: matchId, action: 'archive' },
