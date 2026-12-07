@@ -2,12 +2,12 @@
 
 **Plataforma:** New Game  
 **Versão do manual:** 1.0  
-**Data:** 11 de novembro de 2026  
+**Data:** 7 de dezembro de 2026  
 **Acesso à plataforma:** https://www.newgameacademy.app/
 
 ---
 
-## 1. Bem-vindo ao SRA
+## 1. Bem-vindo à New Game
 
 A New Game é a plataforma de gestão desportiva do clube. Reúne, num único local, informação sobre atletas, equipas, épocas, planeamento e sessões de treino, jogos, avaliações, comunicação, documentação e gestão administrativa/financeira.
 
@@ -220,9 +220,9 @@ A sequência recomendada é: definir o macrociclo, organizar os mesociclos, estr
 
 Os nomes exatos dos campos e as ações disponíveis dependem do estado do planeamento e das permissões atribuídas. O treinador pode criar e editar ciclos e sessões nas equipas que lhe estão atribuídas. A eliminação de um ciclo só é possível quando não existem subciclos nem sessões de treino associados; a eliminação de uma sessão pode estar sujeita a regras de histórico e auditoria.
 
-### 9.3 Calendário operacional — área Treinos
+### 9.3 Calendário operacional — Calendário desportivo (Treinos)
 
-A página **Treinos** permite acompanhar a execução das sessões planeadas.
+A página **Calendário desportivo** (rota `/treinos`) permite acompanhar a execução das sessões planeadas, consultar jogos e registar presenças e minutos.
 
 1. Abre **Calendário desportivo**.
 2. Consulta o calendário e localiza a sessão pela data/equipa.
@@ -250,11 +250,41 @@ Na área de coordenação desportiva podem existir registos de exercícios e eve
 
 A disponibilidade de ações depende do perfil e das permissões do clube.
 
-## 11. Jogos e clubes adversários
+## 11. Competições, recintos e jogos
+
+### 11.1 Registar competições, jornadas e recintos
+
+A área **Competições** organiza o calendário competitivo antes de criares ou associares jogos.
+
+**Criar uma competição**
+1. Abre **Competições** no menu.
+2. Escolhe **Criar competição**.
+3. Introduz o nome, época, escalão/categoria e tipo (por exemplo, liga, torneio ou taça).
+4. Seleciona o formato F11, F7 ou F5 e a duração por defeito, entre 1 e 150 minutos.
+5. Se souberes as datas, indica o início e o fim. Confirma que a data de início não é posterior à data de fim.
+6. Guarda a competição.
+
+**Gerir jornadas**
+1. Na competição ativa, seleciona **Adicionar jornada**.
+2. Escolhe o número da jornada e, se estiver definido, o respetivo horário de referência.
+3. Guarda. Cada jogo mantém a sua própria data e hora, mesmo quando pertence a uma jornada.
+4. Podes editar uma jornada ou eliminá-la quando não tenha jogos associados.
+5. Uma competição com jogos associados deve ser arquivada, não eliminada.
+
+**Registar recintos**
+1. Na secção **Recintos**, seleciona o clube responsável.
+2. Indica, quando aplicável, o clube adversário.
+3. Introduz o nome do recinto e a morada completa.
+4. Podes marcar um recinto como predefinido para um adversário e acrescentar notas/instruções.
+5. Confirma a pré-visualização do mapa e guarda.
+6. A ligação de navegação abre o Google Maps; não é necessário introduzir coordenadas manualmente.
+
+As opções de criar, editar, arquivar e eliminar dependem das permissões do teu perfil e do clube. Um recinto ou competição com jogos associados pode ficar protegido contra eliminação.
+
 
 A área **Jogos** centraliza a informação de jogos e adversários disponibilizada à tua conta.
 
-### 11.1 Consultar jogos
+### 11.2 Consultar jogos
 
 1. Abre **Jogos**.
 2. Utiliza os filtros apresentados para localizar os jogos.
@@ -262,13 +292,13 @@ A área **Jogos** centraliza a informação de jogos e adversários disponibiliz
 
 Confirma sempre a data, equipa e adversário antes de introduzir ou corrigir dados.
 
-### 11.2 Clubes adversários
+### 11.3 Clubes adversários
 
 Quando a gestão estiver disponível para o teu perfil, podes consultar ou registar clubes adversários, incluindo o respetivo nome e logótipo. Mantém os nomes consistentes para evitar duplicados.
 
 A remoção de um clube adversário pode afetar referências em jogos existentes. Se o sistema indicar que há relações, lê o impacto antes de confirmar. Não apagues informação histórica para corrigir apenas o nome de um adversário.
 
-### 11.3 Gerir a ficha de jogo
+### 11.4 Gerir a ficha de jogo
 
 Ao abrir um jogo, confirma primeiro a competição, jornada, equipa, adversário, data e recinto. A área de trabalho organiza a informação em separadores:
 
@@ -279,7 +309,7 @@ Ao abrir um jogo, confirma primeiro a competição, jornada, equipa, adversário
 
 Na convocatória, utiliza a pesquisa por nome ou número e os filtros disponíveis para localizar rapidamente atletas. Guarda cada registo e confirma a mensagem de resultado.
 
-### 11.4 Fechar, reabrir e arquivar jogos
+### 11.5 Fechar, reabrir e arquivar jogos
 
 - **Fechar ficha:** termina a edição da ficha. Os dados passam a integrar as estatísticas quando o jogo está concluído e a ficha fechada.
 - **Reabrir ficha:** permite corrigir dados; enquanto estiver aberta, o jogo deixa de contar nas estatísticas.
