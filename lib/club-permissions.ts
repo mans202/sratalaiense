@@ -49,7 +49,7 @@ export function effectivePermission(role: MemberRole, area: Area, action: Action
   const baseline = defaultPermission(role, area, action);
   // Coach sports permissions are role defaults and remain available on assigned teams;
   // club-level overrides must not remove the autonomy required for match, training and planning work.
-  if (role === 'COACH' && ['PLANNING','TRAINING'].includes(area)) return baseline;
+  if (role === 'COACH' && ['PLANNING','TRAINING','MATCHES'].includes(area)) return baseline;
   // Club configuration may restrict Guardian defaults, but must never elevate this family-only role.
   if (role === 'GUARDIAN' && !baseline) return false;
   return override ?? baseline;
