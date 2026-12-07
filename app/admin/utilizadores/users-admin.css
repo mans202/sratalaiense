@@ -22,3 +22,8 @@
 .users-pagination button{min-height:36px;border:1px solid #cfe0d4;border-radius:8px;padding:6px 12px;background:#f7fbf8;color:#175b3a;font:inherit;font-weight:700}
 .users-pagination button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:600px){.users-pagination{justify-content:space-between}.users-pagination span{width:100%;order:3;text-align:right}}
+
+/* Three server-side filters: search grows while role and status stay compact. */
+.users-filters{grid-template-columns:minmax(0,1fr) 180px 150px}
+@media(max-width:900px){.users-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.users-filters{grid-template-columns:1fr}}
