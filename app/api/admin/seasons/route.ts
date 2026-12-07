@@ -6,18 +6,19 @@ import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { isValidSportsSeason } from '../../../../lib/sports-season';
 import { canPerformClubAction, type Action } from '../../../../lib/club-permissions';
 import { canAccessSportsAdministration } from '../../../../lib/sports-admin-access';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 async function scopeForSeasons(action: Action = 'VIEW') {
   const session = await sessionContext();
   if (!session || session.impersonator || !session.user.isActive || !canAccessSportsAdministration(session.user.role)) return null;
-  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null as string | null, canWrite: true };
+  if (session.user.role === 'SUPER_ADMIN') return { global: true, clubId: null as string | null, canWrite: true, userId: session.user.id };
   const club = await currentClubScope(session.user.id);
   if (!club) return null;
   if (!await canPerformClubAction({userId:session.user.id,clubId:club.clubId,role:club.role,area:'TEAMS',action})) return null;
   const canWrite = action === 'VIEW'
     ? await canPerformClubAction({userId:session.user.id,clubId:club.clubId,role:club.role,area:'TEAMS',action:'MANAGE'})
     : true;
-  return { global: false, clubId: club.clubId as string | null, canWrite };
+  return { global: false, clubId: club.clubId as string | null, canWrite, userId: session.user.id };
 }
 
 export async function GET() {
@@ -76,11 +77,39 @@ export async function DELETE(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const id = typeof body?.id === 'string' ? body.id : '';
   if (!id) return NextResponse.json({ error: 'Época obrigatória' }, { status: 400 });
-  const season = await prisma.sportsSeason.findUnique({ where: { id }, select: { clubId: true, isActive: true } });
-  if (!season || (!scope.global && season.clubId !== scope.clubId)) return NextResponse.json({ error: 'Época não encontrada' }, { status: 404 });
-  if (season.isActive) return NextResponse.json({ error: 'Desativa a época antes de a eliminar' }, { status: 409 });
-  const used = await prisma.team.count({ where: { OR: [{ sportsSeasonId: id }, { clubId: season.clubId, season: (await prisma.sportsSeason.findUniqueOrThrow({ where: { id }, select: { label: true } })).label }] } });
-  if (used) return NextResponse.json({ error: 'Época com equipas ou histórico associado; não pode ser eliminada' }, { status: 409 });
-  await prisma.sportsSeason.delete({ where: { id } });
-  return NextResponse.json({ ok: true });
+
+  try {
+    const outcome = await prisma.$transaction(async tx => {
+      const season = await tx.sportsSeason.findFirst({
+        where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) },
+        select: { id: true, clubId: true, label: true, isActive: true },
+      });
+      if (!season) return { status: 'NOT_FOUND' as const };
+      if (season.isActive) return { status: 'ACTIVE' as const };
+      const [linkedTeams, legacyTeams] = await Promise.all([
+        tx.team.count({ where: { sportsSeasonId: id } }),
+        tx.team.count({ where: { clubId: season.clubId, season: season.label } }),
+      ]);
+      const dependencies = { linkedTeams, legacyTeams };
+      if (linkedTeams || legacyTeams) return { status: 'IN_USE' as const, dependencies };
+      await tx.sportsSeason.delete({ where: { id } });
+      await writeSportsAudit(tx, {
+        clubId: season.clubId,
+        actorId: scope.userId,
+        entityType: 'SPORTS_SEASON',
+        entityId: id,
+        action: 'DELETED',
+        before: season,
+        metadata: { dependencies },
+      });
+      return { status: 'DELETED' as const };
+    }, { isolationLevel: 'Serializable' });
+
+    if (outcome.status === 'NOT_FOUND') return NextResponse.json({ error: 'Época não encontrada' }, { status: 404 });
+    if (outcome.status === 'ACTIVE') return NextResponse.json({ error: 'Desativa a época antes de a eliminar' }, { status: 409 });
+    if (outcome.status === 'IN_USE') return NextResponse.json({ error: 'Época com equipas ou histórico associado; não pode ser eliminada', dependencies: outcome.dependencies }, { status: 409 });
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: 'A época foi alterada em simultâneo ou existem registos associados. Atualiza a página e tenta novamente.' }, { status: 409 });
+  }
 }
