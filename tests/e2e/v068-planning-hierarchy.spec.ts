@@ -46,10 +46,10 @@ test.describe('v0.68 — hierarquia do planeamento desportivo', () => {
 
     const emptyMicro = meso.locator('.planning-cycle--micro').filter({ hasText: 'Semana 2' });
     await expect(emptyMicro).toContainText('0 treinos associados');
-    await expect(macro.getByRole('button', { name: 'Eliminar ciclo' })).toBeDisabled();
-    await expect(meso.getByRole('button', { name: 'Eliminar ciclo' })).toBeDisabled();
-    await expect(micro.getByRole('button', { name: 'Eliminar ciclo' })).toBeDisabled();
-    await expect(emptyMicro.getByRole('button', { name: 'Eliminar ciclo' })).toBeEnabled();
+    await expect(macro.getByRole('button', { name: 'Eliminar ciclo' }).first()).toBeDisabled();
+    await expect(meso.getByRole('button', { name: 'Eliminar ciclo' }).first()).toBeDisabled();
+    await expect(micro.getByRole('button', { name: 'Eliminar ciclo' }).first()).toBeDisabled();
+    await expect(emptyMicro.getByRole('button', { name: 'Eliminar ciclo' }).first()).toBeEnabled();
   });
 
   test('a hierarquia e os cartões de microciclo permanecem utilizáveis em mobile', async ({ page }, info) => {
