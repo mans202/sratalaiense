@@ -41,9 +41,9 @@ test.describe('v0.74 — autonomia do treinador no planeamento', () => {
     const macro = page.locator('.planning-macro-node').filter({ hasText: 'Época 2026/2027' });
     const meso = page.locator('.planning-meso-node').filter({ hasText: 'Preparação' });
     const micro = page.locator('.planning-cycle--micro').filter({ hasText: 'Semana sem treinos' });
-    await expect(macro.getByRole('button', { name: 'Eliminar ciclo' })).toBeDisabled();
-    await expect(meso.getByRole('button', { name: 'Eliminar ciclo' })).toBeDisabled();
-    await expect(micro.getByRole('button', { name: 'Eliminar ciclo' })).toBeEnabled();
+    await expect(macro.getByRole('button', { name: 'Eliminar ciclo' }).first()).toBeDisabled();
+    await expect(meso.getByRole('button', { name: 'Eliminar ciclo' }).first()).toBeDisabled();
+    await expect(micro.getByRole('button', { name: 'Eliminar ciclo' }).first()).toBeEnabled();
 
     await micro.getByRole('button', { name: 'Eliminar ciclo' }).click();
     await expect(page.locator('.planning-cycle--micro')).toHaveCount(0);
