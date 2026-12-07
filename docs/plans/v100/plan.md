@@ -107,7 +107,7 @@ A v1.0 permanece em desenvolvimento até todos os gates e findings P1/P2 estarem
 - P1 retenção documental corrigido e publicado pela PR #242; sem migração.
 - PR #243: cobertura axe WCAG 2.2 AA para cinco perfis (ADMIN, CLUB_MANAGER, COACH, GUARDIAN, ADMINISTRATIVE) nos projetos desktop, tablet e mobile.
 - PR #243: eliminações de época/ciclo tornadas atómicas com isolamento Serializable; audit trail append-only para TEAM, SPORTS_SEASON, PLANNING_CYCLE e TECHNICAL_CALENDAR_EVENT dentro da mesma transação.
-- Testes de integração para tipos de evento e rollback transacional adicionados. CI #47789076219 está a validar a revisão atual; não declarar aprovação antes do resultado final.
+- Testes de integração para tipos de evento e rollback transacional adicionados. CI #47789076219 SUCCESS na revisão funcional `d378105b0efc13fa0a2e744275a47857bf4d07d2`: unit, integration, TypeScript, build, regressões de autorização/tenant e E2E desktop/tablet/mobile, incluindo WCAG 2.2 AA automatizado. A revisão manual WCAG continua pendente.
 - Preview `dpl_6BoQUv1JNB7fHwbmAnrkKffM3Uo6` READY; sem migração Prisma ou alteração de schema.
 - Pendentes: matriz completa de permissões/IDOR, auditoria de PDFs/exportações, performance/Core Web Vitals, validação manual de UX/acessibilidade, manual New Game e runbooks.
 - A auditoria UX preliminar de 23-10-2026 é apenas backlog de hipóteses; revalidar contra o código atual antes de implementar cada item.

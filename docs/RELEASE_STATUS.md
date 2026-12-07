@@ -82,7 +82,7 @@ Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e plano
 - Relatório inicial: `docs/audits/v100-audit-2026-12-06.md`.
 - P1 retenção de documentos familiares corrigido: PR #242 merged; CI #47668864109 SUCCESS; commit `df078e04b2fc49198cbadc6296486e0d2b882694`.
 - Deployment production READY: `dpl_7R3nx4K3AwbDHtJxPjzb9z7jnjmb`, SHA exato; domínios preservados.
-- PR #243: https://github.com/mans202/sratalaiense/pull/243 — aberta, branch `feat/v100-accessibility-and-audit`; último commit funcional `d378105b0efc13fa0a2e744275a47857bf4d07d2`.
+- PR #243: https://github.com/mans202/sratalaiense/pull/243 — aberta, branch `feat/v100-accessibility-and-audit`; último commit funcional `d378105b0efc13fa0a2e744275a47857bf4d07d2`; documentação de estado atualizada no commit `b7ca7d9c8d8154a6a28ed36b9d84acb3007d1acb`.
 - WCAG 2.2 AA: teste axe cobre ADMIN, CLUB_MANAGER, COACH, GUARDIAN e ADMINISTRATIVE em desktop, tablet e mobile; execução E2E #47789076219 em curso no momento desta atualização.
 - Preview Vercel: `dpl_6BoQUv1JNB7fHwbmAnrkKffM3Uo6` READY, commit `d378105b0efc13fa0a2e744275a47857bf4d07d2`; smoke tests públicos: raiz/login 200 e APIs administrativas sem sessão 403.
 - Eliminações/audit trail: PR #243 inclui transações Serializable e registos append-only para TEAM, SPORTS_SEASON, PLANNING_CYCLE e TECHNICAL_CALENDAR_EVENT; testes de integração cobrem tipos de evento e rollback se o audit falhar. Sem alteração Prisma/schema ou migração.

@@ -123,7 +123,7 @@ No fim de cada release atualizar `RELEASE_STATUS.md` e roadmap com PR, commit, C
 - Plano: `docs/plans/v100/plan.md`.
 - Auditoria inicial: `docs/audits/v100-audit-2026-12-06.md`.
 - PR #243 em curso: `https://github.com/mans202/sratalaiense/pull/243`.
-- WCAG 2.2 AA: testes axe por cinco perfis e três viewports; CI #47789076219 em execução na atualização.
+- WCAG 2.2 AA: testes axe por cinco perfis e três viewports; CI #47789076219 SUCCESS: unit, integration, TypeScript, build, regressões de autorização/tenant e E2E desktop/tablet/mobile, incluindo WCAG 2.2 AA automatizado.
 - Eliminações: épocas e ciclos usam transações Serializable; equipas, épocas, ciclos e eventos do calendário técnico geram registos de auditoria na mesma transação.
 - Testes de integração confirmam os novos tipos de evento e rollback quando o registo de auditoria falha.
 - Sem alteração de schema ou migração nesta fase.
