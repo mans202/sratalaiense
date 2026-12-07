@@ -203,10 +203,6 @@ async function main() {
         goalsAgainst: 0,
       },
     });
-    await db.prisma.match.update({
-      where: { id: "match-unassigned-team" },
-      data: { sheetStatus: "CLOSED" },
-    });
     await db.prisma.matchPlayerStat.create({
       data: {
         matchId: "match-unassigned-team",
@@ -217,6 +213,10 @@ async function main() {
         goals: 2,
         assists: 0,
       },
+    });
+    await db.prisma.match.update({
+      where: { id: "match-unassigned-team" },
+      data: { sheetStatus: "CLOSED" },
     });
     await db.prisma.match.create({
       data: {
@@ -261,11 +261,11 @@ async function main() {
 
     await db.prisma.match.update({
       where: { id: "match-a" },
-      data: { status: "COMPLETED", sheetStatus: "CLOSED", goalsFor: 2, goalsAgainst: 1 },
+      data: { status: "COMPLETED", goalsFor: 2, goalsAgainst: 1 },
     });
     await db.prisma.match.update({
       where: { id: "match-b" },
-      data: { status: "COMPLETED", sheetStatus: "CLOSED", goalsFor: 9, goalsAgainst: 0 },
+      data: { status: "COMPLETED", goalsFor: 9, goalsAgainst: 0 },
     });
     await db.prisma.matchPlayerStat.createMany({
       data: [
@@ -273,6 +273,10 @@ async function main() {
         // Deliberate legacy mismatch: an athlete from club B has a stat on club A match.
         { matchId: "match-a", athleteId: "athlete-b", played: true, minutes: 80, goals: 9, assists: 9 },
       ],
+    });
+    await db.prisma.match.updateMany({
+      where: { id: { in: ["match-a", "match-b"] } },
+      data: { sheetStatus: "CLOSED" },
     });
 
     await db.prisma.evaluation.createMany({
