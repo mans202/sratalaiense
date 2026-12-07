@@ -31,6 +31,8 @@ Esta referência descreve os contratos e fronteiras de autorização mais releva
 | GET/POST/PATCH/DELETE | `/api/admin/athletes` | Listar e gerir atletas | Coach limitado às equipas atribuídas; guardian scope; eliminação bloqueada por dependências |
 | GET/POST/DELETE | `/api/admin/assignments` | Consultar e gerir associações | Valida clube, equipa, papel do treinador e clube do atleta; alterações auditadas |
 | GET/POST | `/api/admin/users` | Listar e criar utilizadores | Gestores locais limitados ao clube; SUPER_ADMIN pode selecionar clube |
+
+O GET de utilizadores aceita `page` (default 1), `pageSize` (default 25, máximo 100), `q` (nome/email), `role` e `status=active|inactive`. A resposta mantém `users` como array e acrescenta `pagination` (`page`, `pageSize`, `total`, `totalPages`, `hasPrevious`, `hasNext`) e `stats` agregadas ao âmbito autorizado.
 | PATCH | `/api/admin/users/:id` | Alterar dados/perfil/estado/associação | Protege conta global, impede auto-elevação e contas partilhadas; alterações auditadas |
 | PATCH | `/api/admin/access` | Ativar/desativar atleta ou encarregado | Verifica papel e âmbito; alterações de estado auditadas |
 
