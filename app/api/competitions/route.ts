@@ -136,14 +136,14 @@ export async function PATCH(req: NextRequest) {
     }
     if (body.action === 'updateRound') {
       const id = typeof body.id === 'string' ? body.id : '';
-      const old = await prisma.competitionRound.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, competitionId: true, clubId: true } });
+      const old = await prisma.competitionRound.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, competitionId: true, clubId: true, number: true, name: true, scheduledAt: true } });
       if (!old) return NextResponse.json({ error: 'Jornada não encontrada' }, { status: 404 });
       const number = Number(body.number);
       if (!Number.isInteger(number) || number < 1 || number > 100) return NextResponse.json({ error: 'Seleciona uma jornada entre 1 e 100.' }, { status: 400 });
       const scheduledAt = parseDate(body.scheduledAt);
       const round = await prisma.$transaction(async tx => {
         const updated = await tx.competitionRound.update({ where: { id }, data: { number, name: `Jornada ${number}`, scheduledAt } });
-        await writeSportsAudit(tx, { clubId: old.clubId, actorId: scope.userId, entityType: 'COMPETITION_ROUND', entityId: id, action: 'UPDATED', before: { competitionId: old.competitionId }, after: { competitionId: updated.competitionId, number: updated.number, name: updated.name, scheduledAt: updated.scheduledAt } });
+        await writeSportsAudit(tx, { clubId: old.clubId, actorId: scope.userId, entityType: 'COMPETITION_ROUND', entityId: id, action: 'UPDATED', before: { competitionId: old.competitionId, number: old.number, name: old.name, scheduledAt: old.scheduledAt }, after: { competitionId: updated.competitionId, number: updated.number, name: updated.name, scheduledAt: updated.scheduledAt } });
         return updated;
       });
       return NextResponse.json({ round });
@@ -205,6 +205,8 @@ export async function DELETE(req: NextRequest) {
     });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Não foi possível eliminar' }, { status: 400 });
+    const message = error instanceof Error ? error.message : 'Não foi possível eliminar';
+    const status = message === 'ROUND_NOT_FOUND' || message === 'COMPETITION_NOT_FOUND' ? 404 : message === 'ROUND_IN_USE' || message === 'COMPETITION_IN_USE' ? 409 : 400;
+    return NextResponse.json({ error: message }, { status });
   }
 }
