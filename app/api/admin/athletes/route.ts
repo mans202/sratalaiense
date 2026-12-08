@@ -175,6 +175,7 @@ export async function POST(req:NextRequest){
   const athlete=await prisma.$transaction(async tx=>{
    const created=await tx.athlete.create({data:{clubId:scope.clubId,name:p.fullName,fullName:p.fullName,displayName:p.displayName,birthDate:p.birthDate,licenseNumber:p.licenseNumber,biography:p.biography,jerseyNumber:p.jerseyNumber,photoDataUrl:p.photoDataUrl,guardians:{create:ids.map(userId=>({user:{connect:{id:userId}}}))}},include});
    if(teamId)await tx.teamMembership.create({data:{teamId,athleteId:created.id}});
+   await writeSportsAudit(tx,{clubId:created.clubId??scope.clubId??null,actorId:scope.userId!,entityType:'ATHLETE',entityId:created.id,action:'CREATED',after:{name:created.name,teamId:teamId||null,guardianCount:ids.length},metadata:{role:scope.role}});
    return created;
   });
   return NextResponse.json({athlete},{status:201});
@@ -205,7 +206,11 @@ export async function PATCH(req:NextRequest){
    ...(b?.photoDataUrl!==undefined?{photoDataUrl:p.photoDataUrl}:{}),
    ...(ids?{guardians:{deleteMany:{},create:ids.map(userId=>({user:{connect:{id:userId}}}))}}:{})
   };
-  const athlete=await prisma.athlete.update({where:{id},data:updateData,include:updateInclude});
+  const athlete=await prisma.$transaction(async tx=>{
+   const updated=await tx.athlete.update({where:{id},data:updateData,include:updateInclude});
+   await writeSportsAudit(tx,{clubId:old.clubId??scope.clubId??null,actorId:scope.userId!,entityType:'ATHLETE',entityId:id,action:'UPDATED',before:{name:old.name,displayName:old.displayName,isActive:old.isActive},after:{name:updated.name,displayName:updated.displayName,isActive:updated.isActive},metadata:{changedFields:Object.keys(updateData),role:scope.role}});
+   return updated;
+  });
   return NextResponse.json({athlete});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400});}
 }
