@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import './sports-admin.css';
 import '../../loading.css';
@@ -9,42 +9,93 @@ type Athlete={id:string;name:string;fullName?:string;displayName?:string|null;is
 type Coach={id:string;name:string|null;email:string};
 type Assignment={teamId:string;athleteId?:string;userId?:string};
 export default function SportsAdmin(){
- const [teams,setTeams]=useState<Team[]>([]),[athletes,setAthletes]=useState<Athlete[]>([]),[coaches,setCoaches]=useState<Coach[]>([]);
+ const [teams,setTeams]=useState<Team[]>([]),[teamOptions,setTeamOptions]=useState<Team[]>([]),[athletes,setAthletes]=useState<Athlete[]>([]),[coaches,setCoaches]=useState<Coach[]>([]);
+ const [athleteOptions,setAthleteOptions]=useState<{id:string;name:string}[]>([]);
  const [memberships,setMemberships]=useState<Assignment[]>([]),[assignments,setAssignments]=useState<Assignment[]>([]);
  const [name,setName]=useState(''),[season,setSeason]=useState('2026/2027'),[athleteName,setAthleteName]=useState('');
  const [selectedAthlete,setSelectedAthlete]=useState<string|null>(null),[guardians,setGuardians]=useState<{id:string;name:string|null;email:string}[]>([]);
  const [teamId,setTeamId]=useState(''),[rosterTeamId,setRosterTeamId]=useState(''),[athleteId,setAthleteId]=useState(''),[coachId,setCoachId]=useState('');
  const [canEditAthletes,setCanEditAthletes]=useState(false),[canCreateAthletes,setCanCreateAthletes]=useState(false),[canDeleteAthletes,setCanDeleteAthletes]=useState(false),[canEditTeams,setCanEditTeams]=useState(false),[canCreateTeams,setCanCreateTeams]=useState(false),[canDeleteTeams,setCanDeleteTeams]=useState(false),[canCreateAssignments,setCanCreateAssignments]=useState(false),[canDeleteAssignments,setCanDeleteAssignments]=useState(false),[isCoach,setIsCoach]=useState(false);
  const [message,setMessage]=useState(''),[allowed,setAllowed]=useState(false),[loading,setLoading]=useState(true);
- const [filterSeason,setFilterSeason]=useState(''),[filterTeam,setFilterTeam]=useState(''),[filterStatus,setFilterStatus]=useState('active'),[search,setSearch]=useState(''),[busy,setBusy]=useState(false);
- const [sortKey,setSortKey]=useState<'name'|'team'|'season'|'status'>('name'),[sortDirection,setSortDirection]=useState<'asc'|'desc'>('asc');
- const [athletePage,setAthletePage]=useState(0),[athletePageSize,setAthletePageSize]=useState('10'),[associationPage,setAssociationPage]=useState(0),[associationPageSize,setAssociationPageSize]=useState('10');
+ const [filterSeason,setFilterSeason]=useState(''),[filterTeam,setFilterTeam]=useState(''),[filterStatus,setFilterStatus]=useState('active'),[search,setSearch]=useState(''),[teamSearch,setTeamSearch]=useState(''),[athleteSearch,setAthleteSearch]=useState(''),[busy,setBusy]=useState(false);
+ const [sortKey,setSortKey]=useState<'name'|'status'>('name'),[sortDirection,setSortDirection]=useState<'asc'|'desc'>('asc');
+ const [athletePage,setAthletePage]=useState(0),[athletePageSize,setAthletePageSize]=useState('10'),[teamPage,setTeamPage]=useState(0),[teamPageSize,setTeamPageSize]=useState('10'),[associationPage,setAssociationPage]=useState(0),[associationPageSize,setAssociationPageSize]=useState('10');
+ const [athleteStats,setAthleteStats]=useState({total:0,active:0,inactive:0}),[teamStats,setTeamStats]=useState({total:0});
+ const [athletePagination,setAthletePagination]=useState({page:1,pageSize:10,total:0,totalPages:1,hasPrevious:false,hasNext:false}),[teamPagination,setTeamPagination]=useState({page:1,pageSize:10,total:0,totalPages:1,hasPrevious:false,hasNext:false});
  const [tab,setTab]=useState<'athletes'|'teams'|'assignments'>('athletes');
- const visibleTeams=teams.filter(t=>!filterSeason||t.season===filterSeason);
- const filteredAthletes=athletes.filter(a=>(!filterTeam||(filterTeam==='none'?a.memberships.length===0:a.memberships.some(m=>m.teamId===filterTeam)))&&(filterStatus==='active'?a.isActive:!a.isActive)&&[a.displayName||'',a.fullName||a.name].join(' ').toLocaleLowerCase('pt-PT').includes(search.toLocaleLowerCase('pt-PT')));
- const sortedAthletes=[...filteredAthletes].sort((a,b)=>{const av=sortKey==='name'?(a.displayName||a.fullName||a.name):sortKey==='team'?(a.memberships[0]?.team.name||''):sortKey==='season'?(a.memberships[0]?.team.season||''):(a.isActive?'1':'0');const bv=sortKey==='name'?(b.displayName||b.fullName||b.name):sortKey==='team'?(b.memberships[0]?.team.name||''):sortKey==='season'?(b.memberships[0]?.team.season||''):(b.isActive?'1':'0');const cmp=av.localeCompare(bv,'pt-PT',{numeric:true,sensitivity:'base'});return sortDirection==='asc'?cmp:-cmp;});
- const athletePageSizeValue=athletePageSize==='all'?Math.max(filteredAthletes.length,1):Number(athletePageSize);
- const visibleAthletes=sortedAthletes.slice(athletePage*athletePageSizeValue,(athletePage+1)*athletePageSizeValue);
- const athletePageCount=Math.max(1,Math.ceil(filteredAthletes.length/athletePageSizeValue));
- const seasons=[...new Set(teams.map(t=>t.season))].sort().reverse();
+ const visibleTeams=teams;
+ const filteredAthletes=athletes;
+ const sortedAthletes=athletes;
+ const athletePageSizeValue=Number(athletePageSize);
+ const visibleAthletes=athletes;
+ const athletePageCount=athletePagination.totalPages;
+ const teamPageSizeValue=Number(teamPageSize);
+ const teamPageCount=teamPagination.totalPages;
+ const seasons=[...new Set(teamOptions.map(t=>t.season))].sort().reverse();
  const visibleMemberships=memberships.filter(m=>!rosterTeamId||m.teamId===rosterTeamId);
  const visibleAssignments=assignments.filter(m=>!rosterTeamId||m.teamId===rosterTeamId);
  const associationRows=[...visibleMemberships.map(m=>({kind:'athlete' as const,teamId:m.teamId,targetId:m.athleteId})),...visibleAssignments.map(m=>({kind:'coach' as const,teamId:m.teamId,targetId:m.userId||''}))];
  const associationPageSizeValue=associationPageSize==='all'?Math.max(associationRows.length,1):Number(associationPageSize);
  const paginatedAssociations=associationRows.slice(associationPage*associationPageSizeValue,(associationPage+1)*associationPageSizeValue);
  const associationPageCount=Math.max(1,Math.ceil(associationRows.length/associationPageSizeValue));
- const assignedAthleteIds=new Set(memberships.filter(m=>m.teamId===teamId).map(m=>m.athleteId));
  const assignedCoachIds=new Set(assignments.filter(m=>m.teamId===teamId).map(m=>m.userId));
- const availableAthletes=athletes.filter(a=>!assignedAthleteIds.has(a.id));
+ const availableAthletes=athleteOptions;
  const availableCoaches=coaches.filter(c=>!assignedCoachIds.has(c.id));
- const seasonYears=season.match(/^(20\d{2})\/(20\d{2})$/);
+ const seasonYears=season.match(/^(20\\d{2})\\/(20\\d{2})$/);
  const seasonValid=!!seasonYears&&Number(seasonYears[2])===Number(seasonYears[1])+1;
- async function load(){try{const res=await Promise.all(['/api/admin/teams','/api/admin/athletes','/api/admin/assignments'].map(x=>fetch(x,{cache:'no-store'})));if(res.some(x=>!x.ok)){setMessage('Acesso não autorizado ou base de dados por configurar.');return;}const[t,a,l]=await Promise.all(res.map(x=>x.json()));setTeams(t.teams);setAthletes(a.athletes);setCanEditAthletes(a.canEdit===true);setCanCreateAthletes(a.canCreate===true);setCanDeleteAthletes(a.canDelete===true);setCanEditTeams(t.canEdit===true);setCanCreateTeams(t.canCreate===true);setCanDeleteTeams(t.canDelete===true);setIsCoach(a.role==='COACH');setCanCreateAssignments(l.canCreate===true);setCanDeleteAssignments(l.canDelete===true);setGuardians(a.guardians||[]);setCoaches(l.users);setMemberships(l.memberships);setAssignments(l.coaches);setAllowed(true)}catch{setMessage('Não foi possível carregar os dados.')}finally{setLoading(false)}}
- useEffect(()=>{void load()},[]);
+ const load=useCallback(async()=>{
+  try{
+   const athleteParams=new URLSearchParams({page:String(athletePage+1),pageSize:String(athletePageSizeValue),status:filterStatus,sortBy:sortKey,direction:sortDirection});
+   if(search.trim())athleteParams.set('q',search.trim());
+   if(filterTeam)athleteParams.set('teamId',filterTeam);
+   const teamParams=new URLSearchParams({page:String(teamPage+1),pageSize:String(teamPageSizeValue)});
+   if(filterSeason)teamParams.set('season',filterSeason);
+   if(teamSearch.trim())teamParams.set('q',teamSearch.trim());
+   const responses=await Promise.all([
+    fetch('/api/admin/teams?'+teamParams.toString(),{cache:'no-store'}),
+    fetch('/api/admin/athletes?'+athleteParams.toString(),{cache:'no-store'}),
+    fetch('/api/admin/assignments',{cache:'no-store'}),
+    fetch('/api/admin/teams?mode=options',{cache:'no-store'}),
+   ]);
+   if(responses.some(response=>!response.ok)){setMessage('Acesso não autorizado ou base de dados por configurar.');return;}
+   const [t,a,l,o]=await Promise.all(responses.map(response=>response.json()));
+   setTeams(t.teams||[]);
+   setTeamOptions(o.teams||[]);
+   setTeamStats(t.stats||{total:(t.teams||[]).length});
+   setTeamPagination(t.pagination||{page:1,pageSize:teamPageSizeValue,total:(t.teams||[]).length,totalPages:1,hasPrevious:false,hasNext:false});
+   setAthletes(a.athletes||[]);
+   setAthleteStats(a.stats||{total:(a.athletes||[]).length,active:0,inactive:0});
+   setAthletePagination(a.pagination||{page:1,pageSize:athletePageSizeValue,total:(a.athletes||[]).length,totalPages:1,hasPrevious:false,hasNext:false});
+   if(a.pagination?.page&&a.pagination.page!==athletePage+1)setAthletePage(a.pagination.page-1);
+   if(t.pagination?.page&&t.pagination.page!==teamPage+1)setTeamPage(t.pagination.page-1);
+   setCanEditAthletes(a.canEdit===true);setCanCreateAthletes(a.canCreate===true);setCanDeleteAthletes(a.canDelete===true);
+   setCanEditTeams(t.canEdit===true);setCanCreateTeams(t.canCreate===true);setCanDeleteTeams(t.canDelete===true);
+   setIsCoach(a.role==='COACH');setCanCreateAssignments(l.canCreate===true);setCanDeleteAssignments(l.canDelete===true);
+   setGuardians(a.guardians||[]);setCoaches(l.users||[]);setMemberships(l.memberships||[]);setAssignments(l.coaches||[]);
+   setAllowed(true);
+  }catch{setMessage('Não foi possível carregar os dados.')}
+  finally{setLoading(false)}
+ },[athletePage,athletePageSizeValue,filterStatus,sortKey,sortDirection,search,filterTeam,teamPage,teamPageSizeValue,filterSeason,teamSearch]);
+ useEffect(()=>{void load()},[load]);
  useEffect(()=>{setAthletePage(0)},[search,filterTeam,filterStatus,athletePageSize]);
+ useEffect(()=>{setTeamPage(0)},[filterSeason,teamSearch,teamPageSize]);
  useEffect(()=>{setAssociationPage(0)},[rosterTeamId,associationPageSize]);
  useEffect(()=>{setAthletePage(page=>Math.min(page,athletePageCount-1))},[athletePageCount]);
+ useEffect(()=>{setTeamPage(page=>Math.min(page,teamPageCount-1))},[teamPageCount]);
  useEffect(()=>{setAssociationPage(page=>Math.min(page,associationPageCount-1))},[associationPageCount]);
+ useEffect(()=>{
+  if(!teamId){setAthleteOptions([]);setAthleteId('');return;}
+  const controller=new AbortController();
+  const timer=window.setTimeout(async()=>{
+   try{
+    const params=new URLSearchParams({mode:'options',teamId});
+    if(athleteSearch.trim())params.set('q',athleteSearch.trim());
+    const response=await fetch('/api/admin/athletes?'+params.toString(),{cache:'no-store',signal:controller.signal});
+    if(response.ok){const data=await response.json();setAthleteOptions(data.athletes||[]);}
+   }catch{}
+  },200);
+  return()=>{window.clearTimeout(timer);controller.abort()};
+ },[teamId,athleteSearch]);
  async function send(path:string,method:string,data:unknown){if(busy)return false;setBusy(true);setMessage('');try{const res=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const body=await res.json();if(!res.ok){setMessage(body.error||'Operação falhou');return false;}setMessage('Operação concluída.');await load();return true}catch{setMessage('Serviço indisponível.');return false}finally{setBusy(false)}}
  async function addTeam(e:FormEvent){e.preventDefault();if(!seasonValid){setMessage('Época inválida: utiliza anos consecutivos, por exemplo 2026/2027.');return;}if(await send('/api/admin/teams','POST',{name,season}))setName('')}
  async function addAthlete(e:FormEvent){e.preventDefault();if(await send('/api/admin/athletes','POST',{fullName:athleteName}))setAthleteName('')}
