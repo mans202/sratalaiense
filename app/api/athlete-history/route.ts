@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../../lib/db';
 import { currentUser, sessionContext } from '../../../lib/session';
 import { currentClubScope } from '../../../lib/tenant-context';
@@ -67,7 +68,7 @@ export async function GET(req: NextRequest) {
     : athlete.memberships;
   const visibleTeamIds = visibleMemberships.map(m => m.team.id);
 
-  const baseEvaluationWhere = {
+  const baseEvaluationWhere: Prisma.EvaluationWhereInput = {
     athleteId,
     deletedAt: null,
     ...(scope ? { team: { clubId: scope.clubId } } : {}),
@@ -79,7 +80,7 @@ export async function GET(req: NextRequest) {
         : { OR: [{ status: 'PUBLISHED' as const }, { authorId: user.id }] }),
   };
   const selectedSeason = req.nextUrl.searchParams.get('season')?.trim() || '';
-  const evaluationWhere = selectedSeason
+  const evaluationWhere: Prisma.EvaluationWhereInput = selectedSeason
     ? { AND: [baseEvaluationWhere, { team: { season: selectedSeason } }] }
     : baseEvaluationWhere;
   const requestedEvaluationPage = parseServerPagination(
@@ -94,7 +95,7 @@ export async function GET(req: NextRequest) {
     prisma.evaluation.count({ where: { AND: [evaluationWhere, { status: 'PUBLISHED' }] } }),
     prisma.evaluation.findMany({
       where: baseEvaluationWhere,
-      select: { team: { select: { season: true } } },
+      select: { teamId: true, team: { select: { season: true } } },
       distinct: ['teamId'],
       take: 1000,
     }),
@@ -132,7 +133,7 @@ export async function GET(req: NextRequest) {
         team: { select: { name: true, season: true } },
         scores: { select: { criterion: true, score: true } },
       },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 1000,
     }),
   ]);
@@ -140,10 +141,11 @@ export async function GET(req: NextRequest) {
   const seasons = [...new Map(visibleMemberships.map(m => [m.team.id, {
     id: m.team.id, name: m.team.name, season: m.team.season,
   }])).values()].sort((a, b) => a.season.localeCompare(b.season) || a.name.localeCompare(b.name));
-  const criteria = [...new Set(evolutionRows.flatMap(e => e.scores.map(s => s.criterion)))].sort();
+  const chronologicalEvolutionRows = [...evolutionRows].reverse();
+  const criteria = [...new Set(chronologicalEvolutionRows.flatMap(e => e.scores.map(s => s.criterion)))].sort();
   const evolution = criteria.map(criterion => ({
     criterion,
-    history: evolutionRows.flatMap(e => e.scores
+    history: chronologicalEvolutionRows.flatMap(e => e.scores
       .filter(s => s.criterion === criterion)
       .map(s => ({ date: e.createdAt, season: e.team?.season ?? 'Sem época', team: e.team?.name ?? 'Sem equipa', score: s.score }))),
   }));
