@@ -21,11 +21,11 @@ const match = {
 test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
   test('apresenta os jogos dentro da jornada e permite abrir a ficha', async ({ page }, info) => {
     await page.goto('/__test__/session?role=CLUB_MANAGER&club=A');
-    await page.route('**/api/competitions', route => route.fulfill({
+    await page.route('**/api/competitions**', route => route.fulfill({
       status: 200, contentType: 'application/json',
       body: JSON.stringify({ competitions: [competition], venues: [], clubs: [], permissions: { create: true, update: true, delete: true } }),
     }));
-    await page.route('**/api/matches', route => route.fulfill({
+    await page.route('**/api/matches**', route => route.fulfill({
       status: 200, contentType: 'application/json',
       body: JSON.stringify({ matches: [match], teams: [], athletes: [] }),
     }));
@@ -46,7 +46,7 @@ test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
   test('cria uma jornada com seleção numérica e horário, sem campo Nome/Data de fim', async ({ page }) => {
     await page.goto('/__test__/session?role=CLUB_MANAGER&club=A');
     let submitted: any = null;
-    await page.route('**/api/competitions', async route => {
+    await page.route('**/api/competitions**', async route => {
       if (route.request().method() === 'POST') {
         submitted = route.request().postDataJSON();
         await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ round: { id: 'round-v070-new' } }) });
@@ -57,7 +57,7 @@ test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
         body: JSON.stringify({ competitions: [competition], venues: [], clubs: [], permissions: { create: true, update: true, delete: true } }),
       });
     });
-    await page.route('**/api/matches', route => route.fulfill({
+    await page.route('**/api/matches**', route => route.fulfill({
       status: 200, contentType: 'application/json',
       body: JSON.stringify({ matches: [match], teams: [], athletes: [] }),
     }));
@@ -86,11 +86,11 @@ test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
   test('a ligação direta à ficha seleciona o jogo pedido', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop');
     await page.goto('/__test__/session?role=CLUB_MANAGER&club=A');
-    await page.route('**/api/matches', route => route.fulfill({
+    await page.route('**/api/matches**', route => route.fulfill({
       status: 200, contentType: 'application/json',
       body: JSON.stringify({ matches: [match], teams: [{ id: 'team-v070', name: 'Iniciados A', season: '2026/2027', clubName: 'Clube E2E' }], athletes: [] }),
     }));
-    await page.route('**/api/competitions', route => route.fulfill({
+    await page.route('**/api/competitions**', route => route.fulfill({
       status: 200, contentType: 'application/json',
       body: JSON.stringify({ competitions: [{ ...competition, rounds: [{ id: 'round-v070', name: 'Jornada 1', number: 1 }] }], venues: [] }),
     }));
