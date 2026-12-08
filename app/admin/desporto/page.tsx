@@ -10,7 +10,7 @@ type Coach={id:string;name:string|null;email:string};
 type Assignment={teamId:string;athleteId?:string;userId?:string;athlete?:{id:string;name:string};user?:{id:string;name:string|null;email:string}};
 export default function SportsAdmin(){
  const [teams,setTeams]=useState<Team[]>([]),[teamOptions,setTeamOptions]=useState<Team[]>([]),[athletes,setAthletes]=useState<Athlete[]>([]),[coaches,setCoaches]=useState<Coach[]>([]);
- const [athleteOptions,setAthleteOptions]=useState<{id:string;name:string}[]>([]);
+ const [athleteOptions,setAthleteOptions]=useState<{id:string;name:string}[]>([]),[athleteOptionsRefresh,setAthleteOptionsRefresh]=useState(0);
  const [memberships,setMemberships]=useState<Assignment[]>([]),[assignments,setAssignments]=useState<Assignment[]>([]);
  const [name,setName]=useState(''),[season,setSeason]=useState('2026/2027'),[athleteName,setAthleteName]=useState('');
  const [selectedAthlete,setSelectedAthlete]=useState<string|null>(null),[guardians,setGuardians]=useState<{id:string;name:string|null;email:string}[]>([]);
@@ -95,7 +95,7 @@ export default function SportsAdmin(){
    }catch{}
   },200);
   return()=>{window.clearTimeout(timer);controller.abort()};
- },[teamId,athleteSearch]);
+ },[teamId,athleteSearch,athleteOptionsRefresh]);
  async function send(path:string,method:string,data:unknown){if(busy)return false;setBusy(true);setMessage('');try{const res=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const body=await res.json();if(!res.ok){setMessage(body.error||'Operação falhou');return false;}setMessage('Operação concluída.');await load();return true}catch{setMessage('Serviço indisponível.');return false}finally{setBusy(false)}}
  async function addTeam(e:FormEvent){e.preventDefault();if(!seasonValid){setMessage('Época inválida: utiliza anos consecutivos, por exemplo 2026/2027.');return;}if(await send('/api/admin/teams','POST',{name,season}))setName('')}
  async function addAthlete(e:FormEvent){e.preventDefault();if(await send('/api/admin/athletes','POST',{fullName:athleteName}))setAthleteName('')}
