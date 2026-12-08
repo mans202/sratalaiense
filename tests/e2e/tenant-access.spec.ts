@@ -139,7 +139,7 @@ test('v1.0 role matrix: non-global staff are restricted to their club and role c
   ] as const;
 
   for (const item of roles) {
-    const context = await browser.newContext();
+    const context = await browser.newContext({ baseURL: 'http://127.0.0.1:3101' });
     try {
       const page = await context.newPage();
       await page.goto('/__test__/session?role=' + item.role + '&club=A');
@@ -192,7 +192,7 @@ test('v1.0 role matrix: non-global staff are restricted to their club and role c
 test('v1.0 role matrix: SUPER_ADMIN is global while GUARDIAN is limited to linked family data', async ({ browser }) => {
   test.skip(process.env.SRA_MULTICLUB_ENABLED !== 'true', 'Requires isolated synthetic club B');
 
-  const superContext = await browser.newContext();
+  const superContext = await browser.newContext({ baseURL: 'http://127.0.0.1:3101' });
   try {
     const page = await superContext.newPage();
     await page.goto('/__test__/session?role=SUPER_ADMIN');
@@ -208,7 +208,7 @@ test('v1.0 role matrix: SUPER_ADMIN is global while GUARDIAN is limited to linke
     await superContext.close();
   }
 
-  const guardianContext = await browser.newContext();
+  const guardianContext = await browser.newContext({ baseURL: 'http://127.0.0.1:3101' });
   try {
     const page = await guardianContext.newPage();
     await page.goto('/__test__/session?role=GUARDIAN&club=A');
