@@ -9,6 +9,7 @@ import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { detectReceiptMime, receiptExtension, MAX_FINANCE_RECEIPT_BYTES } from '../../../../lib/finance-receipt';
 import { AthleteDocumentKind, AthleteDocumentStatus } from '@prisma/client';
 import { canUploadAthleteDocument } from '../../../../lib/family-document-retention';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 export const runtime = 'nodejs';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -92,19 +93,31 @@ export async function POST(request: NextRequest) {
       if (auth.scope && clubId !== auth.scope.clubId) return fail('Clube não autorizado.', 403);
       const athlete = await prisma.athlete.findFirst({ where: { id: athleteId, clubId }, select: { id: true } });
       if (!athlete) return fail('Atleta não encontrado neste clube.', 404);
-      const document = await prisma.athleteDocument.upsert({
-        where: { clubId_athleteId_kind: { clubId, athleteId, kind: kind as AthleteDocumentKind } },
-        create: {
-          clubId, athleteId, kind: kind as AthleteDocumentKind, isRequired: body.isRequired,
-          dueAt: dueAt ? new Date(dueAt + 'T12:00:00.000Z') : null,
-          retentionUntil: new Date(retentionUntil + 'T12:00:00.000Z'),
-        },
-        update: {
-          isRequired: body.isRequired,
-          dueAt: dueAt ? new Date(dueAt + 'T12:00:00.000Z') : null,
-          retentionUntil: new Date(retentionUntil + 'T12:00:00.000Z'),
-        },
-        select: { id: true, athleteId: true, kind: true, status: true, isRequired: true, dueAt: true, retentionUntil: true },
+      const document = await prisma.$transaction(async tx => {
+        const key = { clubId_athleteId_kind: { clubId, athleteId, kind: kind as AthleteDocumentKind } };
+        const previous = await tx.athleteDocument.findUnique({ where: key, select: { id: true, status: true, isRequired: true, dueAt: true, retentionUntil: true } });
+        const saved = await tx.athleteDocument.upsert({
+          where: key,
+          create: {
+            clubId, athleteId, kind: kind as AthleteDocumentKind, isRequired: body.isRequired,
+            dueAt: dueAt ? new Date(dueAt + 'T12:00:00.000Z') : null,
+            retentionUntil: new Date(retentionUntil + 'T12:00:00.000Z'),
+          },
+          update: {
+            isRequired: body.isRequired,
+            dueAt: dueAt ? new Date(dueAt + 'T12:00:00.000Z') : null,
+            retentionUntil: new Date(retentionUntil + 'T12:00:00.000Z'),
+          },
+          select: { id: true, athleteId: true, kind: true, status: true, isRequired: true, dueAt: true, retentionUntil: true },
+        });
+        await writeSportsAudit(tx, {
+          clubId, actorId: auth.session.user.id, entityType: 'ATHLETE_DOCUMENT', entityId: saved.id,
+          action: previous ? 'REQUIREMENT_UPDATED' : 'REQUIREMENT_CREATED',
+          before: previous ? { status: previous.status, isRequired: previous.isRequired, dueAt: previous.dueAt, retentionUntil: previous.retentionUntil } : null,
+          after: { kind: saved.kind, status: saved.status, isRequired: saved.isRequired, dueAt: saved.dueAt, retentionUntil: saved.retentionUntil },
+          metadata: { athleteId },
+        });
+        return saved;
       });
       return NextResponse.json({ document }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } });
     }
@@ -121,7 +134,7 @@ export async function POST(request: NextRequest) {
       return fail('Confirma que estás autorizado a enviar este documento.', 400);
     const existing = await prisma.athleteDocument.findFirst({
       where: { id: documentId, ...(auth.scope ? { clubId: auth.scope.clubId } : {}) },
-      select: { id: true, clubId: true, athleteId: true, status: true, blobPath: true, retentionUntil: true },
+      select: { id: true, clubId: true, athleteId: true, status: true, blobPath: true, mimeType: true, sizeBytes: true, retentionUntil: true },
     });
     if (!existing) return fail('Documento não disponível para substituição.', 404);
     if (!canUploadAthleteDocument(existing.status, existing.retentionUntil, new Date()))
@@ -143,15 +156,26 @@ export async function POST(request: NextRequest) {
       access: 'private', token, contentType: mime, addRandomSuffix: false, allowOverwrite: false,
     });
     try {
-      const updated = await prisma.athleteDocument.updateMany({
-        where: { id: existing.id, clubId: existing.clubId, status: existing.status, blobPath: existing.blobPath },
-        data: {
-          status: AthleteDocumentStatus.SUBMITTED, blobPath: blob.pathname, mimeType: mime, sizeBytes: file.size,
-          uploadedById: auth.session.user.id, uploadedAt: new Date(), consentAt: auth.guardian ? new Date() : null,
-          reviewedById: null, reviewedAt: null, reviewNote: null,
-        },
+      const updated = await prisma.$transaction(async tx => {
+        const result = await tx.athleteDocument.updateMany({
+          where: { id: existing.id, clubId: existing.clubId, status: existing.status, blobPath: existing.blobPath },
+          data: {
+            status: AthleteDocumentStatus.SUBMITTED, blobPath: blob.pathname, mimeType: mime, sizeBytes: file.size,
+            uploadedById: auth.session.user.id, uploadedAt: new Date(), consentAt: auth.guardian ? new Date() : null,
+            reviewedById: null, reviewedAt: null, reviewNote: null,
+          },
+        });
+        if (result.count !== 1) return false;
+        await writeSportsAudit(tx, {
+          clubId: existing.clubId, actorId: auth.session.user.id, entityType: 'ATHLETE_DOCUMENT', entityId: existing.id,
+          action: existing.blobPath ? 'FILE_REPLACED' : 'FILE_UPLOADED',
+          before: { status: existing.status, mimeType: existing.mimeType, sizeBytes: existing.sizeBytes, hasFile: Boolean(existing.blobPath) },
+          after: { status: AthleteDocumentStatus.SUBMITTED, mimeType: mime, sizeBytes: file.size, hasFile: true },
+          metadata: { athleteId: existing.athleteId, guardianUpload: auth.guardian },
+        });
+        return true;
       });
-      if (updated.count !== 1) {
+      if (!updated) {
         await del(blob.pathname, { token });
         return fail('O estado do documento mudou. Atualiza a página e tenta novamente.', 409);
       }
@@ -181,15 +205,29 @@ export async function PATCH(request: NextRequest) {
     if (!id || !['APPROVED', 'REJECTED', 'EXPIRED'].includes(status) || reviewNote.length > 300 ||
         (status === 'REJECTED' && reviewNote.length < 3))
       return fail('Decisão documental inválida.', 400);
-    const result = await prisma.athleteDocument.updateMany({
+    const previous = await prisma.athleteDocument.findFirst({
       where: { id, ...(auth.scope ? { clubId: auth.scope.clubId } : {}) },
-      data: {
-        status: status as AthleteDocumentStatus,
-        reviewedById: auth.session.user.id, reviewedAt: new Date(),
-        reviewNote: reviewNote || null,
-      },
+      select: { id: true, clubId: true, athleteId: true, status: true, reviewNote: true },
     });
-    if (result.count !== 1) return fail('Documento não encontrado.', 404);
+    if (!previous) return fail('Documento não encontrado.', 404);
+    const updated = await prisma.$transaction(async tx => {
+      const result = await tx.athleteDocument.updateMany({
+        where: { id, clubId: previous.clubId, status: previous.status },
+        data: {
+          status: status as AthleteDocumentStatus,
+          reviewedById: auth.session.user.id, reviewedAt: new Date(),
+          reviewNote: reviewNote || null,
+        },
+      });
+      if (result.count !== 1) return false;
+      await writeSportsAudit(tx, {
+        clubId: previous.clubId, actorId: auth.session.user.id, entityType: 'ATHLETE_DOCUMENT', entityId: id,
+        action: 'REVIEWED', before: { status: previous.status, reviewNote: previous.reviewNote },
+        after: { status, reviewNote: reviewNote || null }, metadata: { athleteId: previous.athleteId },
+      });
+      return true;
+    });
+    if (!updated) return fail('Documento alterado em simultâneo. Atualiza a página.', 409);
     return NextResponse.json({ updated: true }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('[athlete-documents] review_failed', { type: error instanceof Error ? error.name : 'UnknownError' });
