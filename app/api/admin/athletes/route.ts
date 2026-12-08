@@ -51,6 +51,15 @@ export async function GET(request: NextRequest) {
  const athleteWhere: Prisma.AthleteWhereInput = scope.global ? {} : scope.role === 'COACH'
   ? { memberships: { some: { team: { coaches: { some: { userId: scope.userId } } } } } }
   : scope.role === 'GUARDIAN' ? { guardians: { some: { userId: scope.userId } } } : { clubId: scope.clubId! };
+ const scopedInclude = scope.role === 'COACH'
+  ? { ...include, memberships: { where: { team: { coaches: { some: { userId: scope.userId! } } } }, include: { team: true } } }
+  : include;
+ const guardianWhere: Prisma.UserWhereInput = {
+  role: 'GUARDIAN',
+  isActive: true,
+  ...(scope.global ? {} : { clubMemberships: { some: { clubId: scope.clubId!, isActive: true } } }),
+  ...(scope.role === 'COACH' ? { guardians: { some: { athlete: { memberships: { some: { team: { coaches: { some: { userId: scope.userId! } } } } } } } } : {}),
+ };
 
  if (params.get('mode') === 'options') {
   const teamId = params.get('teamId');
@@ -110,17 +119,13 @@ export async function GET(request: NextRequest) {
  const [athletes, guardians] = await Promise.all([
   prisma.athlete.findMany({
    where,
-   include,
+   include: scopedInclude,
    orderBy,
    skip: (page - 1) * requested.pageSize,
    take: requested.pageSize,
   }),
   prisma.user.findMany({
-   where: {
-    role: 'GUARDIAN',
-    isActive: true,
-    ...(scope.global ? {} : { clubMemberships: { some: { clubId: scope.clubId! } } }),
-   },
+   where: guardianWhere,
    select: { id: true, name: true, email: true },
    orderBy: [{ name: 'asc' }, { id: 'asc' }],
    take: 100,
