@@ -5,6 +5,7 @@ import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
 
 import { canPerformClubAction } from '../../../../lib/club-permissions';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 export async function GET() {
   const session = await sessionContext();
@@ -60,9 +61,10 @@ export async function POST(request: NextRequest) {
         validatedAt: new Date(), rejectionReason: body.decision === 'REJECTED' ? reason : null,
       } });
       const paid = confirmed + (body.decision === 'CONFIRMED' ? target.amountCents : 0);
-      await tx.financeCharge.update({ where: { id: charge.id }, data: {
-        status: paid >= charge.amountCents ? 'PAID' : paid > 0 ? 'PARTIALLY_PAID' : charge.recurrenceId && charge.period && charge.period > new Date().toISOString().slice(0, 7) ? 'PENDING' : 'OPEN',
-      } });
+      const nextChargeStatus = paid >= charge.amountCents ? 'PAID' : paid > 0 ? 'PARTIALLY_PAID' : charge.recurrenceId && charge.period && charge.period > new Date().toISOString().slice(0, 7) ? 'PENDING' : 'OPEN';
+      await tx.financeCharge.update({ where: { id: charge.id }, data: { status: nextChargeStatus } });
+      await writeSportsAudit(tx, { clubId: charge.clubId ?? scope?.clubId ?? null, actorId: user.id, entityType: 'FINANCE_PAYMENT', entityId: body.paymentId, action: 'VALIDATED', before: { validationStatus: target.validationStatus, chargeStatus: charge.status }, after: { validationStatus: body.decision, chargeStatus: nextChargeStatus }, metadata: { chargeId: charge.id, rejectionReason: body.decision === 'REJECTED' ? reason : null } });
+      await writeSportsAudit(tx, { clubId: charge.clubId ?? scope?.clubId ?? null, actorId: user.id, entityType: 'FINANCE_CHARGE', entityId: charge.id, action: 'STATUS_UPDATED', before: { status: charge.status }, after: { status: nextChargeStatus }, metadata: { paymentId: body.paymentId } });
       return 'OK';
     });
     return result === 'OK' ? NextResponse.json({ validated: true }) :
