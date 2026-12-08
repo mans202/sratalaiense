@@ -88,4 +88,4 @@ test('Chromium generates an intact A4 evaluation PDF with the correct club and a
   } finally {
     await guardianContext.close();
   }
-}););
+});
