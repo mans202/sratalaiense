@@ -133,6 +133,7 @@ export async function GET(request: NextRequest) {
  return NextResponse.json({
   athletes: result,
   guardians,
+  role: scope.role,
   canCreate: scope.global || await canPerformClubAction({ userId: scope.userId, clubId: scope.clubId!, role: scope.role, area: 'ATHLETES', action: 'CREATE' }),
   canEdit: scope.canEdit,
   canDelete: scope.global || await canPerformClubAction({ userId: scope.userId, clubId: scope.clubId!, role: scope.role, area: 'ATHLETES', action: 'DELETE' }),
