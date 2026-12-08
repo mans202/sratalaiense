@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
       return fail('Confirma que estás autorizado a enviar este documento.', 400);
     const existing = await prisma.athleteDocument.findFirst({
       where: { id: documentId, ...(auth.scope ? { clubId: auth.scope.clubId } : {}) },
-      select: { id: true, clubId: true, athleteId: true, status: true, blobPath: true, retentionUntil: true },
+      select: { id: true, clubId: true, athleteId: true, status: true, blobPath: true, mimeType: true, sizeBytes: true, retentionUntil: true },
     });
     if (!existing) return fail('Documento não disponível para substituição.', 404);
     if (!canUploadAthleteDocument(existing.status, existing.retentionUntil, new Date()))
@@ -156,15 +156,26 @@ export async function POST(request: NextRequest) {
       access: 'private', token, contentType: mime, addRandomSuffix: false, allowOverwrite: false,
     });
     try {
-      const updated = await prisma.athleteDocument.updateMany({
-        where: { id: existing.id, clubId: existing.clubId, status: existing.status, blobPath: existing.blobPath },
-        data: {
-          status: AthleteDocumentStatus.SUBMITTED, blobPath: blob.pathname, mimeType: mime, sizeBytes: file.size,
-          uploadedById: auth.session.user.id, uploadedAt: new Date(), consentAt: auth.guardian ? new Date() : null,
-          reviewedById: null, reviewedAt: null, reviewNote: null,
-        },
+      const updated = await prisma.$transaction(async tx => {
+        const result = await tx.athleteDocument.updateMany({
+          where: { id: existing.id, clubId: existing.clubId, status: existing.status, blobPath: existing.blobPath },
+          data: {
+            status: AthleteDocumentStatus.SUBMITTED, blobPath: blob.pathname, mimeType: mime, sizeBytes: file.size,
+            uploadedById: auth.session.user.id, uploadedAt: new Date(), consentAt: auth.guardian ? new Date() : null,
+            reviewedById: null, reviewedAt: null, reviewNote: null,
+          },
+        });
+        if (result.count !== 1) return false;
+        await writeSportsAudit(tx, {
+          clubId: existing.clubId, actorId: auth.session.user.id, entityType: 'ATHLETE_DOCUMENT', entityId: existing.id,
+          action: existing.blobPath ? 'FILE_REPLACED' : 'FILE_UPLOADED',
+          before: { status: existing.status, mimeType: existing.mimeType, sizeBytes: existing.sizeBytes, hasFile: Boolean(existing.blobPath) },
+          after: { status: AthleteDocumentStatus.SUBMITTED, mimeType: mime, sizeBytes: file.size, hasFile: true },
+          metadata: { athleteId: existing.athleteId, guardianUpload: auth.guardian },
+        });
+        return true;
       });
-      if (updated.count !== 1) {
+      if (!updated) {
         await del(blob.pathname, { token });
         return fail('O estado do documento mudou. Atualiza a página e tenta novamente.', 409);
       }
