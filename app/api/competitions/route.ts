@@ -149,7 +149,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ round });
     }
     const id = typeof body.id === 'string' ? body.id : '';
-    const old = await prisma.competition.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, clubId: true, season: true } });
+    const old = await prisma.competition.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, clubId: true, name: true, season: true, category: true, format: true, gameFormat: true, durationMinutes: true, startsAt: true, endsAt: true } });
     if (!old) return NextResponse.json({ error: 'Competição não encontrada' }, { status: 404 });
     const data = parseCompetition(body);
     if (data.season !== old.season && await prisma.match.count({ where: { competitionId: id } })) return NextResponse.json({ error: 'Não é possível alterar a época de uma competição que já tem jogos associados.' }, { status: 409 });
@@ -160,7 +160,7 @@ export async function PATCH(req: NextRequest) {
     if (overDuration) return NextResponse.json({ error: 'A duração por defeito não pode ser inferior aos minutos já registados num jogo sem duração própria.' }, { status: 409 });
     const competition = await prisma.$transaction(async tx => {
       const updated = await tx.competition.update({ where: { id }, data });
-      await writeSportsAudit(tx, { clubId: old.clubId, actorId: scope.userId, entityType: 'COMPETITION', entityId: id, action: 'UPDATED', before: { name: old.name, season: old.season }, after: { name: updated.name, season: updated.season, gameFormat: updated.gameFormat, durationMinutes: updated.durationMinutes }, metadata: { changedFields: Object.keys(data) } });
+      await writeSportsAudit(tx, { clubId: old.clubId, actorId: scope.userId, entityType: 'COMPETITION', entityId: id, action: 'UPDATED', before: { name: old.name, season: old.season, category: old.category, format: old.format, gameFormat: old.gameFormat, durationMinutes: old.durationMinutes, startsAt: old.startsAt, endsAt: old.endsAt }, after: { name: updated.name, season: updated.season, category: updated.category, format: updated.format, gameFormat: updated.gameFormat, durationMinutes: updated.durationMinutes, startsAt: updated.startsAt, endsAt: updated.endsAt }, metadata: { changedFields: Object.keys(data) } });
       return updated;
     });
     return NextResponse.json({ competition });
