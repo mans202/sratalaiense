@@ -77,7 +77,7 @@ export async function GET(req:NextRequest){
  const competitionId=params.get('competitionId')||'';
  const competitionIds=(params.get('competitionIds')||'').split(',').map(value=>value.trim()).filter(Boolean).slice(0,100);
  const roundId=params.get('roundId')||'';
- const {page,pageSize,skip,take}=parseServerPagination(params,{defaultPageSize:25,maxPageSize:100});
+ const {page,pageSize,skip}=parseServerPagination(params,{defaultPageSize:25,maxPageSize:100});
  const archivedParams=new URLSearchParams({
   page:params.get('archivedPage')||'1',
   pageSize:params.get('archivedPageSize')||'10',
@@ -130,7 +130,7 @@ export async function GET(req:NextRequest){
  const matchWhere:Prisma.MatchWhereInput={...baseWhere,archivedAt:null};
  const [matches,totalMatches]=await Promise.all([
   prisma.match.findMany({
-   where:matchWhere,skip,take,include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,fullName:true,displayName:true,jerseyNumber:true}},sourceTeam:{select:{id:true,name:true,season:true,clubId:true}}}}},
+   where:matchWhere,skip,take:pageSize,include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,fullName:true,displayName:true,jerseyNumber:true}},sourceTeam:{select:{id:true,name:true,season:true,clubId:true}}}}},
    orderBy,
   }),
   prisma.match.count({where:matchWhere}),
@@ -145,7 +145,7 @@ export async function GET(req:NextRequest){
  const archivedWhere:Prisma.MatchWhereInput={...baseWhere,archivedAt:{not:null}};
  const [archivedMatches,totalArchived]=canManageArchive?await Promise.all([
   prisma.match.findMany({
-   where:archivedWhere,skip:archivedPagination.skip,take:archivedPagination.take,
+   where:archivedWhere,skip:archivedPagination.skip,take:archivedPagination.pageSize,
    include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,jerseyNumber:true}},sourceTeam:{select:{id:true,name:true,season:true,clubId:true}}}}},
    orderBy:[{archivedAt:'desc'},{id:'asc'}],
   }),

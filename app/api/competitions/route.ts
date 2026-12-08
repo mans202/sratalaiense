@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
   if (!await canUse(scope, 'VIEW')) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
 
   const params = req.nextUrl.searchParams;
-  const { page, pageSize, skip, take } = parseServerPagination(params, { defaultPageSize: 25, maxPageSize: 100 });
+  const { page, pageSize, skip } = parseServerPagination(params, { defaultPageSize: 25, maxPageSize: 100 });
   const q = (params.get('q') || '').trim().slice(0, 120);
   const season = (params.get('season') || '').trim();
   if (season && !/^\d{4}\/\d{4}$/.test(season)) {
@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
   };
   const [competitions, total, canCreate, canUpdate, canDelete] = await Promise.all([
     prisma.competition.findMany({
-      where, skip, take,
+      where, skip, take: pageSize,
       include: { rounds: { orderBy: [{ number: 'asc' }, { id: 'asc' }], include: { _count: { select: { matches: true } } } }, _count: { select: { matches: true } } },
       orderBy: [{ season: 'desc' }, { name: 'asc' }, { id: 'asc' }],
     }),
