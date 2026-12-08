@@ -166,6 +166,26 @@ async function main() {
       data: { photoDataUrl: "data:image/svg+xml;base64," + Buffer.from(athleteSvg).toString("base64") },
     });
   }
+  if (process.env.SRA_PERMISSION_MATRIX_E2E === "true") {
+    await db.prisma.clubPermission.upsert({
+      where: {
+        clubId_role_area_action: {
+          clubId: "sra-legacy-club",
+          role: "ADMINISTRATIVE",
+          area: "TEAMS",
+          action: "DELETE",
+        },
+      },
+      create: {
+        clubId: "sra-legacy-club",
+        role: "ADMINISTRATIVE",
+        area: "TEAMS",
+        action: "DELETE",
+        allowed: false,
+      },
+      update: { allowed: false },
+    });
+  }
   if (process.env.SRA_USERS_PAGINATION_E2E === "true") {
     const paginationUsers = Array.from({ length: 31 }, (_, index) => {
       const suffix = String(index + 1).padStart(2, "0");
