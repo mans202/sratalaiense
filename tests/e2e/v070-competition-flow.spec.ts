@@ -100,6 +100,6 @@ test.describe('v0.70 — competições, jornadas e jogos integrados', () => {
 
     await page.goto('/jogos?matchId=match-v070');
     await expect(page.getByRole('heading', { name: 'Editar jogo' })).toBeVisible();
-    await expect(page.getByPlaceholder('Adversário')).toHaveValue('Atlético E2E');
+    await expect(page.locator('form.matches-form').getByPlaceholder('Adversário')).toHaveValue('Atlético E2E');
   });
 });
