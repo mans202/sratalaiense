@@ -10,6 +10,7 @@ import { enqueueActivityDeliveryMail } from '../../../lib/email/queue';
 import { canReopenEvaluation } from '../../../lib/v055-policies';
 import { canCreateEvaluationInTeam } from '../../../lib/evaluation-team-policy';
 import { evaluationCriteria, fieldPositions } from '../../../lib/evaluation-criteria';
+import { parseServerPagination, serverPaginationMetadata } from '../../../lib/server-pagination';
 import {validateEvaluationScores,validateDraftScores,parseEvaluationBirthDate,validateEvaluationNotes} from '../../../lib/evaluation-validation';
 
 const criteria: readonly string[] = evaluationCriteria;
@@ -44,17 +45,45 @@ export async function GET(req:NextRequest) {
   const user=principal?.user;
   if(!user||!principal||!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE','COACH'].includes(principal.role)||!await hasEvaluationPermission(principal,'VIEW'))return NextResponse.json({error:'Acesso negado'},{status:403});
   const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
-  if(!athleteId||!await canAccess(athleteId,principal!))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
-  const includeDeleted=req.nextUrl.searchParams.get('deleted')==='true'&&['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role);
-  const evaluations=await prisma.evaluation.findMany({where:{athleteId,deletedAt:includeDeleted?{not:null}:null,...(principal!.role==='COACH'?{AND:[{team:{coaches:{some:{userId:user.id}}}},{OR:[{authorId:user.id},{status:'PUBLISHED'}]}]}:{})},include:{scores:true,author:{select:{name:true}},athlete:{select:{id:true,name:true,fullName:true,displayName:true,clubId:true,photoDataUrl:true}},team:{select:{id:true,name:true,season:true,clubId:true}}},orderBy:{createdAt:'desc'}});
-  const auditRows=evaluations.length?await prisma.sportsAuditLog.findMany({where:{entityType:'EVALUATION',entityId:{in:evaluations.map(e=>e.id)}},include:{actor:{select:{id:true,name:true}}},orderBy:{createdAt:'desc'}}):[];
+  if(!athleteId||!await canAccess(athleteId,principal))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
+  const includeDeleted=req.nextUrl.searchParams.get('deleted')==='true'&&['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal.role);
+  const where={
+    athleteId,
+    deletedAt:includeDeleted?{not:null}:null,
+    ...(principal.role==='COACH'?{AND:[
+      {team:{coaches:{some:{userId:user.id}}}},
+      {OR:[{authorId:user.id},{status:'PUBLISHED'}]},
+    ]}:{})
+  };
+  const requested=parseServerPagination(req.nextUrl.searchParams,{defaultPageSize:10,maxPageSize:100});
+  const total=await prisma.evaluation.count({where});
+  const totalPages=Math.max(1,Math.ceil(total/requested.pageSize));
+  const page=Math.min(requested.page,totalPages);
+  const evaluations=await prisma.evaluation.findMany({
+    where,
+    include:{
+      scores:true,
+      author:{select:{name:true}},
+      athlete:{select:{id:true,name:true,fullName:true,displayName:true,clubId:true,photoDataUrl:true}},
+      team:{select:{id:true,name:true,season:true,clubId:true}},
+    },
+    orderBy:[{createdAt:'desc'},{id:'desc'}],
+    skip:(page-1)*requested.pageSize,
+    take:requested.pageSize,
+  });
+  const auditRows=evaluations.length?await prisma.sportsAuditLog.findMany({where:{entityType:'EVALUATION',entityId:{in:evaluations.map(e=>e.id)}},include:{actor:{select:{id:true,name:true}}},orderBy:[{createdAt:'desc'},{id:'desc'}]}):[];
   const auditsByEvaluation=new Map<string,typeof auditRows>();
   for(const row of auditRows){const current=auditsByEvaluation.get(row.entityId)||[];current.push(row);auditsByEvaluation.set(row.entityId,current);}
   const clubIds=[...new Set(evaluations.map(e=>e.team?.clubId||e.athlete.clubId).filter((id):id is string=>Boolean(id)))];
   const clubs=clubIds.length?await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true,logoUrl:true}}):[];
   const clubById=new Map(clubs.map(club=>[club.id,{name:club.name,logoUrl:club.logoUrl}]));
-  const evaluationsWithClub=evaluations.map(({athlete,...evaluation})=>({...evaluation,athlete:{id:athlete.id,name:athlete.name,fullName:athlete.fullName,displayName:athlete.displayName},athletePhotoDataUrl:athlete.photoDataUrl,club:clubById.get(evaluation.team?.clubId||athlete.clubId||'')||null,canReopen:evaluation.status==='PUBLISHED'&&(evaluation.authorId===user.id||['COORDINATOR','SUPER_ADMIN'].includes(principal!.role)),auditHistory:(auditsByEvaluation.get(evaluation.id)||[]).map(row=>({id:row.id,action:row.action,createdAt:row.createdAt,actor:row.actor}))}));
-  return NextResponse.json({evaluations:evaluationsWithClub,canManage:['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal!.role),canDeletePermanently:['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR'].includes(principal!.role)});
+  const evaluationsWithClub=evaluations.map(({athlete,...evaluation})=>({...evaluation,athlete:{id:athlete.id,name:athlete.name,fullName:athlete.fullName,displayName:athlete.displayName},athletePhotoDataUrl:athlete.photoDataUrl,club:clubById.get(evaluation.team?.clubId||athlete.clubId||'')||null,canReopen:evaluation.status==='PUBLISHED'&&(evaluation.authorId===user.id||['COORDINATOR','SUPER_ADMIN'].includes(principal.role)),auditHistory:(auditsByEvaluation.get(evaluation.id)||[]).map(row=>({id:row.id,action:row.action,createdAt:row.createdAt,actor:row.actor}))}));
+  return NextResponse.json({
+    evaluations:evaluationsWithClub,
+    canManage:['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal.role),
+    canDeletePermanently:['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR'].includes(principal.role),
+    pagination:serverPaginationMetadata(page,requested.pageSize,total),
+  });
 }
 export async function POST(req:NextRequest) {
   const principal=await evaluationPrincipal();
