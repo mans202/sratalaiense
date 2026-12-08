@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
   const { page, pageSize, skip, take } = parseServerPagination(params, { defaultPageSize: 25, maxPageSize: 100 });
   const q = (params.get('q') || '').trim().slice(0, 120);
   const season = (params.get('season') || '').trim();
-  if (season && !/^\\d{4}\\/\\d{4}$/.test(season)) {
+  if (season && !/^\d{4}\/\d{4}$/.test(season)) {
     return NextResponse.json({ error: 'Filtro de época inválido.' }, { status: 400 });
   }
   const where = {
