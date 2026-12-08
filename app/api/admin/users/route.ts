@@ -6,6 +6,7 @@ import { sendPasswordSetup } from '../../../../lib/password-reset';
 import { canAssignRole } from '../../../../lib/user-admin-policy';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
 import { parseServerPagination, serverPaginationMetadata } from '../../../../lib/server-pagination';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 const roles = ['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH','GUARDIAN'] as const;
 export async function GET(request: NextRequest) {
   const session=await sessionContext();
@@ -74,8 +75,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Dados inválidos' }, { status: 400 });
   const exists = await prisma.user.findUnique({ where: { email } });
   if (exists) return NextResponse.json({ error: 'Utilizador já existe' }, { status: 409 });
-  const user = await prisma.user.create({ data: { email, name, role, clubMemberships: {create:{clubId,role}} } });
+  const user = await prisma.$transaction(async tx => {
+    const created = await tx.user.create({ data: { email, name, role, clubMemberships: { create: { clubId, role } } } });
+    await writeSportsAudit(tx, {
+      clubId, actorId: admin.id, entityType: 'USER', entityId: created.id, action: 'CREATED',
+      after: { email: created.email, role: created.role, invitationStatus: 'PENDING' },
+    });
+    return created;
+  });
   try { await sendPasswordSetup(user.id, email); }
-  catch { await prisma.$transaction([prisma.clubMembership.deleteMany({where:{userId:user.id}}),prisma.user.delete({ where: { id: user.id } })]); return NextResponse.json({ error: 'Não foi possível enviar o convite' }, { status: 503 }); }
+  catch {
+    try {
+      await prisma.$transaction(async tx => {
+        await tx.clubMembership.deleteMany({ where: { userId: user.id } });
+        await tx.user.delete({ where: { id: user.id } });
+        await writeSportsAudit(tx, {
+          clubId, actorId: admin.id, entityType: 'USER', entityId: user.id, action: 'INVITATION_FAILED',
+          before: { email, role }, after: { deleted: true }, metadata: { reason: 'PASSWORD_SETUP_DELIVERY_FAILED' },
+        });
+      });
+    } catch {
+      return NextResponse.json({ error: 'O convite falhou e a compensação não pôde ser concluída; o utilizador permanece pendente.' }, { status: 503 });
+    }
+    return NextResponse.json({ error: 'Não foi possível enviar o convite; o utilizador foi removido.' }, { status: 503 });
+  }
   return NextResponse.json({ id: user.id }, { status: 201 });
 }
