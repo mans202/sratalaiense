@@ -41,7 +41,7 @@ export default function SportsAdmin(){
  const assignedCoachIds=new Set(assignments.filter(m=>m.teamId===teamId).map(m=>m.userId));
  const availableAthletes=athleteOptions;
  const availableCoaches=coaches.filter(c=>!assignedCoachIds.has(c.id));
- const seasonYears=season.match(/^(20\\d{2})\\/(20\\d{2})$/);
+ const seasonYears=season.match(/^(20\d{2})\/(20\d{2})$/);
  const seasonValid=!!seasonYears&&Number(seasonYears[2])===Number(seasonYears[1])+1;
  const load=useCallback(async()=>{
   try{
