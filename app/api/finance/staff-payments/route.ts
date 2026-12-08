@@ -5,6 +5,7 @@ import { currentClubScope } from '../../../../lib/tenant-context';
 import { validAmountCents } from '../../../../lib/finance-policy';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 const staffRoles = ['CLUB_MANAGER', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE', 'COACH'] as const;
@@ -107,14 +108,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ payment: { id: existing.id }, replayed: true });
     }
 
-    const payment = await prisma.staffPayment.create({
-      data: {
-        clubId, recipientId, recordedById: session.user.id, description,
-        amountCents: body.amountCents, period, paidAt,
-        reference: typeof reference === 'string' ? reference.trim() || null : null,
-        idempotencyKey: key,
-      },
-      select: { id: true, clubId: true, recipientId: true, description: true, amountCents: true, period: true, paidAt: true },
+    const payment = await prisma.$transaction(async tx => {
+      const created = await tx.staffPayment.create({
+        data: {
+          clubId, recipientId, recordedById: session.user.id, description,
+          amountCents: body.amountCents, period, paidAt,
+          reference: typeof reference === 'string' ? reference.trim() || null : null,
+          idempotencyKey: key,
+        },
+        select: { id: true, clubId: true, recipientId: true, description: true, amountCents: true, period: true, paidAt: true },
+      });
+      await writeSportsAudit(tx, { clubId, actorId: session.user.id, entityType: 'STAFF_PAYMENT', entityId: created.id, action: 'CREATED', after: { recipientId: created.recipientId, amountCents: created.amountCents, period: created.period, paidAt: created.paidAt } });
+      return created;
     });
     return NextResponse.json({ payment, replayed: false }, { status: 201 });
   } catch (error) {
