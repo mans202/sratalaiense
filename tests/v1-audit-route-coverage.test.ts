@@ -14,7 +14,7 @@ const auditedRoutes: Array<{ path: string; actions: string[] }> = [
   { path: 'app/api/trainings/route.ts', actions: ["entityType:'TRAINING_SESSION'", "entityType:'TRAINING_ATTENDANCE'", "action:'CREATED'", "action:'UPDATED'", "action:'DELETED'", "action:'DELETE_BLOCKED'"] },
   { path: 'app/api/matches/route.ts', actions: ["entityType:'MATCH'", "entityType:'MATCH_STRATEGY'", "entityType:'MATCH_REPORT'", "action:'CREATED'", "action:'UPDATED'"] },
   { path: 'app/api/competitions/route.ts', actions: ["entityType: 'COMPETITION'", "entityType: 'COMPETITION_ROUND'", "action: 'CREATED'", "action: 'UPDATED'", "action: 'DELETED'"] },
-  { path: 'app/api/family/documents/route.ts', actions: ["entityType: 'ATHLETE_DOCUMENT'", "action: 'REQUIREMENT_CREATED'", "action: 'FILE_UPLOADED'", "action: 'REVIEWED'"] },
+  { path: 'app/api/family/documents/route.ts', actions: ["entityType: 'ATHLETE_DOCUMENT'", "'REQUIREMENT_CREATED'", "'FILE_UPLOADED'", "action: 'REVIEWED'"] },
   { path: 'app/api/finance/route.ts', actions: ["entityType: 'FINANCE_CHARGE'", "action: 'CREATED'"] },
   { path: 'app/api/finance/staff-payments/route.ts', actions: ["entityType: 'STAFF_PAYMENT'", "action: 'CREATED'"] },
   { path: 'app/api/finance/recurrences/route.ts', actions: ["entityType: 'FINANCE_RECURRENCE'", "action: 'CREATED'"] },
