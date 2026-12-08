@@ -71,8 +71,8 @@ test('athlete match history requires a matching authenticated session and scopes
 test('coach athlete administration list is restricted to assigned team memberships', () => {
   const source = readFileSync('app/api/admin/athletes/route.ts', 'utf8');
   assert.match(source, /scope\.role==='COACH'\?\{memberships:\{some:\{team:\{coaches:\{some:\{userId:scope\.userId!\}\}\}\}\}\}/);
-  assert.match(source, /const scopedInclude=scope\.role==='COACH'/);
-  assert.match(source, /include:scopedInclude/);
+  assert.match(source, /const\s+scopedInclude\s*=\s*scope\.role\s*===\s*'COACH'/);
+  assert.match(source, /include:\s*scopedInclude/);
   assert.match(source, /const updateInclude=scope\.role==='COACH'/);
   assert.match(source, /include:updateInclude/);
 });
