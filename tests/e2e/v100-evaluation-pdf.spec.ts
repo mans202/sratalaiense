@@ -44,8 +44,8 @@ test('Chromium generates an intact A4 evaluation PDF with the correct club and a
   await expect(report).toContainText('PDF-REPORT-CONTENT');
   await expect(report.locator('.report-club-brand .eyebrow')).not.toContainText('Clube não identificado');
 
-  await expect(report.locator('.report-club-logo')).toHaveAttribute('src', /^data:image\\/png;base64,/);
-  await expect(report.locator('.report-athlete-photo')).toHaveAttribute('src', /^data:image\\/png;base64,/);
+  await expect(report.locator('.report-club-logo')).toHaveAttribute('src', /^data:image\/png;base64,/);
+  await expect(report.locator('.report-athlete-photo')).toHaveAttribute('src', /^data:image\/png;base64,/);
   await expect(report.locator('.evaluation-radar polygon')).toHaveCount(6);
 
   await page.evaluate(() => {
@@ -87,4 +87,5 @@ test('Chromium generates an intact A4 evaluation PDF with the correct club and a
     expect(managementResponse.status()).toBe(403);
   } finally {
     await guardianContext.close();
-  }});
+  }
+}););
