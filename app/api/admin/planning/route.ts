@@ -43,7 +43,8 @@ export async function GET(req: NextRequest) {
   if (!ctx.global && !await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'VIEW',teamId})) return fail('Sem permissão para consultar planeamento',403);
   const cycles = await prisma.planningCycle.findMany({ where: { teamId, ...(ctx.global ? {} : { clubId: ctx.clubId! }) }, include: { trainings: { select: { id: true, startsAt: true, durationMinutes: true, status: true }, orderBy: { startsAt: 'asc' }, take: 50 }, _count: { select: { trainings: true } } }, orderBy: [{ startsAt: 'asc' }, { kind: 'asc' }] });
   const canWrite = ctx.global || await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'CREATE',teamId}) || await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'UPDATE',teamId});
-  return NextResponse.json({ cycles: cycles.map(({ _count, ...cycle }) => ({ ...cycle, trainingCount: _count.trainings })), canWrite });
+  const canDelete = ctx.global || await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'DELETE',teamId});
+  return NextResponse.json({ cycles: cycles.map(({ _count, ...cycle }) => ({ ...cycle, trainingCount: _count.trainings })), canWrite, canDelete });
 }
 export async function POST(req: NextRequest) {
   if (!financeOriginAllowed(req)) return fail('Origem não autorizada', 403);
