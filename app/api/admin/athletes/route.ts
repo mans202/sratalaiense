@@ -60,7 +60,17 @@ export async function GET(request: NextRequest) {
   role: 'GUARDIAN',
   isActive: true,
   ...(scope.global ? {} : { clubMemberships: { some: { clubId: scope.clubId!, isActive: true } } }),
-  ...(scope.role === 'COACH' ? { guardians: { some: { athlete: { memberships: { some: { team: { coaches: { some: { userId: scope.userId! } } } } } } } } : {}),
+  ...(scope.role === 'COACH' ? {
+   guardians: {
+    some: {
+     athlete: {
+      memberships: {
+       some: { team: { coaches: { some: { userId: scope.userId! } } } },
+      },
+     },
+    },
+   },
+  } : {}),
  };
 
  if (params.get('mode') === 'options') {
