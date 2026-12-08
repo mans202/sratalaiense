@@ -205,15 +205,29 @@ export async function PATCH(request: NextRequest) {
     if (!id || !['APPROVED', 'REJECTED', 'EXPIRED'].includes(status) || reviewNote.length > 300 ||
         (status === 'REJECTED' && reviewNote.length < 3))
       return fail('Decisão documental inválida.', 400);
-    const result = await prisma.athleteDocument.updateMany({
+    const previous = await prisma.athleteDocument.findFirst({
       where: { id, ...(auth.scope ? { clubId: auth.scope.clubId } : {}) },
-      data: {
-        status: status as AthleteDocumentStatus,
-        reviewedById: auth.session.user.id, reviewedAt: new Date(),
-        reviewNote: reviewNote || null,
-      },
+      select: { id: true, clubId: true, athleteId: true, status: true, reviewNote: true },
     });
-    if (result.count !== 1) return fail('Documento não encontrado.', 404);
+    if (!previous) return fail('Documento não encontrado.', 404);
+    const updated = await prisma.$transaction(async tx => {
+      const result = await tx.athleteDocument.updateMany({
+        where: { id, clubId: previous.clubId, status: previous.status },
+        data: {
+          status: status as AthleteDocumentStatus,
+          reviewedById: auth.session.user.id, reviewedAt: new Date(),
+          reviewNote: reviewNote || null,
+        },
+      });
+      if (result.count !== 1) return false;
+      await writeSportsAudit(tx, {
+        clubId: previous.clubId, actorId: auth.session.user.id, entityType: 'ATHLETE_DOCUMENT', entityId: id,
+        action: 'REVIEWED', before: { status: previous.status, reviewNote: previous.reviewNote },
+        after: { status, reviewNote: reviewNote || null }, metadata: { athleteId: previous.athleteId },
+      });
+      return true;
+    });
+    if (!updated) return fail('Documento alterado em simultâneo. Atualiza a página.', 409);
     return NextResponse.json({ updated: true }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('[athlete-documents] review_failed', { type: error instanceof Error ? error.name : 'UnknownError' });
