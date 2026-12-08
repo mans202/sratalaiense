@@ -80,6 +80,7 @@ export async function POST(req:NextRequest) {
   const team=await prisma.$transaction(async tx=>{
     const created=await tx.team.create({data:{name,season,clubId:scope.clubId,sportsSeasonId:sportsSeason?.id ?? null}});
     if(scope.role==='COACH') await tx.coachAssignment.create({data:{teamId:created.id,userId:scope.userId}});
+    await writeSportsAudit(tx,{clubId:created.clubId,actorId:scope.userId!,entityType:'TEAM',entityId:created.id,action:'CREATED',after:{name:created.name,season:created.season},metadata:{role:scope.role,coachAssignmentCreated:scope.role==='COACH'}});
     return created;
   });
   return NextResponse.json({team},{status:201});
@@ -95,7 +96,12 @@ export async function PATCH(req:NextRequest) {
   const found=await prisma.team.findUnique({where:{id}});
   if(!found || (!scope.global && found.clubId !== scope.clubId))return NextResponse.json({error:'Equipa não encontrada'},{status:404});
   const sportsSeason = found.clubId ? await prisma.sportsSeason.findUnique({ where: { clubId_label: { clubId: found.clubId, label: season } } }) : null;
-  return NextResponse.json({team:await prisma.team.update({where:{id},data:{name,season,sportsSeasonId:sportsSeason?.id ?? null}})});
+  const team=await prisma.$transaction(async tx=>{
+    const updated=await tx.team.update({where:{id},data:{name,season,sportsSeasonId:sportsSeason?.id ?? null}});
+    await writeSportsAudit(tx,{clubId:found.clubId,actorId:scope.userId!,entityType:'TEAM',entityId:id,action:'UPDATED',before:{name:found.name,season:found.season},after:{name:updated.name,season:updated.season},metadata:{changedFields:['name','season']}});
+    return updated;
+  });
+  return NextResponse.json({team});
 }
 
 export async function DELETE(req:NextRequest) {
