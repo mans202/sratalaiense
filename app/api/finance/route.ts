@@ -6,6 +6,7 @@ import { prisma } from '../../../lib/db';
 import { currentUser, sessionContext } from '../../../lib/session';
 import { canViewAthleteFinance, validAmountCents } from '../../../lib/finance-policy';
 import { canPerformClubAction } from '../../../lib/club-permissions';
+import { writeSportsAudit } from '../../../lib/sports-audit';
 
 
 /** Authorization never depends on the multi-club rollout flag. */
@@ -94,8 +95,12 @@ export async function POST(request: NextRequest) {
     }
     const athlete = await prisma.athlete.findFirst({ where: { id: body.athleteId, ...(scope ? { clubId: scope.clubId } : {}) }, select: { id: true } });
     if (!athlete) return fail('Atleta não encontrado.', 404);
-    const charge = await prisma.financeCharge.create({
-      data: { athleteId: athlete.id, description, amountCents: body.amountCents, dueAt, period, idempotencyKey: key, ...(scope ? { clubId: scope.clubId } : {}) },
+    const charge = await prisma.$transaction(async tx => {
+      const created = await tx.financeCharge.create({
+        data: { athleteId: athlete.id, description, amountCents: body.amountCents, dueAt, period, idempotencyKey: key, ...(scope ? { clubId: scope.clubId } : {}) },
+      });
+      await writeSportsAudit(tx, { clubId: created.clubId ?? scope?.clubId ?? null, actorId: user.id, entityType: 'FINANCE_CHARGE', entityId: created.id, action: 'CREATED', after: { athleteId: created.athleteId, amountCents: created.amountCents, dueAt: created.dueAt, period: created.period } });
+      return created;
     });
     return NextResponse.json({ charge: { id: charge.id, athleteId: charge.athleteId, amountCents: charge.amountCents }, replayed: false }, { status: 201 });
   } catch (error) {
