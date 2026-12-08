@@ -110,6 +110,7 @@ jobs:
           npx playwright test
           tests/e2e/v100-user-pagination.spec.ts
           tests/e2e/v100-sports-pagination.spec.ts
+          tests/e2e/v100-evaluation-pagination.spec.ts
         timeout-minutes: 12
       - name: Run v1.0 permission matrix HTTP regression once on desktop
         env:

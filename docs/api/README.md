@@ -33,6 +33,8 @@ Esta referência descreve os contratos e fronteiras de autorização mais releva
 | GET/POST | `/api/admin/users` | Listar e criar utilizadores | Gestores locais limitados ao clube; SUPER_ADMIN pode selecionar clube |
 
 O GET de utilizadores aceita `page` (default 1), `pageSize` (default 25, máximo 100), `q` (nome/email), `role` e `status=active|inactive`. A resposta mantém `users` como array e acrescenta `pagination` (`page`, `pageSize`, `total`, `totalPages`, `hasPrevious`, `hasNext`) e `stats` agregadas ao âmbito autorizado.
+
+O GET de atletas aceita `page` (default 1), `pageSize` (default 25, máximo 100), `q`, `teamId`, `status=active|inactive`, `sortBy=name|status` e `direction=asc|desc`. O GET de equipas aceita `page`, `pageSize` (máximo 100), `q` e `season`. Ambos aplicam filtros e ordenação no servidor, devolvem `pagination` e contagens; as ordenações têm desempate estável por ID. O modo `options` das equipas devolve até 500 opções para seletores.
 | PATCH | `/api/admin/users/:id` | Alterar dados/perfil/estado/associação | Protege conta global, impede auto-elevação e contas partilhadas; alterações auditadas |
 | PATCH | `/api/admin/access` | Ativar/desativar atleta ou encarregado | Verifica papel e âmbito; alterações de estado auditadas |
 
@@ -43,6 +45,8 @@ O GET de utilizadores aceita `page` (default 1), `pageSize` (default 25, máximo
 | GET | `/api/evaluation-athletes` | Lista de atletas disponíveis para avaliação | Perfis técnicos autorizados; atletas ativos; Coach limitado às equipas atribuídas |
 | GET/POST/PATCH/DELETE/PUT | `/api/evaluations` | Histórico, criação, edição, publicação, arquivo e recuperação | Papel + clube + equipa; guardian não tem acesso direto |
 | GET | `/api/athlete-history?athleteId=...` | Histórico familiar publicado | Guardian associado ou staff autorizado |
+
+O GET de avaliações aceita `athleteId`, `page` (default 1), `pageSize` (default 10, máximo 100) e `deleted=true` para perfis autorizados. Devolve `evaluations` e `pagination`; a ordenação é por `createdAt` e ID, ambos descendentes. O histórico do atleta aceita `evaluationPage`, `evaluationPageSize` (default 10, máximo 100) e `season`; devolve `evaluationPagination`, contagens, última avaliação, anterior e evolução. O gráfico utiliza até às 1000 avaliações publicadas mais recentes do âmbito selecionado. A lista `matchStats` ainda não tem paginação própria.
 | GET | `/api/athletes/:id/training-summary` | Resumo do atleta | Guardian associado ou staff autorizado |
 
 ## Competições, jogos, treino e planeamento
@@ -61,10 +65,10 @@ Os endpoints em `/api/finance/*` aplicam o âmbito de clube e permissões FINANC
 
 ## Contratos de listas — trabalho pendente
 
-A auditoria de 7 de dezembro de 2026 identificou listas ainda sem paginação server-side ou com limites fixos. Não assumir que os limites atuais equivalem a paginação completa.
+A paginação server-side está implementada na administração de atletas, equipas e utilizadores e no histórico de avaliações individuais. Permanecem por implementar ou validar as seguintes listas; não assumir que limites fixos equivalem a paginação completa.
 
-- `/api/admin/athletes`, `/api/admin/users`, `/api/admin/teams`, `/api/admin/assignments`.
-- `/api/evaluations` e `/api/evaluation-athletes`.
+- `/api/admin/assignments` e `/api/evaluation-athletes`.
+- `matchStats` em `/api/athlete-history`.
 - `/api/competitions`, `/api/matches`, `/api/trainings`, `/api/admin/planning`.
 - `/api/finance/reports`.
 

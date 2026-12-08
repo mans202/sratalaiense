@@ -222,11 +222,14 @@ Se o encarregado ainda não existir, cria primeiro o utilizador na área **Utili
 
 As listas de atletas e treinadores são limitadas ao clube e às permissões do utilizador. Um treinador só pode gerir associações nas equipas que lhe estão atribuídas.
 
-### 8.4 Filtrar e manter a lista de atletas
+### 8.4 Filtrar e manter as listas de atletas e equipas
 
-- Usa os separadores **Ativos** e **Atletas desativados** para alternar o estado.
+- Na lista de atletas, usa os separadores **Ativos** e **Atletas desativados** para alternar o estado.
 - Pesquisa por nome e filtra por equipa/escalão ou por atletas sem escalão.
-- Usa os controlos de ordenação e paginação para navegar na lista.
+- A lista de atletas é paginada no servidor. Escolhe 10, 15, 20, 50 ou 100 registos por página e utiliza **Anterior** e **Seguinte** para navegar; o total corresponde ao filtro completo.
+- Na lista de equipas, pesquisa por nome e filtra por época. Também podes escolher 10, 15, 20, 50 ou 100 registos por página.
+- A ordenação, a pesquisa e os filtros das listas de atletas e equipas são aplicados no servidor.
+- A tabela de associações permite filtrar por equipa, época e clube e navegar pelos registos apresentados.
 - Desativa um atleta para preservar o histórico quando já não deve aparecer nas listas operacionais.
 - A eliminação definitiva só é permitida quando não existem avaliações, jogos, presenças, registos financeiros ou documentos associados.
 
@@ -392,9 +395,10 @@ Antes de publicar, confirma que escolheste o atleta certo e que os comentários 
 2. Seleciona o atleta.
 3. Escolhe uma época, se quiseres limitar a consulta.
 4. Consulta o perfil de competências, percurso desportivo e registos de avaliação.
-5. Utiliza **Imprimir / Guardar PDF** para gerar uma cópia para arquivo ou reunião, quando necessário.
+5. No histórico de avaliações, escolhe 10, 20, 50 ou 100 registos por página e utiliza **Anterior** e **Seguinte** para navegar. A época selecionada é aplicada no servidor.
+6. Utiliza **Imprimir / Guardar PDF** para gerar uma cópia para arquivo ou reunião, quando necessário.
 
-A evolução deve ser interpretada ao longo do tempo e em contexto. Uma classificação isolada não deve ser usada como única medida do desenvolvimento de um atleta.
+A lista de avaliações é paginada no servidor. O gráfico de evolução utiliza até às 1000 avaliações publicadas mais recentes do âmbito selecionado. A evolução deve ser interpretada ao longo do tempo e em contexto; uma classificação isolada não deve ser usada como única medida do desenvolvimento de um atleta.
 
 ## 13. Avisos e notificações
 
