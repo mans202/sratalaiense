@@ -9,6 +9,7 @@ import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { detectReceiptMime, receiptExtension, MAX_FINANCE_RECEIPT_BYTES } from '../../../../lib/finance-receipt';
 import { AthleteDocumentKind, AthleteDocumentStatus } from '@prisma/client';
 import { canUploadAthleteDocument } from '../../../../lib/family-document-retention';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 export const runtime = 'nodejs';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -92,19 +93,31 @@ export async function POST(request: NextRequest) {
       if (auth.scope && clubId !== auth.scope.clubId) return fail('Clube não autorizado.', 403);
       const athlete = await prisma.athlete.findFirst({ where: { id: athleteId, clubId }, select: { id: true } });
       if (!athlete) return fail('Atleta não encontrado neste clube.', 404);
-      const document = await prisma.athleteDocument.upsert({
-        where: { clubId_athleteId_kind: { clubId, athleteId, kind: kind as AthleteDocumentKind } },
-        create: {
-          clubId, athleteId, kind: kind as AthleteDocumentKind, isRequired: body.isRequired,
-          dueAt: dueAt ? new Date(dueAt + 'T12:00:00.000Z') : null,
-          retentionUntil: new Date(retentionUntil + 'T12:00:00.000Z'),
-        },
-        update: {
-          isRequired: body.isRequired,
-          dueAt: dueAt ? new Date(dueAt + 'T12:00:00.000Z') : null,
-          retentionUntil: new Date(retentionUntil + 'T12:00:00.000Z'),
-        },
-        select: { id: true, athleteId: true, kind: true, status: true, isRequired: true, dueAt: true, retentionUntil: true },
+      const document = await prisma.$transaction(async tx => {
+        const key = { clubId_athleteId_kind: { clubId, athleteId, kind: kind as AthleteDocumentKind } };
+        const previous = await tx.athleteDocument.findUnique({ where: key, select: { id: true, status: true, isRequired: true, dueAt: true, retentionUntil: true } });
+        const saved = await tx.athleteDocument.upsert({
+          where: key,
+          create: {
+            clubId, athleteId, kind: kind as AthleteDocumentKind, isRequired: body.isRequired,
+            dueAt: dueAt ? new Date(dueAt + 'T12:00:00.000Z') : null,
+            retentionUntil: new Date(retentionUntil + 'T12:00:00.000Z'),
+          },
+          update: {
+            isRequired: body.isRequired,
+            dueAt: dueAt ? new Date(dueAt + 'T12:00:00.000Z') : null,
+            retentionUntil: new Date(retentionUntil + 'T12:00:00.000Z'),
+          },
+          select: { id: true, athleteId: true, kind: true, status: true, isRequired: true, dueAt: true, retentionUntil: true },
+        });
+        await writeSportsAudit(tx, {
+          clubId, actorId: auth.session.user.id, entityType: 'ATHLETE_DOCUMENT', entityId: saved.id,
+          action: previous ? 'REQUIREMENT_UPDATED' : 'REQUIREMENT_CREATED',
+          before: previous ? { status: previous.status, isRequired: previous.isRequired, dueAt: previous.dueAt, retentionUntil: previous.retentionUntil } : null,
+          after: { kind: saved.kind, status: saved.status, isRequired: saved.isRequired, dueAt: saved.dueAt, retentionUntil: saved.retentionUntil },
+          metadata: { athleteId },
+        });
+        return saved;
       });
       return NextResponse.json({ document }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } });
     }
