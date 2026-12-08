@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../../lib/db';
 import { sessionContext } from '../../../lib/session';
 import { currentClubScope } from '../../../lib/tenant-context';
@@ -47,12 +48,12 @@ export async function GET(req:NextRequest) {
   const athleteId=req.nextUrl.searchParams.get('athleteId')||'';
   if(!athleteId||!await canAccess(athleteId,principal))return NextResponse.json({error:'Atleta não autorizado'},{status:403});
   const includeDeleted=req.nextUrl.searchParams.get('deleted')==='true'&&['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR', 'ADMINISTRATIVE'].includes(principal.role);
-  const where={
+  const where: Prisma.EvaluationWhereInput = {
     athleteId,
     deletedAt:includeDeleted?{not:null}:null,
     ...(principal.role==='COACH'?{AND:[
       {team:{coaches:{some:{userId:user.id}}}},
-      {OR:[{authorId:user.id},{status:'PUBLISHED'}]},
+      {OR:[{authorId:user.id},{status:'PUBLISHED' as const}]},
     ]}:{})
   };
   const requested=parseServerPagination(req.nextUrl.searchParams,{defaultPageSize:10,maxPageSize:100});
