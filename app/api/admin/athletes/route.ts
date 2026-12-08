@@ -48,9 +48,11 @@ export async function GET(request: NextRequest) {
    { displayName: { contains: search, mode: 'insensitive' } },
   ],
  } : null;
- const athleteWhere: Prisma.AthleteWhereInput = scope.global ? {} : scope.role === 'COACH'
-  ? { memberships: { some: { team: { coaches: { some: { userId: scope.userId } } } } } }
-  : scope.role === 'GUARDIAN' ? { guardians: { some: { userId: scope.userId } } } : { clubId: scope.clubId! };
+ const athleteWhere: Prisma.AthleteWhereInput = scope.global ? {} : {
+  clubId: scope.clubId!,
+  ...(scope.role === 'COACH' ? { memberships: { some: { team: { coaches: { some: { userId: scope.userId } } } } } } : {}),
+  ...(scope.role === 'GUARDIAN' ? { guardians: { some: { userId: scope.userId } } } : {}),
+ };
  const scopedInclude = scope.role === 'COACH'
   ? { ...include, memberships: { where: { team: { coaches: { some: { userId: scope.userId! } } } }, include: { team: true } } }
   : include;
