@@ -150,11 +150,11 @@ jobs:
           SRA_MULTICLUB_ENABLED: "true"
         run: npx playwright test tests/e2e/v067-family-experience.spec.ts --project=desktop --project=tablet --project=mobile --workers=1
         timeout-minutes: 8
-      - name: Run v0.68 planning hierarchy E2E on desktop, tablet and mobile
+      - name: Run v0.68 and v0.74 coach planning E2E on desktop, tablet and mobile
         env:
           SRA_MULTICLUB_ENABLED: "true"
-        run: npx playwright test tests/e2e/v068-planning-hierarchy.spec.ts --project=desktop --project=tablet --project=mobile --workers=1
-        timeout-minutes: 8
+        run: npx playwright test tests/e2e/v068-planning-hierarchy.spec.ts tests/e2e/v074-coach-planning.spec.ts --project=desktop --project=tablet --project=mobile --workers=1
+        timeout-minutes: 10
       - name: Run v0.70 competitions, rounds and match-sheet E2E on desktop, tablet and mobile
         run: npx playwright test tests/e2e/v070-competition-flow.spec.ts --project=desktop --project=tablet --project=mobile --workers=1
         timeout-minutes: 8

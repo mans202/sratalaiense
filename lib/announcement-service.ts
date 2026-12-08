@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
+import { writeSportsAudit } from "./sports-audit";
 import { appOrigin, institutionalEmail } from "./email/template";
 import {
   authorsNotices,
@@ -159,7 +160,8 @@ export async function createNotice(
           body: a.body,
         },
       });
-      if (input.intent === "PUBLISH") await publish(db, a.id);
+      const recipientCount = input.intent === "PUBLISH" ? await publish(db, a.id) : 0;
+      await writeSportsAudit(db, { clubId: a.clubId ?? clubId ?? null, actorId: user.id, entityType: "ANNOUNCEMENT", entityId: a.id, action: input.intent === "PUBLISH" ? "PUBLISHED" : "CREATED", after: { title: a.title, audience: a.audience, teamId: a.teamId, status: input.intent === "PUBLISH" ? "PUBLISHED" : "DRAFT" }, metadata: { version: a.version, recipientCount } });
       return {
         id: a.id,
         status: input.intent === "PUBLISH" ? "PUBLISHED" : "DRAFT",
@@ -208,7 +210,7 @@ export async function updateNotice(
         if (!managesNotices(user.role))
           throw new NoticeError("Sem permissão para arquivar avisos.", 403);
         const archive = v.action === "ARCHIVE";
-        await db.announcement.update({
+        const updated = await db.announcement.update({
           where: { id },
           data: {
             status: archive
@@ -225,6 +227,7 @@ export async function updateNotice(
             where: { announcementId: id, status: { in: ["PENDING", "RETRY"] } },
             data: { status: "CANCELLED" },
           });
+        await writeSportsAudit(db, { clubId: old.clubId ?? clubId ?? null, actorId: user.id, entityType: "ANNOUNCEMENT", entityId: id, action: archive ? "ARCHIVED" : "RESTORED", before: { title: old.title, status: old.status, version: old.version, deletedAt: old.deletedAt }, after: { title: updated.title, status: updated.status, version: updated.version, deletedAt: updated.deletedAt } });
         return {
           id,
           status: archive
@@ -270,7 +273,8 @@ export async function updateNotice(
           body: a.body,
         },
       });
-      if (!old.publishedAt && input.intent === "PUBLISH") await publish(db, id);
+      const recipientCount = !old.publishedAt && input.intent === "PUBLISH" ? await publish(db, id) : 0;
+      await writeSportsAudit(db, { clubId: old.clubId ?? clubId ?? null, actorId: user.id, entityType: "ANNOUNCEMENT", entityId: id, action: !old.publishedAt && input.intent === "PUBLISH" ? "PUBLISHED" : "UPDATED", before: { title: old.title, audience: old.audience, teamId: old.teamId, status: old.status, version: old.version }, after: { title: a.title, audience: a.audience, teamId: a.teamId, status: !old.publishedAt && input.intent === "PUBLISH" ? "PUBLISHED" : a.status, version: a.version }, metadata: { recipientCount } });
       return {
         id,
         status:

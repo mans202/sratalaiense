@@ -4,6 +4,7 @@ import { currentUser, sessionContext } from '../../../lib/session';
 import { currentClubScope } from '../../../lib/tenant-context';
 import { canPerformClubAction } from '../../../lib/club-permissions';
 import { financeOriginAllowed } from '../../../lib/finance-origin';
+import { writeSportsAudit } from '../../../lib/sports-audit';
 
 type Scope = { global: boolean; clubId: string | null; role: string; userId: string };
 async function getScope(): Promise<Scope | null> {
@@ -90,8 +91,12 @@ export async function POST(req: NextRequest) {
       const number = Number(body.number);
       if (!Number.isInteger(number) || number < 1 || number > 100) return NextResponse.json({ error: 'Seleciona uma jornada entre 1 e 100.' }, { status: 400 });
       const scheduledAt = parseDate(body.scheduledAt);
-      const round = await prisma.competitionRound.create({
-        data: { competitionId, clubId: competition.clubId, number, name: `Jornada ${number}`, scheduledAt },
+      const round = await prisma.$transaction(async tx => {
+        const created = await tx.competitionRound.create({
+          data: { competitionId, clubId: competition.clubId, number, name: `Jornada ${number}`, scheduledAt },
+        });
+        await writeSportsAudit(tx, { clubId: competition.clubId, actorId: scope.userId, entityType: 'COMPETITION_ROUND', entityId: created.id, action: 'CREATED', after: { competitionId, number, name: created.name, scheduledAt } });
+        return created;
       });
       return NextResponse.json({ round }, { status: 201 });
     }
@@ -100,7 +105,11 @@ export async function POST(req: NextRequest) {
     if (!clubId) return NextResponse.json({ error: 'Clube obrigatório' }, { status: 400 });
     const club = await prisma.club.findFirst({ where: { id: clubId, isActive: true }, select: { id: true } });
     if (!club) return NextResponse.json({ error: 'Clube inválido' }, { status: 404 });
-    const competition = await prisma.competition.create({ data: { ...data, clubId } });
+    const competition = await prisma.$transaction(async tx => {
+      const created = await tx.competition.create({ data: { ...data, clubId } });
+      await writeSportsAudit(tx, { clubId, actorId: scope.userId, entityType: 'COMPETITION', entityId: created.id, action: 'CREATED', after: { name: created.name, season: created.season, gameFormat: created.gameFormat, durationMinutes: created.durationMinutes } });
+      return created;
+    });
     return NextResponse.json({ competition }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Dados inválidos';
@@ -116,26 +125,31 @@ export async function PATCH(req: NextRequest) {
     if (body.action === 'setActive') {
       const id = typeof body.id === 'string' ? body.id : '';
       if (typeof body.isActive !== 'boolean') return NextResponse.json({ error: 'Estado da competição inválido' }, { status: 400 });
-      const old = await prisma.competition.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true } });
+      const old = await prisma.competition.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, clubId: true, name: true, isActive: true } });
       if (!old) return NextResponse.json({ error: 'Competição não encontrada' }, { status: 404 });
-      const competition = await prisma.competition.update({ where: { id }, data: { isActive: body.isActive } });
+      const competition = await prisma.$transaction(async tx => {
+        const updated = await tx.competition.update({ where: { id }, data: { isActive: body.isActive } });
+        await writeSportsAudit(tx, { clubId: old.clubId, actorId: scope.userId, entityType: 'COMPETITION', entityId: id, action: body.isActive ? 'ACTIVATED' : 'ARCHIVED', before: { name: old.name, isActive: old.isActive }, after: { name: updated.name, isActive: updated.isActive } });
+        return updated;
+      });
       return NextResponse.json({ competition });
     }
     if (body.action === 'updateRound') {
       const id = typeof body.id === 'string' ? body.id : '';
-      const old = await prisma.competitionRound.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, competitionId: true, clubId: true } });
+      const old = await prisma.competitionRound.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, competitionId: true, clubId: true, number: true, name: true, scheduledAt: true } });
       if (!old) return NextResponse.json({ error: 'Jornada não encontrada' }, { status: 404 });
       const number = Number(body.number);
       if (!Number.isInteger(number) || number < 1 || number > 100) return NextResponse.json({ error: 'Seleciona uma jornada entre 1 e 100.' }, { status: 400 });
       const scheduledAt = parseDate(body.scheduledAt);
-      const round = await prisma.competitionRound.update({
-        where: { id },
-        data: { number, name: `Jornada ${number}`, scheduledAt },
+      const round = await prisma.$transaction(async tx => {
+        const updated = await tx.competitionRound.update({ where: { id }, data: { number, name: `Jornada ${number}`, scheduledAt } });
+        await writeSportsAudit(tx, { clubId: old.clubId, actorId: scope.userId, entityType: 'COMPETITION_ROUND', entityId: id, action: 'UPDATED', before: { competitionId: old.competitionId, number: old.number, name: old.name, scheduledAt: old.scheduledAt }, after: { competitionId: updated.competitionId, number: updated.number, name: updated.name, scheduledAt: updated.scheduledAt } });
+        return updated;
       });
       return NextResponse.json({ round });
     }
     const id = typeof body.id === 'string' ? body.id : '';
-    const old = await prisma.competition.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, clubId: true, season: true } });
+    const old = await prisma.competition.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, select: { id: true, clubId: true, name: true, season: true, category: true, format: true, gameFormat: true, durationMinutes: true, startsAt: true, endsAt: true } });
     if (!old) return NextResponse.json({ error: 'Competição não encontrada' }, { status: 404 });
     const data = parseCompetition(body);
     if (data.season !== old.season && await prisma.match.count({ where: { competitionId: id } })) return NextResponse.json({ error: 'Não é possível alterar a época de uma competição que já tem jogos associados.' }, { status: 409 });
@@ -144,7 +158,11 @@ export async function PATCH(req: NextRequest) {
     if (matches.some(match => match.players.length > maxStarters)) return NextResponse.json({ error: 'O novo formato não é compatível com titulares já registados em jogos desta competição.' }, { status: 409 });
     const overDuration = await prisma.match.findFirst({ where: { competitionId: id, durationMinutes: null, players: { some: { minutes: { gt: data.durationMinutes } } } }, select: { id: true } });
     if (overDuration) return NextResponse.json({ error: 'A duração por defeito não pode ser inferior aos minutos já registados num jogo sem duração própria.' }, { status: 409 });
-    const competition = await prisma.competition.update({ where: { id }, data });
+    const competition = await prisma.$transaction(async tx => {
+      const updated = await tx.competition.update({ where: { id }, data });
+      await writeSportsAudit(tx, { clubId: old.clubId, actorId: scope.userId, entityType: 'COMPETITION', entityId: id, action: 'UPDATED', before: { name: old.name, season: old.season, category: old.category, format: old.format, gameFormat: old.gameFormat, durationMinutes: old.durationMinutes, startsAt: old.startsAt, endsAt: old.endsAt }, after: { name: updated.name, season: updated.season, category: updated.category, format: updated.format, gameFormat: updated.gameFormat, durationMinutes: updated.durationMinutes, startsAt: updated.startsAt, endsAt: updated.endsAt }, metadata: { changedFields: Object.keys(data) } });
+      return updated;
+    });
     return NextResponse.json({ competition });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Dados inválidos';
@@ -162,7 +180,14 @@ export async function DELETE(req: NextRequest) {
       const round = await prisma.competitionRound.findFirst({ where: { id, ...(scope.global ? {} : { clubId: scope.clubId! }) }, include: { _count: { select: { matches: true } } } });
       if (!round) return NextResponse.json({ error: 'Jornada não encontrada' }, { status: 404 });
       if (round._count.matches) return NextResponse.json({ error: 'A jornada tem jogos associados e não pode ser eliminada.' }, { status: 409 });
-      await prisma.competitionRound.delete({ where: { id } });
+      await prisma.$transaction(async tx => {
+        const current = await tx.competitionRound.findFirst({ where: { id, clubId: round.clubId }, select: { id: true, competitionId: true, clubId: true, number: true, name: true, scheduledAt: true } });
+        if (!current) throw new Error('ROUND_NOT_FOUND');
+        const matchCount = await tx.match.count({ where: { roundId: id } });
+        if (matchCount) throw new Error('ROUND_IN_USE');
+        await tx.competitionRound.delete({ where: { id } });
+        await writeSportsAudit(tx, { clubId: current.clubId, actorId: scope.userId, entityType: 'COMPETITION_ROUND', entityId: id, action: 'DELETED', before: current, metadata: { matchCount } });
+      });
       return NextResponse.json({ ok: true });
     }
     const id = typeof body.id === 'string' ? body.id : '';
@@ -170,11 +195,18 @@ export async function DELETE(req: NextRequest) {
     if (!competition) return NextResponse.json({ error: 'Competição não encontrada' }, { status: 404 });
     if (competition._count.matches) return NextResponse.json({ error: 'A competição tem jogos associados; arquiva-a em vez de a eliminar.' }, { status: 409 });
     await prisma.$transaction(async tx => {
+      const current = await tx.competition.findFirst({ where: { id, clubId: competition.clubId }, select: { id: true, clubId: true, name: true, season: true, gameFormat: true } });
+      if (!current) throw new Error('COMPETITION_NOT_FOUND');
+      const matchCount = await tx.match.count({ where: { competitionId: id } });
+      if (matchCount) throw new Error('COMPETITION_IN_USE');
       await tx.competitionRound.deleteMany({ where: { competitionId: id, clubId: competition.clubId } });
       await tx.competition.delete({ where: { id } });
+      await writeSportsAudit(tx, { clubId: current.clubId, actorId: scope.userId, entityType: 'COMPETITION', entityId: id, action: 'DELETED', before: current, metadata: { matchCount } });
     });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Não foi possível eliminar' }, { status: 400 });
+    const message = error instanceof Error ? error.message : 'Não foi possível eliminar';
+    const status = message === 'ROUND_NOT_FOUND' || message === 'COMPETITION_NOT_FOUND' ? 404 : message === 'ROUND_IN_USE' || message === 'COMPETITION_IN_USE' ? 409 : 400;
+    return NextResponse.json({ error: message }, { status });
   }
 }

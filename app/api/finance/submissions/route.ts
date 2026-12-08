@@ -9,6 +9,7 @@ import { canSubmitFinanceReceipt, validAmountCents } from '../../../../lib/finan
 import { detectReceiptMime, receiptExtension, MAX_FINANCE_RECEIPT_BYTES } from '../../../../lib/finance-receipt';
 import { Prisma } from '@prisma/client';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 export const runtime = 'nodejs';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -50,11 +51,13 @@ export async function POST(request: NextRequest) {
       if (!charge || charge.status === 'CANCELLED' || (charge.recurrenceId && charge.period && charge.period > new Date().toISOString().slice(0, 7))) throw new Error('INVALID_CHARGE');
       const committed = charge.payments.filter(p => p.validationStatus !== 'REJECTED').reduce((sum, p) => sum + p.amountCents, 0);
       if (amount > charge.amountCents - committed) throw new Error('INVALID_BALANCE');
-      return tx.financePayment.create({ data: {
+      const created = await tx.financePayment.create({ data: {
         id: paymentId, chargeId, clubId: scope.clubId, amountCents: amount, method, paidAt: new Date(),
         recordedById: user.id, submittedById: user.id, validationStatus: 'PENDING',
         receiptBlobPath: blob.pathname,
       }, select: { id: true, validationStatus: true } });
+      await writeSportsAudit(tx, { clubId: scope.clubId, actorId: user.id, entityType: 'FINANCE_PAYMENT', entityId: created.id, action: 'SUBMITTED', after: { chargeId, amountCents: amount, method, validationStatus: created.validationStatus, hasReceipt: true }, metadata: { submittedByRole: user.role } });
+      return created;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     return NextResponse.json({ payment: result }, { status: 201 });
   } catch (error) {

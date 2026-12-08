@@ -6,6 +6,7 @@ import { validAmountCents } from '../../../../lib/finance-policy';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
 import { financeOriginAllowed } from '../../../../lib/finance-origin';
 import { seasonMonths, monthState } from '../../../../lib/finance-recurrence';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 export async function POST(request: NextRequest) {
@@ -42,6 +43,7 @@ export async function POST(request: NextRequest) {
         amountCents: body.amountCents, period,
         dueAt: new Date(period + '-08T12:00:00Z'), status: monthState(period, 0, body.amountCents),
       })) });
+      await writeSportsAudit(tx, { clubId: item.clubId ?? scope?.clubId ?? null, actorId: user.id, entityType: 'FINANCE_RECURRENCE', entityId: item.id, action: 'CREATED', after: { athleteId: item.athleteId, season: item.season, amountCents: item.amountCents, startsOn: item.startsOn, endsOn: item.endsOn }, metadata: { generatedChargeCount: months.length } });
       return item;
     });
     return NextResponse.json({ recurrenceId: recurrence.id, months: months.length }, { status: 201 });

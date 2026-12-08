@@ -6,6 +6,7 @@ import { financeOriginAllowed } from '../../../../lib/finance-origin';
 
 import { canPerformClubAction } from '../../../../lib/club-permissions';
 import { normalizeBankReference, reconciliationInputValid } from '../../../../lib/finance-reconciliation';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
@@ -64,10 +65,10 @@ export async function POST(request: NextRequest) {
         amountCents: target.amountCents, action: 'CONFIRMED',
       } });
       const paid = confirmed + target.amountCents;
-      await tx.financeCharge.update({
-        where: { id: charge.id },
-        data: { status: paid >= charge.amountCents ? 'PAID' : 'PARTIALLY_PAID' },
-      });
+      const nextChargeStatus = paid >= charge.amountCents ? 'PAID' : 'PARTIALLY_PAID';
+      await tx.financeCharge.update({ where: { id: charge.id }, data: { status: nextChargeStatus } });
+      await writeSportsAudit(tx, { clubId: charge.clubId ?? scope?.clubId ?? null, actorId: user.id, entityType: 'FINANCE_PAYMENT', entityId: target.id, action: 'RECONCILED', before: { validationStatus: target.validationStatus, reference: target.reference, chargeStatus: charge.status }, after: { validationStatus: 'CONFIRMED', reference: bankReference, chargeStatus: nextChargeStatus }, metadata: { chargeId: charge.id, amountCents: target.amountCents } });
+      await writeSportsAudit(tx, { clubId: charge.clubId ?? scope?.clubId ?? null, actorId: user.id, entityType: 'FINANCE_CHARGE', entityId: charge.id, action: 'STATUS_UPDATED', before: { status: charge.status }, after: { status: nextChargeStatus }, metadata: { paymentId: target.id } });
       return 'OK';
     });
     if (result === 'OK') return NextResponse.json({ reconciled: true });

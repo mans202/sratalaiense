@@ -5,6 +5,7 @@ import {enqueueActivityDeliveryMail} from '../../../lib/email/queue';
 import {sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
 import {canPerformClubAction} from '../../../lib/club-permissions';
+import {writeSportsAudit} from '../../../lib/sports-audit';
 import {validateAttendance} from '../../../lib/training-policy';
 import {resolveTrainingDateRange} from '../../../lib/training-calendar-range';
 import {summarizeAthleteTraining, type TrainingRecord} from '../../../lib/training-analytics';
@@ -88,7 +89,11 @@ export async function POST(req:NextRequest){
  try{
  const ctx=await context();if(!ctx)return fail('Acesso negado',403);if(ctx.role==='GUARDIAN')return fail('Acesso apenas de leitura',403);const b=await req.json();const data=fields(b);if(!ctx.ids.includes(data.teamId))return fail('Equipa não autorizada',403);if(ctx.scope&&!await canPerformClubAction({userId:ctx.user.id,clubId:ctx.scope.clubId,role:ctx.role,area:'TRAINING',action:'CREATE',teamId:data.teamId}))return fail('Sem permissão para criar treinos',403);
  const planningError=await validateTrainingCycle(data.teamId,data.planningCycleId,data.startsAt);if(planningError)return fail(planningError,400);
- const session=await prisma.trainingSession.create({data:{...data,...(ctx.scope?{clubId:ctx.scope.clubId}:{})}});return NextResponse.json({session},{status:201});
+ const session=await prisma.$transaction(async tx=>{
+  const created=await tx.trainingSession.create({data:{...data,...(ctx.scope?{clubId:ctx.scope.clubId}:{})}});
+  await writeSportsAudit(tx,{clubId:created.clubId??ctx.scope?.clubId??null,actorId:ctx.user.id,entityType:'TRAINING_SESSION',entityId:created.id,action:'CREATED',after:{teamId:created.teamId,startsAt:created.startsAt,durationMinutes:created.durationMinutes,location:created.location,status:created.status},metadata:{planningCycleId:created.planningCycleId}});
+  return created;
+ });return NextResponse.json({session},{status:201});
  }catch(e){return mutationError(e)}
 }
 export async function PATCH(req:NextRequest){
@@ -111,7 +116,12 @@ export async function PATCH(req:NextRequest){
   if(validationError)return fail(validationError,400);
   const coachNotes=typeof b.coachNotes==='string'?b.coachNotes.trim():'';
   if(coachNotes.length>2000)return fail('Notas demasiado longas',400);
-  const attendance=await prisma.trainingAttendance.upsert({where:{trainingId_athleteId:{trainingId:id,athleteId}},create:{trainingId:id,athleteId,present,participation,minutes,volumeValue,coachNotes:coachNotes||null,updatedById:ctx.user.id},update:{present,participation,minutes,volumeValue,coachNotes:coachNotes||null,updatedById:ctx.user.id}});
+  const attendance=await prisma.$transaction(async tx=>{
+   const previous=await tx.trainingAttendance.findUnique({where:{trainingId_athleteId:{trainingId:id,athleteId}}});
+   const saved=await tx.trainingAttendance.upsert({where:{trainingId_athleteId:{trainingId:id,athleteId}},create:{trainingId:id,athleteId,present,participation,minutes,volumeValue,coachNotes:coachNotes||null,updatedById:ctx.user.id},update:{present,participation,minutes,volumeValue,coachNotes:coachNotes||null,updatedById:ctx.user.id}});
+   await writeSportsAudit(tx,{clubId:old.clubId??ctx.scope?.clubId??null,actorId:ctx.user.id,entityType:'TRAINING_ATTENDANCE',entityId:`${id}:${athleteId}`,action:previous?'UPDATED':'CREATED',before:previous?{participation:previous.participation,minutes:previous.minutes,volumeValue:previous.volumeValue,present:previous.present}:null,after:{participation:saved.participation,minutes:saved.minutes,volumeValue:saved.volumeValue,present:saved.present},metadata:{trainingId:id,athleteId}});
+   return saved;
+  });
   return NextResponse.json({attendance});
  }
  const data=fields({...b,teamId:old.teamId,planningCycleId:b?.planningCycleId===undefined?old.planningCycleId:b.planningCycleId});
@@ -123,6 +133,7 @@ export async function PATCH(req:NextRequest){
  const activityDeliveryIds: string[] = [];
  const session=await prisma.$transaction(async tx=>{
   const saved=await tx.trainingSession.update({where:{id},data});
+  await writeSportsAudit(tx,{clubId:saved.clubId??ctx.scope?.clubId??null,actorId:ctx.user.id,entityType:'TRAINING_SESSION',entityId:id,action:'UPDATED',before:{startsAt:old.startsAt,durationMinutes:old.durationMinutes,location:old.location,status:old.status,planningCycleId:old.planningCycleId},after:{startsAt:saved.startsAt,durationMinutes:saved.durationMinutes,location:saved.location,status:saved.status,planningCycleId:saved.planningCycleId},metadata:{changedFields:Object.keys(data)}});
   if(relevantChange){
    const emitted=await emitTeamActivityNotification(tx,{
     clubId:old.clubId,
@@ -152,7 +163,23 @@ export async function DELETE(req:NextRequest){
  if(!old)return fail('Treino não encontrado',404);
  if(!ctx.ids.includes(old.teamId)||(ctx.scope&&old.clubId!==ctx.scope.clubId))return fail('Equipa não autorizada',403);
  if(ctx.scope&&!await canPerformClubAction({userId:ctx.user.id,clubId:ctx.scope.clubId,role:ctx.role,area:'TRAINING',action:'DELETE',teamId:old.teamId}))return fail('Sem permissão para eliminar treinos',403);
- await prisma.trainingSession.delete({where:{id}});
+ const deleted=await prisma.$transaction(async tx=>{
+  const current=await tx.trainingSession.findFirst({
+   where:{id,teamId:old.teamId,...(ctx.scope?{clubId:ctx.scope.clubId}:{})},
+   select:{id:true,teamId:true,clubId:true,startsAt:true,durationMinutes:true,location:true,objectives:true,equipment:true,status:true,planningCycleId:true},
+  });
+  if(!current)return {status:'NOT_FOUND' as const};
+  const attendanceCount=await tx.trainingAttendance.count({where:{trainingId:id}});
+  if(attendanceCount>0){
+   await writeSportsAudit(tx,{clubId:current.clubId,actorId:ctx.user.id,entityType:'TRAINING_SESSION',entityId:id,action:'DELETE_BLOCKED',before:current,metadata:{reason:'HAS_ATTENDANCE',attendanceCount}});
+   return {status:'IN_USE' as const,attendanceCount};
+  }
+  await tx.trainingSession.delete({where:{id}});
+  await writeSportsAudit(tx,{clubId:current.clubId,actorId:ctx.user.id,entityType:'TRAINING_SESSION',entityId:id,action:'DELETED',before:current,metadata:{attendanceCount}});
+  return {status:'DELETED' as const};
+ });
+ if(deleted.status==='NOT_FOUND')return fail('Treino não encontrado',404);
+ if(deleted.status==='IN_USE')return NextResponse.json({error:'O treino tem presenças registadas e não pode ser eliminado. Cancela o treino para preservar o histórico.',attendanceCount:deleted.attendanceCount},{status:409});
  return NextResponse.json({ok:true});
  } catch(e) { console.error('Failed to delete training',e); return fail('Não foi possível eliminar o treino.',500); }
 }
