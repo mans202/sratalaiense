@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../../lib/db';
 import { currentUser, sessionContext } from '../../../lib/session';
 import { currentClubScope } from '../../../lib/tenant-context';
 import { canPerformClubAction } from '../../../lib/club-permissions';
 import { guardianCanAccessAthlete } from '../../../lib/guardian-access';
+import { parseServerPagination, serverPaginationMetadata } from '../../../lib/server-pagination';
 
 export async function GET(req: NextRequest) {
   const user = await currentUser();
@@ -66,42 +68,88 @@ export async function GET(req: NextRequest) {
     : athlete.memberships;
   const visibleTeamIds = visibleMemberships.map(m => m.team.id);
 
-  const evaluations = await prisma.evaluation.findMany({
-    where: {
-      athleteId,
-      deletedAt: null,
-      ...(scope ? { team: { clubId: scope.clubId } } : {}),
-      ...(coachTeamIds ? { teamId: { in: coachTeamIds } } : {}),
-      ...(isGuardian
-        ? { status: 'PUBLISHED' }
-        : ['SUPER_ADMIN', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(role)
-          ? {}
-          : { OR: [{ status: 'PUBLISHED' }, { authorId: user.id }] }),
-    },
-    select: {
-      id: true,
-      status: true,
-      createdAt: true,
-      author: { select: { name: true } },
-      team: { select: { name: true, season: true } },
-      scores: { select: { criterion: true, score: true } },
-    },
-    orderBy: { createdAt: 'asc' },
-  });
-
+  const baseEvaluationWhere: Prisma.EvaluationWhereInput = {
+    athleteId,
+    deletedAt: null,
+    ...(scope ? { team: { clubId: scope.clubId } } : {}),
+    ...(coachTeamIds ? { teamId: { in: coachTeamIds } } : {}),
+    ...(isGuardian
+      ? { status: 'PUBLISHED' as const }
+      : ['SUPER_ADMIN', 'ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(role)
+        ? {}
+        : { OR: [{ status: 'PUBLISHED' as const }, { authorId: user.id }] }),
+  };
+  const selectedSeason = req.nextUrl.searchParams.get('season')?.trim() || '';
+  const evaluationWhere: Prisma.EvaluationWhereInput = selectedSeason
+    ? { AND: [baseEvaluationWhere, { team: { season: selectedSeason } }] }
+    : baseEvaluationWhere;
+  const requestedEvaluationPage = parseServerPagination(
+    new URLSearchParams({
+      page: req.nextUrl.searchParams.get('evaluationPage') || '1',
+      pageSize: req.nextUrl.searchParams.get('evaluationPageSize') || '10',
+    }),
+    { defaultPageSize: 10, maxPageSize: 100 },
+  );
+  const [evaluationTotal, publishedTotal, evaluationSeasonRows] = await Promise.all([
+    prisma.evaluation.count({ where: evaluationWhere }),
+    prisma.evaluation.count({ where: { AND: [evaluationWhere, { status: 'PUBLISHED' }] } }),
+    prisma.evaluation.findMany({
+      where: baseEvaluationWhere,
+      select: { teamId: true, team: { select: { season: true } } },
+      distinct: ['teamId'],
+      take: 1000,
+    }),
+  ]);
+  const evaluationTotalPages = Math.max(1, Math.ceil(evaluationTotal / requestedEvaluationPage.pageSize));
+  const evaluationPage = Math.min(requestedEvaluationPage.page, evaluationTotalPages);
+  const evaluationSkip = (evaluationPage - 1) * requestedEvaluationPage.pageSize;
+  const evaluationSelect = {
+    id: true,
+    status: true,
+    createdAt: true,
+    author: { select: { name: true } },
+    team: { select: { name: true, season: true } },
+    scores: { select: { criterion: true, score: true } },
+  } as const;
+  const [evaluations, latestPublished, evolutionRows] = await Promise.all([
+    prisma.evaluation.findMany({
+      where: evaluationWhere,
+      select: evaluationSelect,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: evaluationSkip,
+      take: requestedEvaluationPage.pageSize,
+    }),
+    prisma.evaluation.findMany({
+      where: { AND: [evaluationWhere, { status: 'PUBLISHED' }] },
+      select: evaluationSelect,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 2,
+    }),
+    prisma.evaluation.findMany({
+      where: { AND: [evaluationWhere, { status: 'PUBLISHED' }] },
+      select: {
+        id: true,
+        createdAt: true,
+        team: { select: { name: true, season: true } },
+        scores: { select: { criterion: true, score: true } },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 1000,
+    }),
+  ]);
+  const evaluationSeasons = [...new Set(evaluationSeasonRows.map(row => row.team?.season).filter((value): value is string => !!value))].sort().reverse();
   const seasons = [...new Map(visibleMemberships.map(m => [m.team.id, {
     id: m.team.id, name: m.team.name, season: m.team.season,
   }])).values()].sort((a, b) => a.season.localeCompare(b.season) || a.name.localeCompare(b.name));
-
-  const published = evaluations.filter(e => e.status === 'PUBLISHED');
-  const criteria = [...new Set(published.flatMap(e => e.scores.map(s => s.criterion)))].sort();
+  const chronologicalEvolutionRows = [...evolutionRows].reverse();
+  const criteria = [...new Set(chronologicalEvolutionRows.flatMap(e => e.scores.map(s => s.criterion)))].sort();
   const evolution = criteria.map(criterion => ({
     criterion,
-    history: published.flatMap(e => e.scores
+    history: chronologicalEvolutionRows.flatMap(e => e.scores
       .filter(s => s.criterion === criterion)
       .map(s => ({ date: e.createdAt, season: e.team?.season ?? 'Sem época', team: e.team?.name ?? 'Sem equipa', score: s.score }))),
   }));
-
+  const evaluationPagination = serverPaginationMetadata(evaluationPage, requestedEvaluationPage.pageSize, evaluationTotal);
   const matchStats = await prisma.matchPlayerStat.findMany({
     where: {
       athleteId,
@@ -126,7 +174,13 @@ export async function GET(req: NextRequest) {
     athlete: { id: athlete.id, name: athlete.name, fullName: athlete.fullName, displayName: athlete.displayName, photoDataUrl: athlete.photoDataUrl },
     seasons,
     evaluations,
+    evaluationPagination,
+    evaluationStats: { total: evaluationTotal, published: publishedTotal, criteriaCount: criteria.length },
+    evaluationSeasons,
+    latestPublished: latestPublished[0] || null,
+    previousPublished: latestPublished[1] || null,
     evolution,
+    evolutionTruncated: evolutionRows.length === 1000,
     matchStats,
   });
 }
