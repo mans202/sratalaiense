@@ -24,8 +24,8 @@ export async function GET() {
     ...(scope.role === 'GUARDIAN' ? { members: { some: { athlete: { guardians: { some: { userId: scope.userId } } } } } } : {}),
   };
   const [memberships, coaches, users] = await Promise.all([
-    prisma.teamMembership.findMany({ where: { team: teamWhere, ...(scope.role === 'GUARDIAN' ? { athlete: { guardians: { some: { userId: scope.userId } } } } : {}) } }),
-    scope.role === 'GUARDIAN' ? Promise.resolve([]) : prisma.coachAssignment.findMany({ where: { team: teamWhere } }),
+    prisma.teamMembership.findMany({ where: { team: teamWhere, ...(scope.role === 'GUARDIAN' ? { athlete: { guardians: { some: { userId: scope.userId } } } } : {}) }, include: { athlete: { select: { id: true, name: true } } } }),
+    scope.role === 'GUARDIAN' ? Promise.resolve([]) : prisma.coachAssignment.findMany({ where: { team: teamWhere }, include: { user: { select: { id: true, name: true, email: true } } } }),
     scope.global || ['CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(scope.role!)
       ? prisma.user.findMany({ where: { role: 'COACH', isActive: true, ...(scope.global ? {} : { clubMemberships: { some: { clubId: scope.clubId!, role: 'COACH', isActive: true } } }) }, select: { id: true, name: true, email: true } })
       : Promise.resolve([]),

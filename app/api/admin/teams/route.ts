@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../../../lib/db';
 import { sessionContext } from '../../../../lib/session';
 import { currentClubScope } from '../../../../lib/tenant-context';
@@ -6,6 +7,7 @@ import { canPerformClubAction, type Action } from '../../../../lib/club-permissi
 import { isValidSportsSeason } from '../../../../lib/sports-season';
 import { canAccessSportsAdministration } from '../../../../lib/sports-admin-access';
 import { writeSportsAudit } from '../../../../lib/sports-audit';
+import { parseServerPagination, serverPaginationMetadata } from '../../../../lib/server-pagination';
 
 async function access(action: Action = 'VIEW') {
  const session = await sessionContext();
@@ -17,15 +19,36 @@ async function access(action: Action = 'VIEW') {
  return { global: false, clubId: scope.clubId, canEdit, role: scope.role, userId: session.user.id };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const scope = await access('VIEW');
   if (!scope) return NextResponse.json({error:'Acesso negado'},{status:403});
-  const where = scope.global ? {} : {
+  const params = request.nextUrl.searchParams;
+  const baseWhere: Prisma.TeamWhereInput = scope.global ? {} : {
     clubId: scope.clubId!,
     ...(scope.role === 'COACH' ? { coaches: { some: { userId: scope.userId } } } : {}),
     ...(scope.role === 'GUARDIAN' ? { members: { some: { athlete: { guardians: { some: { userId: scope.userId } } } } } } : {}),
   };
-  const teams = await prisma.team.findMany({where,include:{_count:{select:{members:true,coaches:true}}},orderBy:[{season:'desc'},{name:'asc'}]});
+  const search = params.get('q')?.trim().slice(0, 100) || '';
+  const season = params.get('season')?.trim() || '';
+  const filters: Prisma.TeamWhereInput[] = [
+    baseWhere,
+    ...(search ? [{ OR: [{ name: { contains: search, mode: 'insensitive' as const } }, { season: { contains: search, mode: 'insensitive' as const } }] } as Prisma.TeamWhereInput] : []),
+    ...(season ? [{ season } as Prisma.TeamWhereInput] : []),
+  ];
+  const where: Prisma.TeamWhereInput = { AND: filters };
+  const orderBy: Prisma.TeamOrderByWithRelationInput[] = [{ season: 'desc' }, { name: 'asc' }, { id: 'asc' }];
+
+  const mode = params.get('mode');
+  const requested = parseServerPagination(params, { defaultPageSize: 25, maxPageSize: 100 });
+  const [total, scopeTotal] = await Promise.all([prisma.team.count({ where }), prisma.team.count({ where: baseWhere })]);
+  const pageSize = mode === 'options' ? 500 : requested.pageSize;
+  const page = mode === 'options' ? 1 : Math.min(requested.page, Math.max(1, Math.ceil(total / pageSize)));
+  const teams = await prisma.team.findMany({
+    where,
+    include: { _count: { select: { members: true, coaches: true } } },
+    orderBy,
+    ...(mode === 'options' ? { take: pageSize } : { skip: (page - 1) * pageSize, take: pageSize }),
+  });
   const clubIds = [...new Set(teams.map(team => team.clubId).filter((id): id is string => Boolean(id)))];
   const clubs = clubIds.length ? await prisma.club.findMany({where:{id:{in:clubIds}},select:{id:true,name:true}}) : [];
   const clubNameById = new Map(clubs.map(club => [club.id, club.name]));
@@ -33,9 +56,17 @@ export async function GET() {
     ...team,
     clubName: team.clubId ? clubNameById.get(team.clubId) || 'Clube não encontrado' : 'Clube por associar',
   }));
+  if (mode === 'options') return NextResponse.json({ teams: teamsWithClub });
   const canCreate = scope.global || await canPerformClubAction({userId:scope.userId,clubId:scope.clubId,role:scope.role,area:'TEAMS',action:'CREATE'});
   const canDelete=scope.global||await canPerformClubAction({userId:scope.userId!,clubId:scope.clubId,role:scope.role!,area:'TEAMS',action:'DELETE'});
-  return NextResponse.json({teams:teamsWithClub,canEdit:scope.canEdit,canCreate,canDelete});
+  return NextResponse.json({
+    teams: teamsWithClub,
+    canEdit: scope.canEdit,
+    canCreate,
+    canDelete,
+    stats: { total: scopeTotal },
+    pagination: serverPaginationMetadata(page, requested.pageSize, total),
+  });
 }
 export async function POST(req:NextRequest) {
   const scope=await access('CREATE');
