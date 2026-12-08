@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
   if (user.role !== 'SUPER_ADMIN' || session?.impersonator) return NextResponse.json({ error: 'Acesso negado.' }, { status: 403 });
   if (!financeOriginAllowed(request)) return NextResponse.json({ error: 'Origem não autorizada.' }, { status: 403 });
   try {
-    const result = await activateMonthlyCharges();
+    const result = await activateMonthlyCharges(new Date(), user.id);
     return NextResponse.json(result);
   } catch (error) {
     console.error('[finance] monthly_activation_failed', { type: error instanceof Error ? error.name : 'UnknownError' });
