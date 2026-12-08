@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
 
   const mode = params.get('mode');
   const requested = parseServerPagination(params, { defaultPageSize: 25, maxPageSize: 100 });
-  const total = await prisma.team.count({ where });
+  const [total, scopeTotal] = await Promise.all([prisma.team.count({ where }), prisma.team.count({ where: baseWhere })]);
   const pageSize = mode === 'options' ? 500 : requested.pageSize;
   const page = mode === 'options' ? 1 : Math.min(requested.page, Math.max(1, Math.ceil(total / pageSize)));
   const teams = await prisma.team.findMany({
@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
     canEdit: scope.canEdit,
     canCreate,
     canDelete,
-    stats: { total },
+    stats: { total: scopeTotal },
     pagination: serverPaginationMetadata(page, requested.pageSize, total),
   });
 }
