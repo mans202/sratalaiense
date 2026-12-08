@@ -32,8 +32,8 @@ export async function GET(request: NextRequest) {
   const season = params.get('season')?.trim() || '';
   const filters: Prisma.TeamWhereInput[] = [
     baseWhere,
-    ...(search ? [{ OR: [{ name: { contains: search, mode: 'insensitive' } }, { season: { contains: search, mode: 'insensitive' } }] }] : []),
-    ...(season ? [{ season }] : []),
+    ...(search ? [{ OR: [{ name: { contains: search, mode: 'insensitive' as const } }, { season: { contains: search, mode: 'insensitive' as const } }] } as Prisma.TeamWhereInput] : []),
+    ...(season ? [{ season } as Prisma.TeamWhereInput] : []),
   ];
   const where: Prisma.TeamWhereInput = { AND: filters };
   const orderBy: Prisma.TeamOrderByWithRelationInput[] = [{ season: 'desc' }, { name: 'asc' }, { id: 'asc' }];
