@@ -3,7 +3,7 @@ import { evaluationCriteria } from '../../lib/evaluation-criteria';
 
 test.skip(process.env.SRA_EVALUATION_PDF_E2E !== 'true', 'Dedicated isolated PDF fixture is enabled by the CI workflow');
 
-test('Chromium generates an intact A4 evaluation PDF with the correct club and athlete images', async ({ page }) => {
+test('Chromium generates an intact A4 evaluation PDF with the correct club and athlete images', async ({ page, browser }) => {
   await page.goto('/__test__/session?role=COORDINATOR&club=A');
 
   const createdResponse = await page.request.post('/api/evaluations', {
@@ -44,6 +44,16 @@ test('Chromium generates an intact A4 evaluation PDF with the correct club and a
   await expect(report).toContainText('PDF-REPORT-CONTENT');
   await expect(report.locator('.report-club-brand .eyebrow')).not.toContainText('Clube não identificado');
 
+  await expect(report.locator('.report-club-logo')).toHaveAttribute('src', /^data:image\\/png;base64,/);
+  await expect(report.locator('.report-athlete-photo')).toHaveAttribute('src', /^data:image\\/png;base64,/);
+  await expect(report.locator('.evaluation-radar polygon')).toHaveCount(6);
+
+  await page.evaluate(() => {
+    window.print = () => { document.documentElement.dataset.printRequested = 'true'; };
+  });
+  await page.getByRole('button', { name: 'Imprimir / Guardar PDF' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-print-requested', 'true');
+
   const images = report.locator('img');
   await expect(images).toHaveCount(2);
   for (let index = 0; index < await images.count(); index++) {
@@ -58,4 +68,23 @@ test('Chromium generates an intact A4 evaluation PDF with the correct club and a
   const pdfStructure = pdf.toString('latin1');
   expect(pdfStructure).toContain('%%EOF');
   expect((pdfStructure.match(/\/Type\s*\/Page\b/g) || []).length).toBeGreaterThan(0);
-});
+
+
+  const guardianContext = await browser.newContext({ baseURL: 'http://127.0.0.1:3101' });
+  try {
+    const guardianPage = await guardianContext.newPage();
+    await guardianPage.goto('/__test__/session?role=GUARDIAN&club=A');
+
+    const ownHistoryResponse = await guardianPage.request.get('/api/athlete-history?athleteId=athlete-a');
+    expect(ownHistoryResponse.status(), await ownHistoryResponse.text()).toBe(200);
+    const ownHistory = await ownHistoryResponse.json();
+    expect(ownHistory.evaluations.some((item: { id: string }) => item.id === created.evaluation.id)).toBe(true);
+
+    const otherHistoryResponse = await guardianPage.request.get('/api/athlete-history?athleteId=athlete-b');
+    expect([403, 404]).toContain(otherHistoryResponse.status());
+
+    const managementResponse = await guardianPage.request.get('/api/evaluations?athleteId=athlete-a');
+    expect(managementResponse.status()).toBe(403);
+  } finally {
+    await guardianContext.close();
+  }});
