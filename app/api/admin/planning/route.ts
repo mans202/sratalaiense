@@ -43,7 +43,8 @@ export async function GET(req: NextRequest) {
   if (!ctx.global && !await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'VIEW',teamId})) return fail('Sem permissão para consultar planeamento',403);
   const cycles = await prisma.planningCycle.findMany({ where: { teamId, ...(ctx.global ? {} : { clubId: ctx.clubId! }) }, include: { trainings: { select: { id: true, startsAt: true, durationMinutes: true, status: true }, orderBy: { startsAt: 'asc' }, take: 50 }, _count: { select: { trainings: true } } }, orderBy: [{ startsAt: 'asc' }, { kind: 'asc' }] });
   const canWrite = ctx.global || await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'CREATE',teamId}) || await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'UPDATE',teamId});
-  return NextResponse.json({ cycles: cycles.map(({ _count, ...cycle }) => ({ ...cycle, trainingCount: _count.trainings })), canWrite });
+  const canDelete = ctx.global || await canPerformClubAction({userId:ctx.userId,clubId:ctx.clubId,role:ctx.role,area:'PLANNING',action:'DELETE',teamId});
+  return NextResponse.json({ cycles: cycles.map(({ _count, ...cycle }) => ({ ...cycle, trainingCount: _count.trainings })), canWrite, canDelete });
 }
 export async function POST(req: NextRequest) {
   if (!financeOriginAllowed(req)) return fail('Origem não autorizada', 403);
@@ -65,7 +66,11 @@ export async function POST(req: NextRequest) {
   if (error) return fail(error, 400);
   const objectives = typeof body?.objectives === 'string' ? body.objectives.trim() : '';
   if (objectives.length > 3000) return fail('Objetivos demasiado longos', 400);
-  const cycle = await prisma.planningCycle.create({ data: { teamId, clubId: team.clubId!, kind: kind as PlanningCycleKind, name, startsAt, endsAt, parentId, objectives: objectives || null } });
+  const cycle = await prisma.$transaction(async tx => {
+    const created = await tx.planningCycle.create({ data: { teamId, clubId: team.clubId!, kind: kind as PlanningCycleKind, name, startsAt, endsAt, parentId, objectives: objectives || null } });
+    await writeSportsAudit(tx, { clubId: team.clubId, actorId: ctx.userId, entityType: 'PLANNING_CYCLE', entityId: created.id, action: 'CREATED', after: { teamId, kind: created.kind, name: created.name, startsAt: created.startsAt, endsAt: created.endsAt, parentId: created.parentId } });
+    return created;
+  });
   return NextResponse.json({ cycle }, { status: 201 });
 }
 export async function PATCH(req: NextRequest) {
@@ -88,7 +93,11 @@ export async function PATCH(req: NextRequest) {
   if (objectives && objectives.length > 3000) return fail('Objetivos demasiado longos', 400);
   const children = await prisma.planningCycle.count({ where: { parentId: id, OR: [{ startsAt: { lt: startsAt } }, { endsAt: { gt: endsAt } }] } });
   if (children) return fail('As novas datas excluem ciclos subordinados', 409);
-  const cycle = await prisma.planningCycle.update({ where: { id }, data: { name, startsAt, endsAt, objectives: objectives || null } });
+  const cycle = await prisma.$transaction(async tx => {
+    const updated = await tx.planningCycle.update({ where: { id }, data: { name, startsAt, endsAt, objectives: objectives || null } });
+    await writeSportsAudit(tx, { clubId: old.clubId, actorId: ctx.userId, entityType: 'PLANNING_CYCLE', entityId: id, action: 'UPDATED', before: { kind: old.kind, name: old.name, startsAt: old.startsAt, endsAt: old.endsAt, parentId: old.parentId }, after: { kind: updated.kind, name: updated.name, startsAt: updated.startsAt, endsAt: updated.endsAt, parentId: updated.parentId }, metadata: { changedFields: Object.keys(body) } });
+    return updated;
+  });
   return NextResponse.json({ cycle });
 }
 export async function DELETE(req: NextRequest) {
