@@ -8,6 +8,7 @@ import { currentUser, sessionContext } from '../../../../lib/session';
 
 import { MAX_FINANCE_RECEIPT_BYTES, detectReceiptMime, receiptExtension } from '../../../../lib/finance-receipt';
 import { canPerformClubAction } from '../../../../lib/club-permissions';
+import { writeSportsAudit } from '../../../../lib/sports-audit';
 
 export const runtime = 'nodejs';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
 
     const payment = await prisma.financePayment.findUnique({
       where: { id: paymentId, ...(scope ? { clubId: scope.clubId } : {}) },
-      select: { id: true, receiptBlobPath: true },
+      select: { id: true, clubId: true, chargeId: true, amountCents: true, receiptBlobPath: true },
     });
     if (!payment) return fail('Pagamento não encontrado.', 404);
     if (payment.receiptBlobPath) return fail('Já existe um comprovativo.', 409);
@@ -60,11 +61,16 @@ export async function POST(request: NextRequest) {
       allowOverwrite: false,
     });
     try {
-      const result = await prisma.financePayment.updateMany({
-        where: { id: payment.id, receiptBlobPath: null, ...(scope ? { clubId: scope.clubId } : {}) },
-        data: { receiptBlobPath: blob.pathname },
+      const updated = await prisma.$transaction(async tx => {
+        const result = await tx.financePayment.updateMany({
+          where: { id: payment.id, receiptBlobPath: null, ...(scope ? { clubId: scope.clubId } : {}) },
+          data: { receiptBlobPath: blob.pathname },
+        });
+        if (result.count !== 1) return false;
+        await writeSportsAudit(tx, { clubId: payment.clubId ?? scope?.clubId ?? null, actorId: user.id, entityType: 'FINANCE_PAYMENT', entityId: payment.id, action: 'RECEIPT_UPLOADED', after: { hasReceipt: true }, metadata: { chargeId: payment.chargeId, amountCents: payment.amountCents, mimeType: mime, sizeBytes: file.size } });
+        return true;
       });
-      if (result.count !== 1) {
+      if (!updated) {
         await del(blob.pathname, { token });
         return fail('Já existe um comprovativo.', 409);
       }
