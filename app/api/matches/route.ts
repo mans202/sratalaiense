@@ -112,7 +112,11 @@ export async function POST(req:NextRequest){
   if(clubId){const club=await prisma.opponentClub.findUnique({where:{id:clubId}});if(!club||!club.isActive||(team.clubId&&club.clubId!==team.clubId))return NextResponse.json({error:'Clube adversário inválido ou inativo'},{status:400});data.opponent=club.name;}
   const matchData=await resolveMatchReferences({...data,opponentClubId:clubId},team);
   if(clubId)Object.assign(matchData,{opponentClubId:clubId});
-  const match=await prisma.match.create({data:matchData});
+  const match=await prisma.$transaction(async tx=>{
+   const created=await tx.match.create({data:matchData});
+   await writeSportsAudit(tx,{clubId:created.clubId??team.clubId,actorId:user.id,entityType:'MATCH',entityId:created.id,action:'CREATED',after:{teamId:created.teamId,competitionId:created.competitionId,opponent:created.opponent,kickoff:created.kickoff,status:created.status,venue:created.venue}});
+   return created;
+  });
   return NextResponse.json({match},{status:201});
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400})}
 }
@@ -228,6 +232,8 @@ export async function PATCH(req:NextRequest){
    const activityDeliveryIds: string[] = [];
    const match=await prisma.$transaction(async tx=>{
     const updatedMatch=await tx.match.update({where:{id},data:{strategy:b.strategy}});
+    const previousStrategy=old.strategy&&typeof old.strategy==='object'&&!Array.isArray(old.strategy)?old.strategy as Record<string,unknown>:{};
+    await writeSportsAudit(tx,{clubId:team.clubId,actorId:user.id,entityType:'MATCH_STRATEGY',entityId:id,action:'UPDATED',before:{tacticalGameModelId:previousStrategy.tacticalGameModelId??null},after:{tacticalGameModelId:b.strategy.tacticalGameModelId??null,positionsCount:Array.isArray(b.strategy.positions)?b.strategy.positions.length:0,calledUpCount:Array.isArray(b.strategy.calledUpAthleteIds)?b.strategy.calledUpAthleteIds.length:0},metadata:{teamId:old.teamId}});
     const allAffectedIds=new Set([...existingPlayers.map(player=>player.athleteId),...requestedCallups]);
     for(const athleteId of allAffectedIds){
      const previous=previousByAthlete.get(athleteId);
@@ -281,7 +287,11 @@ export async function PATCH(req:NextRequest){
     const review=(principleReviews as Record<string,any>)[key];
     return !review||typeof review!=='object'||!['NOT_REVIEWED','EXECUTED','PARTIAL','NOT_EXECUTED'].includes(review.status)||['strengths','deviations','correctiveAction'].some(field=>typeof review[field]!=='string'||review[field].length>1500);
    })))return NextResponse.json({error:'A avaliação dos seis princípios táticos é inválida.'},{status:400});
-   const match=await prisma.match.update({where:{id},data:{materialChecklist:checklist.map((item:string)=>item.trim()).filter(Boolean),collectiveReport:{...Object.fromEntries(keys.map(key=>[key,report[key].trim()])),...(principleReviews!==undefined?{principleReviews}: {})}}});
+   const match=await prisma.$transaction(async tx=>{
+    const updated=await tx.match.update({where:{id},data:{materialChecklist:checklist.map((item:string)=>item.trim()).filter(Boolean),collectiveReport:{...Object.fromEntries(keys.map(key=>[key,report[key].trim()])),...(principleReviews!==undefined?{principleReviews}: {})}}});
+    await writeSportsAudit(tx,{clubId:old.clubId,actorId:user.id,entityType:'MATCH_REPORT',entityId:id,action:'UPDATED',before:{hasReport:Boolean(old.collectiveReport),checklistCount:Array.isArray(old.materialChecklist)?old.materialChecklist.length:0},after:{hasReport:true,checklistCount:checklist.length,principleReviewsUpdated:principleReviews!==undefined},metadata:{teamId:old.teamId}});
+    return updated;
+   });
    return NextResponse.json({match});
   }
   if(b.action==='player'){
@@ -364,6 +374,7 @@ export async function PATCH(req:NextRequest){
   const activityDeliveryIds: string[] = [];
   const match=await prisma.$transaction(async tx=>{
    const saved=await tx.match.update({where:{id},data:{...matchData,opponentClubId:clubId,clubId:team.clubId}});
+   await writeSportsAudit(tx,{clubId:team.clubId,actorId:user.id,entityType:'MATCH',entityId:id,action:'UPDATED',before:{kickoff:old.kickoff,status:old.status,venueId:old.venueId,venue:old.venue,goalsFor:old.goalsFor,goalsAgainst:old.goalsAgainst},after:{kickoff:saved.kickoff,status:saved.status,venueId:saved.venueId,venue:saved.venue,goalsFor:saved.goalsFor,goalsAgainst:saved.goalsAgainst},metadata:{changedFields:Object.keys(matchData),teamId:old.teamId}});
    if(relevantChange){
     const emitted=await emitTeamActivityNotification(tx,{
      clubId:team.clubId,
