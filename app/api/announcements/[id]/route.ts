@@ -10,6 +10,7 @@ import {
   parsePage,
 } from "../../../../lib/announcement-policy";
 import { updateNotice } from "../../../../lib/announcement-service";
+import { writeSportsAudit } from "../../../../lib/sports-audit";
 import { mutationGuard, noticeFailure } from "../../../../lib/notice-http";
 import { enqueueNoticeMail } from "../../../../lib/email/queue";
 import { canPerformClubAction } from "../../../../lib/club-permissions";
@@ -122,9 +123,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         where: { announcementId: id, status: { in: ["FAILED", "RETRY"] } },
         select: { id: true, status: true, attempts: true },
       });
-      await prisma.$transaction(
-        eligible.map((job) =>
-          prisma.emailDelivery.updateMany({
+      const queuedCount = await prisma.$transaction(async tx => {
+        let queued = 0;
+        for (const job of eligible) {
+          const result = await tx.emailDelivery.updateMany({
             where: { id: job.id, status: job.status, attempts: job.attempts },
             data: {
               status: "PENDING",
@@ -140,11 +142,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
                   }
                 : {}),
             },
-          }),
-        ),
-      );
+          });
+          queued += result.count;
+        }
+        await writeSportsAudit(tx, { clubId: a.clubId, actorId: user.id, entityType: 'ANNOUNCEMENT', entityId: id, action: 'EMAIL_RETRY_REQUESTED', before: { eligibleJobs: eligible.length }, after: { queuedJobs: queued } });
+        return queued;
+      });
       after(() => enqueueNoticeMail(id));
-      return NextResponse.json({ id, queued: true }, { status: 202 });
+      return NextResponse.json({ id, queued: queuedCount > 0, queuedCount }, { status: 202 });
     }
     const result = await updateNotice({ ...user, role: scope?.role ?? user.role }, id, value, scope?.clubId);
     if (result.status === "PUBLISHED") after(() => enqueueNoticeMail(id));
