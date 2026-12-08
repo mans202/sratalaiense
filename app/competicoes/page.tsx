@@ -10,6 +10,7 @@ type Club = { id: string; name: string };
 type MatchSummary = { id: string; teamId: string; competitionId: string | null; roundId: string | null; opponent: string; kickoff: string; isHome: boolean; status: string; goalsFor: number | null; goalsAgainst: number | null; team?: { id: string; name: string; season: string } };
 type OpponentClub = { id: string; clubId: string | null; name: string; isActive: boolean };
 type Permissions = { create: boolean; update: boolean; delete: boolean };
+type PaginationMeta = { page: number; pageSize: number; total: number; totalPages: number; hasNext: boolean; hasPrevious: boolean };
 const emptyCompetition = { name: '', season: '2026/2027', category: '', format: '', gameFormat: 'F11', durationMinutes: '90', startsAt: '', endsAt: '', clubId: '' };
 const emptyRound = { number: '1', scheduledAt: '' };
 const emptyVenue = { name: '', address: '', latitude: '', longitude: '', notes: '', clubId: '', opponentClubId: '', isDefault: false };
@@ -32,20 +33,38 @@ export default function CompetitionsPage() {
   const [venueEditing, setVenueEditing] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [search, setSearch] = useState('');
+  const [seasonFilter, setSeasonFilter] = useState('');
+  const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, pageSize: 25, total: 0, totalPages: 1, hasNext: false, hasPrevious: false });
 
-  async function load() {
+  async function load(nextPage = page, nextPageSize = pageSize, nextSearch = search, nextSeason = seasonFilter) {
     try {
-      const [data, opponentData] = await Promise.all([json(await fetch('/api/competitions', { cache: 'no-store' })), json(await fetch('/api/opponent-clubs', { cache: 'no-store' }))]);
+      const params = new URLSearchParams({ page: String(nextPage), pageSize: String(nextPageSize) });
+      if (nextSearch.trim()) params.set('q', nextSearch.trim());
+      if (nextSeason.trim()) params.set('season', nextSeason.trim());
+      const [data, opponentData] = await Promise.all([
+        json(await fetch('/api/competitions?' + params.toString(), { cache: 'no-store' })),
+        json(await fetch('/api/opponent-clubs', { cache: 'no-store' })),
+      ]);
       setCompetitions(data.competitions || []);
-      try { const matchData = await json(await fetch('/api/matches', { cache: 'no-store' })); setMatches(Array.isArray(matchData.matches) ? matchData.matches : []); } catch { setMatches([]); }
+      setPagination(data.pagination || { page: nextPage, pageSize: nextPageSize, total: 0, totalPages: 1, hasNext: false, hasPrevious: false });
+      const ids = (data.competitions || []).map((item: Competition) => item.id);
+      if (ids.length) {
+        const matchParams = new URLSearchParams({ competitionIds: ids.join(','), page: '1', pageSize: '100' });
+        const matchData = await json(await fetch('/api/matches?' + matchParams.toString(), { cache: 'no-store' }));
+        setMatches(Array.isArray(matchData.matches) ? matchData.matches : []);
+      } else setMatches([]);
       setVenues(data.venues || []);
       setClubs(data.clubs || []);
       setOpponentClubs(opponentData.clubs || []);
       setPermissions(data.permissions || { create: false, update: false, delete: false });
+      setPage(nextPage); setPageSize(nextPageSize);
       setMessage('');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Erro ao carregar competições.'); }
   }
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(1, 25, '', ''); }, []);
 
   async function send(url: string, method: string, body: unknown) {
     setBusy(true); setMessage('');
@@ -95,6 +114,12 @@ export default function CompetitionsPage() {
         <label className="grid gap-1 text-sm">Data de fim<input className="rounded border p-2" type="date" value={competitionForm.endsAt} onChange={e => setCompetitionForm({ ...competitionForm, endsAt: e.target.value })} /></label>
         <div className="flex flex-wrap gap-2 md:col-span-2"><button className="rounded bg-slate-900 px-4 py-2 text-white" disabled={busy}>{competitionEditing ? 'Guardar competição' : 'Criar competição'}</button>{competitionEditing && <button type="button" className="rounded border px-4 py-2" onClick={() => { setCompetitionEditing(null); setCompetitionForm(emptyCompetition); }}>Cancelar</button>}</div>
       </form> : <p className="text-sm text-slate-600">Não tens permissão para criar ou editar competições.</p>}
+      <form className="grid gap-2 rounded-lg bg-slate-50 p-3 md:grid-cols-[1fr_180px_120px_auto]" onSubmit={event => { event.preventDefault(); void load(1, pageSize, search, seasonFilter); }}>
+        <label className="grid gap-1 text-sm">Pesquisar competição<input className="rounded border p-2" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Nome, categoria ou formato" maxLength={120} /></label>
+        <label className="grid gap-1 text-sm">Época<input className="rounded border p-2" value={seasonFilter} onChange={event => setSeasonFilter(event.target.value)} placeholder="2026/2027" maxLength={9} /></label>
+        <label className="grid gap-1 text-sm">Por página<select className="rounded border p-2" value={pageSize} onChange={event => void load(1, Number(event.target.value), search, seasonFilter)}><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label>
+        <button className="self-end rounded border px-4 py-2" type="submit">Pesquisar</button>
+      </form>
       <div className="divide-y">
         {competitions.map(item => <article key={item.id} className="space-y-3 py-4">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{item.name}</h3><p className="text-sm text-slate-600">{item.season}{item.category ? ' · ' + item.category : ''}{item.format ? ' · ' + item.format : ''}{item.gameFormat ? ' · ' + item.gameFormat : ''}{item.durationMinutes ? ' · ' + item.durationMinutes + ' min' : ''} · {item._count.matches} jogo(s) · {item.isActive ? 'Ativa' : 'Arquivada'}</p></div><div className="flex flex-wrap gap-2">{permissions.update && <><button type="button" className="rounded border px-3 py-1 text-sm" onClick={() => editCompetition(item)}>Editar</button><button type="button" className="rounded border px-3 py-1 text-sm" onClick={() => void send('/api/competitions', 'PATCH', { action: 'setActive', id: item.id, isActive: !item.isActive })}>{item.isActive ? 'Arquivar' : 'Reativar'}</button></>}{permissions.delete && item._count.matches === 0 && <button type="button" className="rounded border px-3 py-1 text-sm" onClick={() => { if (window.confirm('Eliminar esta competição e as suas jornadas? Só é possível sem jogos associados.')) void send('/api/competitions', 'DELETE', { id: item.id }); }}>Eliminar</button>}{permissions.create && item.isActive && <button className="rounded border px-3 py-1 text-sm" onClick={() => { setRoundCompetition(item.id); setRoundEditing(null); setRoundForm({ number: String(Math.min(100, Math.max(0, ...item.rounds.map(round => round.number)) + 1)), scheduledAt: '' }); }}>Adicionar jornada</button>}</div></div>
@@ -103,6 +128,13 @@ export default function CompetitionsPage() {
         </article>)}
         {!competitions.length && <p className="py-4 text-sm text-slate-600">Ainda não existem competições registadas.</p>}
       </div>
+      <nav className="flex flex-wrap items-center justify-between gap-3 border-t pt-3" aria-label="Paginação de competições">
+        <p className="text-sm text-slate-600">{pagination.total} competição(ões) · Página {pagination.page} de {pagination.totalPages}</p>
+        <div className="flex gap-2">
+          <button type="button" className="rounded border px-3 py-2 text-sm" disabled={!pagination.hasPrevious || busy} onClick={() => void load(page - 1)}>Anterior</button>
+          <button type="button" className="rounded border px-3 py-2 text-sm" disabled={!pagination.hasNext || busy} onClick={() => void load(page + 1)}>Seguinte</button>
+        </div>
+      </nav>
       {roundCompetition && <form onSubmit={saveRound} className="grid gap-3 rounded-lg bg-slate-50 p-4 md:grid-cols-2"><h3 className="font-semibold md:col-span-2">{roundEditing ? 'Editar jornada' : 'Nova jornada'}</h3><label className="grid gap-1 text-sm">Jornada<select className="rounded border p-2" required value={roundForm.number} onChange={e => setRoundForm({ ...roundForm, number: e.target.value })}>{Array.from({ length: 100 }, (_, index) => index + 1).map(number => <option key={number} value={String(number)}>Jornada {number}</option>)}</select></label><label className="grid gap-1 text-sm">Horário da jornada<input className="rounded border p-2" type="datetime-local" value={roundForm.scheduledAt} onChange={e => setRoundForm({ ...roundForm, scheduledAt: e.target.value })} /></label><p className="text-xs text-slate-500 md:col-span-2">O horário identifica a referência temporal da jornada. Cada jogo mantém a sua própria data e hora.</p><div className="flex gap-2 md:col-span-2"><button className="rounded bg-slate-900 px-4 py-2 text-white" disabled={busy}>Guardar jornada</button><button type="button" className="rounded border px-4 py-2" onClick={() => { setRoundCompetition(null); setRoundEditing(null); }}>Fechar</button></div></form>}
     </section>
 
