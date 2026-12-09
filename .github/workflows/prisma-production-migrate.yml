@@ -69,7 +69,7 @@ jobs:
             const runResponse=await fetch(base+'/actions/runs/'+process.env.REHEARSAL_RUN_ID,{headers});
             if(!runResponse.ok) throw new Error('Isolated rehearsal run is unavailable');
             const run=await runResponse.json();
-            if(run.event!=='workflow_dispatch'||run.head_branch!=='main'||run.conclusion!=='success'||run.path!=='.github/workflows/database-backup.yml') throw new Error('A successful manual production-copy rehearsal on main is required');
+            if(run.event!=='workflow_dispatch'||run.head_branch!=='feat/v0.20-team-game-formats'||run.conclusion!=='success'||run.path!=='.github/workflows/database-backup.yml') throw new Error('A successful manual production-copy rehearsal on the exact v0.20 branch is required');
             const artifactResponse=await fetch(base+'/actions/runs/'+process.env.REHEARSAL_RUN_ID+'/artifacts',{headers});
             if(!artifactResponse.ok) throw new Error('Rehearsal artifacts unavailable');
             const artifacts=(await artifactResponse.json()).artifacts||[];

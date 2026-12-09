@@ -57,7 +57,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   backup:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.rehearse_v020 == true || inputs.rehearse_v020 == true || inputs.rehearse_v055 == true || inputs.rehearse_v058 == true || inputs.rehearse_v070 == true)))
+    if: (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.rehearse_v055 == true || inputs.rehearse_v058 == true || inputs.rehearse_v070 == true)))) || (github.ref == 'refs/heads/feat/v0.20-team-game-formats' && github.event_name == 'workflow_dispatch' && inputs.rehearse_v020 == true)
     runs-on: ubuntu-latest
     container: postgres:17-bookworm
     timeout-minutes: 30
