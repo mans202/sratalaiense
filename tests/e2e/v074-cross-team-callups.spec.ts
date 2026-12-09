@@ -18,7 +18,7 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
       canManageReport: true, players: [],
     };
     const athlete = {
-      id: 'athlete-juliao', name: 'Julião', fullName: 'Julião',
+      id: 'athlete-juliao', name: 'Julio Apelido Oficial', fullName: 'Julio Apelido Oficial', displayName: 'Julião',
       jerseyNumber: 8, isActive: true,
       memberships: [{
         teamId: 'team-benjamins-a',
