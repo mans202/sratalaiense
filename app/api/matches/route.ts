@@ -167,12 +167,13 @@ export async function PATCH(req:NextRequest){
    const role=scope?.role??user.role;
    if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH'].includes(role))return NextResponse.json({error:'Sem permissão para editar a estratégia deste jogo'},{status:403});
    const {validateMatchStrategy}=await import('../../../lib/match-strategy');
+   const team=await prisma.team.findFirst({where:{id:old.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true,gameFormat:true}});
+   if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
    const competitionRules=old.competitionId?await prisma.competition.findFirst({where:{id:old.competitionId,clubId:old.clubId??undefined},select:{gameFormat:true}}):null;
+   if(team.gameFormat&&competitionRules?.gameFormat&&team.gameFormat!==competitionRules.gameFormat)return NextResponse.json({error:'O formato da competição não corresponde ao formato da equipa.'},{status:409});
    const maxStarters=maxStartersForGameFormat(team.gameFormat)??maxStartersForGameFormat(competitionRules?.gameFormat)??11;
    const validation=validateMatchStrategy(b.strategy,maxStarters,(team.gameFormat||competitionRules?.gameFormat||'F11') as 'F5'|'F7'|'F11');
    if(validation)return NextResponse.json({error:validation},{status:400});
-   const team=await prisma.team.findFirst({where:{id:old.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true,gameFormat:true}});
-   if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
    const modelId=b.strategy.tacticalGameModelId;
    if(modelId){
     if(!team.clubId)return NextResponse.json({error:'A equipa ainda não está associada a um clube'},{status:400});

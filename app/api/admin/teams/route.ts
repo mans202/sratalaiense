@@ -74,13 +74,14 @@ export async function POST(req:NextRequest) {
   const b=await req.json().catch(()=>null);
   const name=typeof b?.name==='string'?b.name.trim():'';
   const season=typeof b?.season==='string'?b.season.trim():'';
-  if(!name||name.length>100||!isValidSportsSeason(season)) return NextResponse.json({error:'Nome ou época inválidos (ex.: 2026/2027)'},{status:400});
+  const gameFormat=typeof b?.gameFormat==='string'?b.gameFormat:'';
+  if(!name||name.length>100||!isValidSportsSeason(season)||!['F5','F7','F11'].includes(gameFormat)) return NextResponse.json({error:'Nome, época ou formato inválidos. Escolhe Futebol 5, 7 ou 11.'},{status:400});
   if (scope.global) return NextResponse.json({error:'Seleciona um clube para criar a equipa.'},{status:400});
   const sportsSeason = await prisma.sportsSeason.findUnique({ where: { clubId_label: { clubId: scope.clubId!, label: season } } });
   const team=await prisma.$transaction(async tx=>{
-    const created=await tx.team.create({data:{name,season,clubId:scope.clubId,sportsSeasonId:sportsSeason?.id ?? null}});
+    const created=await tx.team.create({data:{name,season,gameFormat,clubId:scope.clubId,sportsSeasonId:sportsSeason?.id ?? null}});
     if(scope.role==='COACH') await tx.coachAssignment.create({data:{teamId:created.id,userId:scope.userId}});
-    await writeSportsAudit(tx,{clubId:created.clubId,actorId:scope.userId!,entityType:'TEAM',entityId:created.id,action:'CREATED',after:{name:created.name,season:created.season},metadata:{role:scope.role,coachAssignmentCreated:scope.role==='COACH'}});
+    await writeSportsAudit(tx,{clubId:created.clubId,actorId:scope.userId!,entityType:'TEAM',entityId:created.id,action:'CREATED',after:{name:created.name,season:created.season,gameFormat:created.gameFormat},metadata:{role:scope.role,coachAssignmentCreated:scope.role==='COACH'}});
     return created;
   });
   return NextResponse.json({team},{status:201});
@@ -92,13 +93,14 @@ export async function PATCH(req:NextRequest) {
   const id=typeof b?.id==='string'?b.id:'';
   const name=typeof b?.name==='string'?b.name.trim():'';
   const season=typeof b?.season==='string'?b.season.trim():'';
-  if(!id||!name||name.length>100||!isValidSportsSeason(season)) return NextResponse.json({error:'Dados inválidos'},{status:400});
+  const gameFormat=b?.gameFormat===undefined?undefined:(typeof b.gameFormat==='string'?b.gameFormat:'');
+  if(!id||!name||name.length>100||!isValidSportsSeason(season)||(gameFormat!==undefined&&!['F5','F7','F11'].includes(gameFormat))) return NextResponse.json({error:'Dados inválidos. Formato permitido: Futebol 5, 7 ou 11.'},{status:400});
   const found=await prisma.team.findUnique({where:{id}});
   if(!found || (!scope.global && found.clubId !== scope.clubId))return NextResponse.json({error:'Equipa não encontrada'},{status:404});
   const sportsSeason = found.clubId ? await prisma.sportsSeason.findUnique({ where: { clubId_label: { clubId: found.clubId, label: season } } }) : null;
   const team=await prisma.$transaction(async tx=>{
-    const updated=await tx.team.update({where:{id},data:{name,season,sportsSeasonId:sportsSeason?.id ?? null}});
-    await writeSportsAudit(tx,{clubId:found.clubId,actorId:scope.userId!,entityType:'TEAM',entityId:id,action:'UPDATED',before:{name:found.name,season:found.season},after:{name:updated.name,season:updated.season},metadata:{changedFields:['name','season']}});
+    const updated=await tx.team.update({where:{id},data:{name,season,...(gameFormat!==undefined?{gameFormat}:{}),sportsSeasonId:sportsSeason?.id ?? null}});
+    await writeSportsAudit(tx,{clubId:found.clubId,actorId:scope.userId!,entityType:'TEAM',entityId:id,action:'UPDATED',before:{name:found.name,season:found.season},after:{name:updated.name,season:updated.season,gameFormat:updated.gameFormat},metadata:{changedFields:['name','season',...(gameFormat!==undefined?['gameFormat']:[])]}});
     return updated;
   });
   return NextResponse.json({team});
