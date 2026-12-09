@@ -984,7 +984,7 @@ model TacticalGameModel {
   clubId String
   club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
   teamId String?
-  team Team? @relation(fields: [teamId, clubId], references: [id, clubId], onDelete: Restrict)
+  team Team? @relation(fields: [teamId], references: [id], onDelete: SetNull)
   name String @db.VarChar(120)
   season String? @db.VarChar(30)
   description String? @db.Text

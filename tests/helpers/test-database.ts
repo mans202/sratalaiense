@@ -84,8 +84,6 @@ export async function createTestDatabase(options: { seedV063History?: boolean; s
     `);
   }
   await client.query(await readFile('prisma/migrations/20261204120000_v063_activity_email_delivery/migration.sql', 'utf8'));
-  // v0.20 team game formats and per-team tactical models are additive.
-  await client.query(await readFile('prisma/migrations/20261209180000_team_game_formats_and_model_scope/migration.sql', 'utf8'));
   // v0.70 competition rounds and v0.71 match-sheet lifecycle are additive.
   await client.query(await readFile('prisma/migrations/20261205140000_v070_round_scheduled_at/migration.sql', 'utf8'));
   if (options.seedLegacyMatchV071) {
