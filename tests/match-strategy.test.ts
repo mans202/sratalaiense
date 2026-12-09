@@ -66,3 +66,13 @@ test('validates opponent ball markers and keeps old strategies compatible', () =
   assert.match(validateMatchStrategy({ ...strategy, opponentPositions: [{ id: 'opponent-1', x: 101, y: 15 }] }) || '', /Coordenadas adversárias/);
   assert.match(validateMatchStrategy({ ...strategy, opponentPositions: Array.from({ length: 12 }, (_, index) => ({ id: 'opponent-' + index, x: 10, y: 10 })) }) || '', /11/);
 });
+
+
+test('restricts tactical formations to the selected team format', () => {
+  const strategy = validStrategy();
+  assert.equal(validateMatchStrategy({ ...strategy, formation: '2-3-1' }, 7, 'F7'), null);
+  assert.match(validateMatchStrategy(strategy, 7, 'F7') || '', /incompatível/);
+  assert.equal(validateMatchStrategy({ ...strategy, formation: '2-2' }, 5, 'F5'), null);
+  assert.match(validateMatchStrategy({ ...strategy, formation: '4-3-3' }, 5, 'F5') || '', /incompatível/);
+  assert.equal(validateMatchStrategy(strategy, 11, 'F11'), null);
+});
