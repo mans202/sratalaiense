@@ -68,6 +68,7 @@ export default async function GlobalNavigation() {
     if (["SUPER_ADMIN", "CLUB_MANAGER", "ADMIN", "COORDINATOR", "ADMINISTRATIVE", "COACH"].includes(user.role)) {
       sports.push(
         { href: "/dashboard", icon: "dashboard", label: "Dashboard" },
+        { href: "/jogos", icon: "matches", label: "Jogos e resultados" },
         { href: "/competicoes", icon: "matches", label: "Competições" },
         { href: "/estatisticas", icon: "matches", label: "Estatísticas" },
         { href: "/treinos", icon: "trainings", label: "Calendário desportivo" },
