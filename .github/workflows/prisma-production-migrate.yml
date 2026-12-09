@@ -36,7 +36,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   migrate:
-    if: ${{ (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/v0.20-announcements-email-public-images' || github.ref == 'refs/heads/feature/v0.21-finance-foundation' || (github.ref == 'refs/heads/feat/v058-competition-opponents-venues' && inputs.migration_version == 'v058')) && inputs.confirmation == 'MIGRATE_PRODUCTION' && inputs.backup_reference != '' }}
+    if: ${{ (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feat/v0.20-team-game-formats' && inputs.migration_version == 'v020') || github.ref == 'refs/heads/feat/v0.20-announcements-email-public-images' || github.ref == 'refs/heads/feature/v0.21-finance-foundation' || (github.ref == 'refs/heads/feat/v058-competition-opponents-venues' && inputs.migration_version == 'v058')) && inputs.confirmation == 'MIGRATE_PRODUCTION' && inputs.backup_reference != '' }}
     runs-on: ubuntu-latest
     environment: production-db
     timeout-minutes: 20
@@ -45,6 +45,8 @@ jobs:
         env:
           EXPECTED_COMMIT: ${{ inputs.commit_sha }}
           MIGRATION_VERSION: ${{ inputs.migration_version }}
+          BACKUP_REFERENCE: ${{ inputs.backup_reference }}
+          REHEARSAL_RUN_ID: ${{ inputs.rehearsal_run_id }}
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
@@ -55,22 +57,23 @@ jobs:
             [ "$EXPECTED_COMMIT" = "$GITHUB_SHA" ] || { echo '::error::Reviewed SHA is not the selected release SHA'; exit 1; }
           fi
           if [[ "$MIGRATION_VERSION" == "v020" ]]; then
-            [[ "${{ inputs.rehearsal_run_id }}" =~ ^[0-9]+$ ]] || { echo '::error::v0.20 requires a successful isolated rehearsal run ID'; exit 1; }
+            [[ "$REHEARSAL_RUN_ID" =~ ^[0-9]+$ ]] || { echo '::error::v0.20 requires a successful isolated rehearsal run ID'; exit 1; }
+            [[ "$BACKUP_REFERENCE" == "$REHEARSAL_RUN_ID" ]] || { echo '::error::backup_reference must equal the verified rehearsal run ID'; exit 1; }
             node --input-type=module <<'JS'
             const headers={authorization:'Bearer '+process.env.GH_TOKEN,accept:'application/vnd.github+json'};
             const base='https://api.github.com/repos/mans202/sratalaiense';
             const prResponse=await fetch(base+'/pulls/275',{headers});
-            if(!prResponse.ok) throw new Error('Unable to verify merged PR #275');
+            if(!prResponse.ok) throw new Error('Unable to verify open PR #275');
             const pr=await prResponse.json();
-            if(!pr.merged||pr.state!=='closed'||pr.base.ref!=='main'||pr.head.ref!=='feat/v0.20-team-game-formats'||pr.head.sha!==process.env.EXPECTED_COMMIT) throw new Error('PR #275 is not merged at the exact reviewed v0.20 SHA');
-            const runResponse=await fetch(base+'/actions/runs/${{ inputs.rehearsal_run_id }}',{headers});
+            if(pr.merged||pr.state!=='open'||pr.base.ref!=='main'||pr.head.ref!=='feat/v0.20-team-game-formats'||pr.head.sha!==process.env.EXPECTED_COMMIT) throw new Error('PR #275 must remain open at the exact reviewed v0.20 SHA before production migration');
+            const runResponse=await fetch(base+'/actions/runs/'+process.env.REHEARSAL_RUN_ID,{headers});
             if(!runResponse.ok) throw new Error('Isolated rehearsal run is unavailable');
             const run=await runResponse.json();
             if(run.event!=='workflow_dispatch'||run.head_branch!=='main'||run.conclusion!=='success'||run.path!=='.github/workflows/database-backup.yml') throw new Error('A successful manual production-copy rehearsal on main is required');
-            const artifactResponse=await fetch(base+'/actions/runs/${{ inputs.rehearsal_run_id }}/artifacts',{headers});
+            const artifactResponse=await fetch(base+'/actions/runs/'+process.env.REHEARSAL_RUN_ID+'/artifacts',{headers});
             if(!artifactResponse.ok) throw new Error('Rehearsal artifacts unavailable');
             const artifacts=(await artifactResponse.json()).artifacts||[];
-            if(!artifacts.some(a=>a.name==='sra-pg-encrypted-${{ inputs.rehearsal_run_id }}'&&!a.expired&&a.size_in_bytes>0)) throw new Error('Encrypted production backup artifact from rehearsal is missing');
+            if(!artifacts.some(a=>a.name==='sra-pg-encrypted-'+process.env.REHEARSAL_RUN_ID&&!a.expired&&a.size_in_bytes>0)) throw new Error('Encrypted production backup artifact from rehearsal is missing');
             JS
           fi
       - uses: actions/checkout@v4
