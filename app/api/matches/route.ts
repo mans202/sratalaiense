@@ -204,13 +204,11 @@ export async function PATCH(req:NextRequest){
    const requestedCallups=new Set<string>(b.strategy.calledUpAthleteIds as string[]);
    const requestedStarters=new Set<string>(b.strategy.startingAthleteIds as string[]);
    const sourceTeamIds=(b.sourceTeamIds&&typeof b.sourceTeamIds==='object'&&!Array.isArray(b.sourceTeamIds)?b.sourceTeamIds:{}) as Record<string,string>;
-   const [existingPlayers,sourceMemberships,assignedTeamRows,callupAthletes]=await Promise.all([
+   const [existingPlayers,sourceMemberships,callupAthletes]=await Promise.all([
     prisma.matchPlayerStat.findMany({where:{matchId:id}}),
     requestedCallups.size?prisma.teamMembership.findMany({where:{athleteId:{in:[...requestedCallups]},team:{clubId:team.clubId??undefined}},select:{athleteId:true,teamId:true,team:{select:{id:true,name:true,clubId:true}}}}):Promise.resolve([]),
-    (scope?.role??user.role)==='COACH'?prisma.coachAssignment.findMany({where:{userId:user.id},select:{teamId:true}}):Promise.resolve([]),
     requestedCallups.size?prisma.athlete.findMany({where:{id:{in:[...requestedCallups]},...(team.clubId?{clubId:team.clubId}:{clubId:null}),isActive:true},select:{id:true,name:true,isActive:true}}):Promise.resolve([]),
    ]);
-   const assignedSourceTeamIds=new Set(assignedTeamRows.map(row=>row.teamId));
    const athleteById=new Map(callupAthletes.map(athlete=>[athlete.id,athlete]));
    const previousByAthlete=new Map(existingPlayers.map(player=>[player.athleteId,player]));
    const sourceByAthlete=new Map<string,{id:string;name:string;clubId:string|null}>();
