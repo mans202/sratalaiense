@@ -37,7 +37,7 @@ async function access(teamId:string,write:boolean){
  if(['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role))return true;
  return !!(await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId,userId:user.id}}}));
 }
-async function resolveMatchReferences(data:any,team:{id:string;clubId:string|null;season:string},existing?:{competitionId:string|null;roundId:string|null;venueId:string|null;opponentClubId?:string|null;competition:string|null;round:string|null;venue:string|null;durationMinutes:number|null;ownGoalsFor:number}) {
+async function resolveMatchReferences(data:any,team:{id:string;clubId:string|null;season:string;gameFormat?:string|null},existing?:{competitionId:string|null;roundId:string|null;venueId:string|null;opponentClubId?:string|null;competition:string|null;round:string|null;venue:string|null;durationMinutes:number|null;ownGoalsFor:number}) {
  const competitionId=data.competitionId===undefined?(existing?.competitionId??null):data.competitionId;
  let roundId=data.roundId===undefined?(existing?.roundId??null):data.roundId;
  const venueId=data.venueId===undefined?(existing?.venueId??null):data.venueId;
@@ -46,7 +46,7 @@ async function resolveMatchReferences(data:any,team:{id:string;clubId:string|nul
  if((competitionId||roundId||venueId)&&!team.clubId)throw Error('A equipa tem de estar associada a um clube para usar competições e locais.');
  let competitionName=data.competition===undefined?(existing?.competition??null):data.competition,roundName=data.round===undefined?(existing?.round??null):data.round,venueName=data.venue===undefined?(existing?.venue??null):data.venue;
 
- if(competitionId){const item=await prisma.competition.findFirst({where:{id:competitionId,clubId:team.clubId!},select:{id:true,name:true,season:true,isActive:true}});if(!item)throw Error('Competição não pertence ao clube da equipa.');if(!item.isActive&&competitionId!==existing?.competitionId)throw Error('A competição está arquivada e não pode receber novos jogos.');if(item.season!==team.season)throw Error('A competição tem de pertencer à época da equipa.');competitionName=item.name;}
+ if(competitionId){const item=await prisma.competition.findFirst({where:{id:competitionId,clubId:team.clubId!},select:{id:true,name:true,season:true,isActive:true,gameFormat:true}});if(!item)throw Error('Competição não pertence ao clube da equipa.');if(!item.isActive&&competitionId!==existing?.competitionId)throw Error('A competição está arquivada e não pode receber novos jogos.');if(item.season!==team.season)throw Error('A competição tem de pertencer à época da equipa.');if(team.gameFormat&&item.gameFormat&&team.gameFormat!==item.gameFormat)throw Error('O formato da competição ('+item.gameFormat+') é diferente do formato definido para a equipa ('+team.gameFormat+'). Corrige a configuração antes de criar o jogo.');competitionName=item.name;}
  if(roundId){const item=await prisma.competitionRound.findFirst({where:{id:roundId,competitionId,clubId:team.clubId!},select:{id:true,name:true}});if(!item)throw Error('Jornada não pertence à competição selecionada.');roundName=item.name;}
  if(venueId){const item=await prisma.venue.findFirst({where:{id:venueId,clubId:team.clubId!},select:{id:true,name:true,opponentClubId:true}});if(!item)throw Error('Local não pertence ao clube da equipa.');if(item.opponentClubId&&item.opponentClubId!==data.opponentClubId)throw Error('O recinto selecionado pertence a outro clube adversário.');venueName=item.name;}
  return {...data,competitionId,roundId,venueId,competition:competitionName,round:roundName,venue:venueName,durationMinutes:data.durationMinutes===null?null:data.durationMinutes??existing?.durationMinutes??null,ownGoalsFor:data.ownGoalsFor??existing?.ownGoalsFor??0,clubId:team.clubId};
@@ -66,7 +66,7 @@ export async function GET(req:NextRequest){
  const teamsWithClub=teams.map(team=>{const club=team.clubId?clubsById.get(team.clubId):undefined;return {...team,clubName:club?.name||'Clube por associar',clubLogoUrl:club?.logoUrl||null};});
  const allowedTeamIds=teams.map(t=>t.id);
  if(teamId&&!allowedTeamIds.includes(teamId))return NextResponse.json({error:'Equipa não autorizada'},{status:403});
- const matches=await prisma.match.findMany({where:{...(scope?{clubId:scope.clubId}:{}),archivedAt:null,teamId:teamId||{in:allowedTeamIds}},include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true}},players:{include:{athlete:{select:{id:true,name:true,fullName:true,displayName:true,jerseyNumber:true}},sourceTeam:{select:{id:true,name:true,season:true,clubId:true}}}}},orderBy:{kickoff:'desc'},take:200});
+ const matches=await prisma.match.findMany({where:{...(scope?{clubId:scope.clubId}:{}),archivedAt:null,teamId:teamId||{in:allowedTeamIds}},include:{opponentClub:{select:{id:true,name:true,logoDataUrl:true,isActive:true}},team:{select:{id:true,name:true,season:true,gameFormat:true}},players:{include:{athlete:{select:{id:true,name:true,fullName:true,displayName:true,jerseyNumber:true}},sourceTeam:{select:{id:true,name:true,season:true,clubId:true}}}}},orderBy:{kickoff:'desc'},take:200});
  const selectedTeam=teamId?teams.find(team=>team.id===teamId):null;
  // In the match workspace, coaches may search active athletes across their own club for temporary call-ups.
  const crossTeamSelection=!!selectedTeam&&['COACH','COORDINATOR'].includes(role)&&!!selectedTeam.clubId;
@@ -107,7 +107,7 @@ export async function POST(req:NextRequest){
   const b=await req.json();const data=parseMatch(b);
   if(!isOperationalMatchStatus(data.status))return NextResponse.json({error:'Os estados Adiado e Cancelado são apenas históricos. Arquiva o jogo em vez de criar um novo estado.'},{status:400});
   if(!await access(data.teamId,true))return NextResponse.json({error:'Acesso negado'},{status:403});
-  const team=await prisma.team.findFirst({where:{id:data.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true,season:true}});
+  const team=await prisma.team.findFirst({where:{id:data.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true,season:true,gameFormat:true}});
   if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
   const clubId=typeof b.opponentClubId==='string'?b.opponentClubId:null;
   if(clubId){const club=await prisma.opponentClub.findUnique({where:{id:clubId}});if(!club||!club.isActive||(team.clubId&&club.clubId!==team.clubId))return NextResponse.json({error:'Clube adversário inválido ou inativo'},{status:400});data.opponent=club.name;}
@@ -168,15 +168,15 @@ export async function PATCH(req:NextRequest){
    if(!['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','COACH'].includes(role))return NextResponse.json({error:'Sem permissão para editar a estratégia deste jogo'},{status:403});
    const {validateMatchStrategy}=await import('../../../lib/match-strategy');
    const competitionRules=old.competitionId?await prisma.competition.findFirst({where:{id:old.competitionId,clubId:old.clubId??undefined},select:{gameFormat:true}}):null;
-   const maxStarters=maxStartersForGameFormat(competitionRules?.gameFormat)??11;
-   const validation=validateMatchStrategy(b.strategy,maxStarters);
+   const maxStarters=maxStartersForGameFormat(team.gameFormat)??maxStartersForGameFormat(competitionRules?.gameFormat)??11;
+   const validation=validateMatchStrategy(b.strategy,maxStarters,(team.gameFormat||competitionRules?.gameFormat||'F11') as 'F5'|'F7'|'F11');
    if(validation)return NextResponse.json({error:validation},{status:400});
-   const team=await prisma.team.findFirst({where:{id:old.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true}});
+   const team=await prisma.team.findFirst({where:{id:old.teamId,...(scope?{clubId:scope.clubId}:{})},select:{id:true,clubId:true,gameFormat:true}});
    if(!team)return NextResponse.json({error:'Equipa não encontrada'},{status:404});
    const modelId=b.strategy.tacticalGameModelId;
    if(modelId){
     if(!team.clubId)return NextResponse.json({error:'A equipa ainda não está associada a um clube'},{status:400});
-    const model=await prisma.tacticalGameModel.findFirst({where:{id:modelId,clubId:team.clubId,isActive:true},select:{id:true}});
+    const model=await prisma.tacticalGameModel.findFirst({where:{id:modelId,clubId:team.clubId,isActive:true,OR:[{teamId:old.teamId},{teamId:null}]},select:{id:true}});
     if(!model)return NextResponse.json({error:'O modelo de jogo não pertence ao clube da equipa ou está arquivado'},{status:400});
    }
    const athleteIds=[...new Set([
@@ -295,7 +295,8 @@ export async function PATCH(req:NextRequest){
     old.competitionId?prisma.competition.findFirst({where:{id:old.competitionId,clubId:old.clubId??undefined},select:{gameFormat:true,durationMinutes:true}}):Promise.resolve(null),
     prisma.matchPlayerStat.count({where:{matchId:id,starter:true,athleteId:{not:String(b.athleteId||'')}}}),
    ]);
-   const maxStarters=maxStartersForGameFormat(competitionRules?.gameFormat);
+   const teamFormat=await prisma.team.findUnique({where:{id:old.teamId},select:{gameFormat:true}});
+   const maxStarters=maxStartersForGameFormat(teamFormat?.gameFormat)??maxStartersForGameFormat(competitionRules?.gameFormat);
    const effectiveDuration=old.durationMinutes??competitionRules?.durationMinutes??null;
    const data=parseMatchPlayer(b,{durationMinutes:effectiveDuration,maxStarters,currentStarters});
    const [teamRecord,athleteRecord,previous]=await Promise.all([
