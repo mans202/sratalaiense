@@ -14,6 +14,10 @@ on:
         description: "Type MIGRATE_PRODUCTION to authorize committed additive migrations"
         required: true
         type: string
+      rehearsal_run_id:
+        description: "Successful production-copy rehearsal run ID (required for v0.20)"
+        required: false
+        type: string
       migration_version:
         description: "Reviewed migration family to apply"
         required: true
@@ -23,8 +27,10 @@ on:
           - v039
           - v058
           - v070
+          - v020
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: sra-production-prisma-migrations
   cancel-in-progress: false
@@ -48,6 +54,25 @@ jobs:
           else
             [ "$EXPECTED_COMMIT" = "$GITHUB_SHA" ] || { echo '::error::Reviewed SHA is not the selected release SHA'; exit 1; }
           fi
+          if [[ "$MIGRATION_VERSION" == "v020" ]]; then
+            [[ "${{ inputs.rehearsal_run_id }}" =~ ^[0-9]+$ ]] || { echo '::error::v0.20 requires a successful isolated rehearsal run ID'; exit 1; }
+            node --input-type=module <<'JS'
+            const headers={authorization:'Bearer '+process.env.GH_TOKEN,accept:'application/vnd.github+json'};
+            const base='https://api.github.com/repos/mans202/sratalaiense';
+            const prResponse=await fetch(base+'/pulls/275',{headers});
+            if(!prResponse.ok) throw new Error('Unable to verify merged PR #275');
+            const pr=await prResponse.json();
+            if(!pr.merged||pr.state!=='closed'||pr.base.ref!=='main'||pr.head.ref!=='feat/v0.20-team-game-formats'||pr.head.sha!==process.env.EXPECTED_COMMIT) throw new Error('PR #275 is not merged at the exact reviewed v0.20 SHA');
+            const runResponse=await fetch(base+'/actions/runs/${{ inputs.rehearsal_run_id }}',{headers});
+            if(!runResponse.ok) throw new Error('Isolated rehearsal run is unavailable');
+            const run=await runResponse.json();
+            if(run.event!=='workflow_dispatch'||run.head_branch!=='main'||run.conclusion!=='success'||run.path!=='.github/workflows/database-backup.yml') throw new Error('A successful manual production-copy rehearsal on main is required');
+            const artifactResponse=await fetch(base+'/actions/runs/${{ inputs.rehearsal_run_id }}/artifacts',{headers});
+            if(!artifactResponse.ok) throw new Error('Rehearsal artifacts unavailable');
+            const artifacts=(await artifactResponse.json()).artifacts||[];
+            if(!artifacts.some(a=>a.name==='sra-pg-encrypted-${{ inputs.rehearsal_run_id }}'&&!a.expired&&a.size_in_bytes>0)) throw new Error('Encrypted production backup artifact from rehearsal is missing');
+            JS
+          fi
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.commit_sha }}
@@ -70,5 +95,6 @@ jobs:
             v039) node scripts/migrate-reviewed.cjs ;;
             v058) node scripts/migrate-v058-reviewed.cjs ;;
             v070) node scripts/migrate-v070-reviewed.cjs ;;
+            v020) node scripts/migrate-v020-reviewed.cjs ;;
             *) echo '::error::Unsupported reviewed migration version'; exit 1 ;;
           esac
