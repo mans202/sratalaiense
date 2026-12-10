@@ -25,7 +25,7 @@ test.describe('v0.60 — fluxo integrado real de jogo, família e evolução', (
 
     await page.goto('/__test__/session?role=COORDINATOR');
     const modelResponse = await page.request.post('/api/admin/game-models', {
-      data: { name: 'Modelo v060 ' + suffix, season: '2026/2027', description: 'Modelo sintético E2E', principles },
+      data: { name: 'Modelo v060 ' + suffix, season: '2026/2027', description: 'Modelo sintético E2E', teamId: 'team-a', principles },
     });
     expect(modelResponse.status(), await modelResponse.text()).toBe(201);
     const model = (await modelResponse.json()).model;

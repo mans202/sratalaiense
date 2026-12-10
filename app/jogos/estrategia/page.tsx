@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import './strategy.css';
 import { extractTacticalStrategyDrawings } from '../../../lib/tactical-drawing';
+import { defaultFormationForTeamFormat, formationsForTeamFormat } from '../../../lib/match-formations';
 
-type Team = { id: string; name: string; season: string; clubId: string | null; clubName: string };
+type Team = { id: string; name: string; season: string; clubId: string | null; clubName: string; gameFormat: 'F5'|'F7'|'F11'|null };
 type Athlete = { id: string; name: string; jerseyNumber: number | null; isActive?: boolean; memberships: { teamId: string; team?: { id: string; name: string; season: string; clubId: string | null } }[]; historical?: boolean };
 type Player = { athleteId: string; calledUp: boolean; starter: boolean; played: boolean; minutes: number; goals: number; ownGoals: number; assists: number; rating: number | null; notes: string | null; sourceTeamId?: string | null; sourceTeam?: { id: string; name: string; season: string; clubId: string | null } | null; athlete?: { id: string; name: string; jerseyNumber: number | null } };
 type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensiveOrganization' | 'offensiveTransition' | 'offensiveSetPieces' | 'defensiveSetPieces';
 type Principle = { description: string; coachingPoints: string; drawing?: Record<string, unknown> };
-type Model = { id: string; clubId: string; name: string; season: string | null; principles: Record<PrincipleKey, Principle> };
+type Model = { id: string; clubId: string; teamId: string | null; name: string; season: string | null; principles: Record<PrincipleKey, Principle> };
 type Position = { athleteId: string; x: number; y: number };
 type OpponentPosition = { id: string; x: number; y: number };
 type Drawing = { kind: 'arrow' | 'line'; x1: number; y1: number; x2: number; y2: number; label: string };
@@ -24,7 +25,7 @@ const definitions: { key: PrincipleKey; label: string }[] = [
   { key: 'defensiveSetPieces', label: 'Bolas paradas defensivas' },
 ];
 const blankPrinciples = (): Record<PrincipleKey, string> => Object.fromEntries(definitions.map(item => [item.key, ''])) as Record<PrincipleKey, string>;
-const blankStrategy = (): Strategy => ({ tacticalGameModelId: null, formation: '4-3-3', notes: '', principles: blankPrinciples(), calledUpAthleteIds: [], startingAthleteIds: [], positions: [], opponentPositions: [], drawings: [] });
+const blankStrategy = (format: string | null = 'F11'): Strategy => ({ tacticalGameModelId: null, formation: defaultFormationForTeamFormat(format), notes: '', principles: blankPrinciples(), calledUpAthleteIds: [], startingAthleteIds: [], positions: [], opponentPositions: [], drawings: [] });
 function buildFormationPositions(roster: Athlete[], starterIds: string[], formation: string): Position[] {
   const lines = [1, ...formation.split('-').map(Number)];
   const selected = roster.filter(athlete => starterIds.includes(athlete.id)).slice(0, 11);
@@ -77,7 +78,8 @@ export default function MatchStrategyPage() {
     return [...byId.values()];
   }, [athletes, current?.teamId, current?.players, currentTeam?.clubId]);
   const selectedModel = models.find(model => model.id === strategy.tacticalGameModelId) || null;
-  const availableModels = models.filter(model => !!currentTeam?.clubId && model.clubId === currentTeam.clubId);
+  const availableModels = models.filter(model => !!currentTeam?.clubId && model.clubId === currentTeam.clubId && (!model.teamId || model.teamId === currentTeam.id));
+  const availableFormations = formationsForTeamFormat(currentTeam?.gameFormat || 'F11');
 
   function importModelDrawings() {
     if (!selectedModel) return;
@@ -118,7 +120,7 @@ export default function MatchStrategyPage() {
         const first = rows.find(item => item.status !== 'COMPLETED' && item.status !== 'CANCELLED') || rows[0];
         if (first) {
           setMatchId(first.id);
-          setStrategy(first.strategy || blankStrategy());
+          setStrategy(first.strategy || blankStrategy(first.team.gameFormat || 'F11'));
           setCalledUp(first.strategy?.calledUpAthleteIds || first.players.filter(player => player.calledUp).map(player => player.athleteId));
           setStarters(first.strategy?.startingAthleteIds || []);
         }
@@ -143,7 +145,7 @@ export default function MatchStrategyPage() {
   function chooseMatch(id: string) {
     const next = matches.find(item => item.id === id);
     setMatchId(id); setError(''); setMessage('');
-    setStrategy(next?.strategy || blankStrategy());
+    setStrategy(next?.strategy || blankStrategy(teams.find(team => team.id === next?.teamId)?.gameFormat || 'F11'));
     setCalledUp(next?.strategy?.calledUpAthleteIds || next?.players.filter(player => player.calledUp).map(player => player.athleteId) || []);
     setStarters(next?.strategy?.startingAthleteIds || []);
     setSelectedAthlete(''); setDrawingMode(false); setPendingStart(null);
@@ -311,7 +313,7 @@ export default function MatchStrategyPage() {
         <label>Jogo<select value={matchId} onChange={event => chooseMatch(event.target.value)}>{matches.map(match => <option key={match.id} value={match.id}>{match.team.name} · {match.opponent} · {new Date(match.kickoff).toLocaleDateString('pt-PT')}</option>)}</select></label>
         <label>Modelo de Jogo<select value={strategy.tacticalGameModelId || ''} onChange={event => chooseModel(event.target.value)}><option value="">Sem modelo associado</option>{availableModels.map(model => <option key={model.id} value={model.id}>{model.name}{model.season ? ' · ' + model.season : ''}</option>)}</select></label>
         <button type="button" className="strategy-apply-formation" disabled={!selectedModel} onClick={importModelDrawings}>Importar desenhos do modelo</button>
-        <label>Sistema tático<select value={strategy.formation} onChange={event => applyFormation(event.target.value)}>{['4-3-3','4-4-2','4-2-3-1','3-5-2','3-4-3','4-1-4-1','5-3-2'].map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>Sistema tático · {currentTeam?.gameFormat === 'F5' ? 'Futebol 5' : currentTeam?.gameFormat === 'F7' ? 'Futebol 7' : 'Futebol 11'}<select value={availableFormations.includes(strategy.formation) ? strategy.formation : defaultFormationForTeamFormat(currentTeam?.gameFormat || 'F11')} onChange={event => applyFormation(event.target.value)}>{availableFormations.map(value => <option key={value}>{value}</option>)}</select></label>
         <button type="button" className="strategy-apply-formation" onClick={() => applyFormation(strategy.formation)}>Reaplicar sistema</button>
       </section>
       {current?.status === 'COMPLETED' && <p className="strategy-warning" role="status">Este jogo já terminou. A estratégia está disponível apenas para consulta nesta fase.</p>}

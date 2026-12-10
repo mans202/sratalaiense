@@ -112,6 +112,7 @@ model Team {
   id      String @id @default(cuid())
   name    String
   season  String
+  gameFormat String? @db.VarChar(3)
   sportsSeasonId String?
   sportsSeason SportsSeason? @relation(fields: [sportsSeasonId, clubId, season], references: [id, clubId, label], onDelete: Restrict)
   members TeamMembership[]
@@ -123,6 +124,7 @@ model Team {
   coachMonthlyPlans CoachMonthlyPlan[]
   matchCallupsAsSource MatchPlayerStat[] @relation("MatchPlayerSourceTeam")
   announcements Announcement[]
+  tacticalGameModels TacticalGameModel[]
   @@index([clubId])
   @@unique([id, clubId])
   @@index([sportsSeasonId])
@@ -981,6 +983,8 @@ model TacticalGameModel {
   id String @id @default(cuid())
   clubId String
   club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  teamId String?
+  team Team? @relation(fields: [teamId, clubId], references: [id, clubId], onDelete: Restrict)
   name String @db.VarChar(120)
   season String? @db.VarChar(30)
   description String? @db.Text
@@ -989,4 +993,5 @@ model TacticalGameModel {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([clubId, isActive, updatedAt])
+  @@index([teamId, isActive, updatedAt])
 }
