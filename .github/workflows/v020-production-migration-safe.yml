@@ -18,6 +18,10 @@ concurrency:
   group: newgame-v020-production-migration
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   backup:
     if: ${{ github.ref == 'refs/heads/main' && inputs.confirmation == 'APPLY_V020_PRODUCTION' }}
