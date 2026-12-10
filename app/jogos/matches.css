@@ -107,3 +107,54 @@
 @media(prefers-reduced-motion:reduce) {
  .matches-workspace-tabs {scroll-behavior:auto}
 }
+
+
+/* v0.75 — focused match workspace and compact editing experience */
+.matches-page { gap:16px; }
+.matches-hero { padding:24px 30px; border-radius:14px; box-shadow:0 10px 28px rgba(11,54,34,.12); }
+.matches-page > label { padding:12px 16px; border:1px solid #dce8e0; border-radius:12px; background:#fff; }
+.matches-page > label select { max-width:460px; }
+.matches-panel { padding:22px; box-shadow:0 5px 20px rgba(15,55,35,.045); }
+.matches-panel > h2 { display:flex; align-items:center; gap:10px; font-size:1.08rem; letter-spacing:-.02em; }
+.matches-form { display:block; }
+.matches-edit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 18px; min-width:0; margin:0; padding:18px; border:1px solid #dce8e0; border-radius:12px; background:#fbfdfb; }
+.matches-edit-grid legend { padding:0 8px; color:#245c40; font-size:.78rem; font-weight:800; letter-spacing:.07em; text-transform:uppercase; }
+.matches-edit-grid > label { display:grid; align-content:start; gap:6px; min-width:0; color:#294c3a; font-size:.84rem; font-weight:700; }
+.matches-edit-grid > label > input:not([type=checkbox]), .matches-edit-grid > label > select { width:100%; min-width:0; min-height:44px; padding:9px 11px; border:1px solid #b8cbbf; border-radius:9px; background:#fff; color:#17392c; font:inherit; }
+.matches-edit-grid > label:has(>input[type=checkbox]) { display:flex; align-items:center; align-self:center; gap:10px; min-height:44px; }
+.matches-edit-grid > label > input[type=checkbox] { width:19px; height:19px; accent-color:#17633d; }
+.matches-edit-grid > .matches-field-datetime { grid-column:1 / -1; max-width:calc(50% - 9px); }
+.matches-edit-grid > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:14px; border:1px solid #dce8e0; border-radius:10px; background:#f3f8f4; }
+.matches-edit-grid > div label { display:grid; gap:6px; min-width:0; color:#294c3a; font-size:.82rem; font-weight:700; }
+.matches-edit-grid > div label:last-child { grid-column:1 / -1; }
+.matches-edit-grid > div input { width:100%; min-height:42px; padding:8px 10px; border:1px solid #b8cbbf; border-radius:8px; background:#fff; font:inherit; font-variant-numeric:tabular-nums; }
+.matches-edit-grid > button { justify-self:start; min-width:160px; }
+.matches-form > button[type=button] { margin-top:12px; min-height:42px; padding:9px 14px; border:1px solid #b8cbbf; border-radius:9px; background:#fff; color:#245c40; font-weight:750; }
+.matches-workspace-context { padding:20px 24px; }
+.matches-context-status { gap:7px; }
+.matches-status-pill { min-height:30px; }
+.matches-workspace-tabs { top:8px; border-radius:11px; }
+.matches-panel-heading { margin-bottom:12px; }
+.matches-panel-heading p { margin:4px 0 0; color:#607568; font-size:.86rem; }
+.matches-actions button { min-height:42px; padding:9px 14px; border:1px solid #17633d; border-radius:9px; background:#17633d; color:#fff; font-weight:750; cursor:pointer; }
+.matches-actions button:hover { background:#104b32; }
+.matches-actions button:disabled { opacity:.55; cursor:wait; }
+.matches-page :is(input,select,textarea,button):focus-visible { outline:3px solid #e6a52d; outline-offset:2px; }
+.matches-page table th, .matches-page table td { padding:11px 12px; border-bottom:1px solid #e3ebe5; font-variant-numeric:tabular-nums; }
+.matches-page table th { color:#526b5d; background:#f5f8f5; font-size:.76rem; font-weight:800; }
+.matches-page table td { color:#294c3a; font-size:.86rem; }
+@media(max-width:700px) {
+ .matches-hero { padding:20px; }
+ .matches-panel { padding:16px; }
+ .matches-edit-grid { grid-template-columns:1fr; gap:12px; padding:14px; }
+ .matches-edit-grid > .matches-field-datetime { grid-column:auto; max-width:none; }
+ .matches-edit-grid > div { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .matches-workspace-context { padding:16px; }
+ .matches-workspace-tabs { top:0; }
+}
+@media(max-width:420px) {
+ .matches-edit-grid > div { grid-template-columns:1fr; }
+ .matches-edit-grid > div label:last-child { grid-column:auto; }
+ .matches-context-status { width:100%; }
+ .matches-status-pill { white-space:normal; }
+}
