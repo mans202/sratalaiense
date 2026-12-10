@@ -4,15 +4,13 @@ import { prisma } from '../../lib/db';
 test.describe('v1.0 — paginação de jogos e competições', () => {
   test('aplica paginação, filtros, contagens e isolamento server-side', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop');
+    const fixture = Date.now().toString(36);
     const ids = {
-      competitions: ['pagination-competition-a', 'pagination-competition-b'],
-      matches: ['pagination-match-a', 'pagination-match-b', 'pagination-match-archived'],
+      competitions: [`pagination-${fixture}-competition-a`, `pagination-${fixture}-competition-b`],
+      matches: [`pagination-${fixture}-match-a`, `pagination-${fixture}-match-b`, `pagination-${fixture}-match-archived`],
     };
     const team = await prisma.team.findUnique({ where: { id: 'team-a' }, select: { id: true, clubId: true, season: true } });
     expect(team?.clubId).toBeTruthy();
-    await prisma.match.deleteMany({ where: { id: { in: ids.matches } } });
-    await prisma.competition.deleteMany({ where: { id: { in: ids.competitions } } });
-
     await prisma.competition.createMany({
       data: [
         { id: ids.competitions[0], clubId: team!.clubId!, name: 'Pagination League A', season: team!.season, gameFormat: 'F11', durationMinutes: 90, isActive: true },
@@ -21,11 +19,12 @@ test.describe('v1.0 — paginação de jogos e competições', () => {
     });
     await prisma.match.createMany({
       data: [
-        { id: ids.matches[0], teamId: team!.id, clubId: team!.clubId!, opponent: 'Pagination Match A', kickoff: new Date('2026-12-20T15:00:00.000Z'), isHome: true, status: 'SCHEDULED' },
-        { id: ids.matches[1], teamId: team!.id, clubId: team!.clubId!, opponent: 'Pagination Match B', kickoff: new Date('2026-12-19T15:00:00.000Z'), isHome: false, status: 'SCHEDULED' },
+        { id: ids.matches[0], teamId: team!.id, clubId: team!.clubId!, opponent: 'Pagination Match A', kickoff: new Date('2026-12-20T15:00:00.000Z'), isHome: true, status: 'SCHEDULED', sheetStatus: 'OPEN', archivedAt: null },
+        { id: ids.matches[1], teamId: team!.id, clubId: team!.clubId!, opponent: 'Pagination Match B', kickoff: new Date('2026-12-19T15:00:00.000Z'), isHome: false, status: 'SCHEDULED', sheetStatus: 'OPEN', archivedAt: null },
         { id: ids.matches[2], teamId: team!.id, clubId: team!.clubId!, opponent: 'Pagination Match Archived', kickoff: new Date('2026-12-18T15:00:00.000Z'), isHome: true, status: 'SCHEDULED', archivedAt: new Date() },
       ],
     });
+    await prisma.match.update({ where: { id: ids.matches[2] }, data: { archivedAt: new Date() } });
 
     try {
       await page.goto('/__test__/session?role=CLUB_MANAGER&club=A');
@@ -82,9 +81,6 @@ test.describe('v1.0 — paginação de jogos e competições', () => {
       expect(archived.archivedMatches.some((item: { id: string }) => item.id === ids.matches[2])).toBe(true);
 
       expect((await page.request.get('/api/matches?teamId=team-b&page=1&pageSize=1')).status()).toBe(403);
-    } finally {
-      await prisma.match.deleteMany({ where: { id: { in: ids.matches } } });
-      await prisma.competition.deleteMany({ where: { id: { in: ids.competitions } } });
     }
   });
 });
