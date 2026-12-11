@@ -1,6 +1,7 @@
 export type AthleteMatchLine = {
   minutes: number;
   goals: number;
+  goalsConceded: number;
   assists: number;
   rating: number | null;
 };
@@ -11,6 +12,7 @@ export function summarizeAthleteMatchStats(rows: readonly AthleteMatchLine[]) {
     games: rows.length,
     minutes: rows.reduce((total, row) => total + row.minutes, 0),
     goals: rows.reduce((total, row) => total + row.goals, 0),
+    goalsConceded: rows.reduce((total, row) => total + row.goalsConceded, 0),
     assists: rows.reduce((total, row) => total + row.assists, 0),
     averageRating: rated.length
       ? Math.round(rated.reduce((total, row) => total + (row.rating ?? 0), 0) / rated.length * 10) / 10
