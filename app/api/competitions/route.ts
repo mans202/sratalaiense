@@ -5,6 +5,7 @@ import { currentClubScope } from '../../../lib/tenant-context';
 import { canPerformClubAction } from '../../../lib/club-permissions';
 import { financeOriginAllowed } from '../../../lib/finance-origin';
 import { writeSportsAudit } from '../../../lib/sports-audit';
+import { parseServerPagination, serverPaginationMetadata } from '../../../lib/server-pagination';
 
 type Scope = { global: boolean; clubId: string | null; role: string; userId: string };
 async function getScope(): Promise<Scope | null> {
@@ -55,27 +56,53 @@ async function authorizedWrite(req: NextRequest) {
   }
   return null;
 }
-export async function GET() {
+export async function GET(req: NextRequest) {
   const scope = await getScope();
   if (!scope || !['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE','COACH'].includes(scope.role)) {
     return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
   }
   if (!await canUse(scope, 'VIEW')) return NextResponse.json({ error: 'Acesso negado' }, { status: 403 });
-  const [competitions, canCreate, canUpdate, canDelete] = await Promise.all([
+
+  const params = req.nextUrl.searchParams;
+  const { page, pageSize, skip } = parseServerPagination(params, { defaultPageSize: 25, maxPageSize: 100 });
+  const q = (params.get('q') || '').trim().slice(0, 120);
+  const season = (params.get('season') || '').trim();
+  if (season && !/^\d{4}\/\d{4}$/.test(season)) {
+    return NextResponse.json({ error: 'Filtro de época inválido.' }, { status: 400 });
+  }
+  const where = {
+    ...(scope.global ? {} : { clubId: scope.clubId! }),
+    ...(season ? { season } : {}),
+    ...(q ? { OR: [
+      { name: { contains: q, mode: 'insensitive' as const } },
+      { category: { contains: q, mode: 'insensitive' as const } },
+      { format: { contains: q, mode: 'insensitive' as const } },
+    ] } : {}),
+  };
+  const [competitions, total, canCreate, canUpdate, canDelete] = await Promise.all([
     prisma.competition.findMany({
-      where: scope.global ? {} : { clubId: scope.clubId! },
-      include: { rounds: { orderBy: { number: 'asc' }, include: { _count: { select: { matches: true } } } }, _count: { select: { matches: true } } },
-      orderBy: [{ season: 'desc' }, { name: 'asc' }],
+      where, skip, take: pageSize,
+      include: { rounds: { orderBy: [{ number: 'asc' }, { id: 'asc' }], include: { _count: { select: { matches: true } } } }, _count: { select: { matches: true } } },
+      orderBy: [{ season: 'desc' }, { name: 'asc' }, { id: 'asc' }],
     }),
+    prisma.competition.count({ where }),
     canUse(scope, 'CREATE'), canUse(scope, 'UPDATE'), canUse(scope, 'DELETE'),
   ]);
-  const clubs = scope.global ? await prisma.club.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }) : [];
+  const clubs = scope.global ? await prisma.club.findMany({
+    where: { isActive: true }, select: { id: true, name: true },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }], take: 200,
+  }) : [];
   const venues = await prisma.venue.findMany({
     where: scope.global ? {} : { clubId: scope.clubId! },
     include: { opponentClub: { select: { id: true, name: true } }, _count: { select: { matches: true } } },
-    orderBy: [{ opponentClubId: 'asc' }, { isDefault: 'desc' }, { name: 'asc' }],
+    orderBy: [{ opponentClubId: 'asc' }, { isDefault: 'desc' }, { name: 'asc' }, { id: 'asc' }],
+    take: 500,
   });
-  return NextResponse.json({ competitions, venues, clubs, permissions: { create: canCreate, update: canUpdate, delete: canDelete } });
+  return NextResponse.json({
+    competitions, venues, clubs,
+    pagination: serverPaginationMetadata(page, pageSize, total),
+    permissions: { create: canCreate, update: canUpdate, delete: canDelete },
+  });
 }
 export async function POST(req: NextRequest) {
   const invalid = await authorizedWrite(req); if (invalid) return invalid;
