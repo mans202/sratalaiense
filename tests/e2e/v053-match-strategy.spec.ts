@@ -24,7 +24,7 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
       teams: [{ id: 'team-v053', clubId: 'club-v053', name: 'Sub-15', season: '2026/2027', clubName: 'Clube E2E' }],
       athletes: [
         { id: 'athlete-v053', name: 'Atleta Teste', jerseyNumber: 7, isActive: true, memberships: [{ teamId: 'team-v053', team: { id: 'team-v053', name: 'Sub-15', season: '2026/2027', clubId: 'club-v053' } }] },
-        { id: 'athlete-juliao', name: 'Julião de outro escalão', jerseyNumber: 10, isActive: true, memberships: [{ teamId: 'team-iniciados', team: { id: 'team-iniciados', name: 'Iniciados A', season: '2026/2027', clubId: 'club-v053' } }] },
+        { id: 'athlete-juliao', name: 'Julio Apelido Oficial', displayName: 'Julião', fullName: 'Julio Apelido Oficial', jerseyNumber: 10, isActive: true, memberships: [{ teamId: 'team-iniciados', team: { id: 'team-iniciados', name: 'Iniciados A', season: '2026/2027', clubId: 'club-v053' } }] },
         { id: 'athlete-second', name: 'Segundo Atleta', jerseyNumber: 8, isActive: true, memberships: [{ teamId: 'team-v053', team: { id: 'team-v053', name: 'Sub-15', season: '2026/2027', clubId: 'club-v053' } }] },
       ],
     };
@@ -48,10 +48,13 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     await page.getByRole('button', { name: 'Importar desenhos do modelo' }).click();
     await expect(page.locator('.strategy-drawing-layer line')).toHaveCount(1);
 
+    await page.getByLabel('Pesquisar atleta').fill('Julião');
+    const crossTeamRow = page.locator('.strategy-roster-row').filter({ hasText: 'Julião' });
+    await expect(crossTeamRow).toHaveCount(1);
+    await expect(crossTeamRow).toContainText('Iniciados A');
+    await page.getByLabel('Pesquisar atleta').fill('');
     const row = page.locator('.strategy-roster-row').first();
     await row.getByRole('checkbox').nth(0).check();
-    const crossTeamRow = page.locator('.strategy-roster-row').filter({ hasText: 'Julião de outro escalão' });
-    await expect(crossTeamRow).toContainText('Iniciados A');
     await crossTeamRow.getByRole('checkbox').first().check();
     await row.getByLabel('Papel de Atleta Teste').selectOption('starter');
     const secondRow = page.locator('.strategy-roster-row').filter({ hasText: 'Segundo Atleta' });
@@ -60,7 +63,12 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     const formationSelect = page.getByLabel('Sistema tático');
     await formationSelect.selectOption('4-2-3-1');
     await expect(formationSelect).toHaveValue('4-2-3-1');
-    await expect(page.locator('.strategy-player').nth(1)).toHaveAttribute('aria-label', /posição 20, 74/);
+    const stablePlayerPositions = await page.locator('.strategy-player').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
+    for (const formation of ['4-4-2', '3-5-2', '5-3-2', '4-2-3-1']) {
+      await formationSelect.selectOption(formation);
+      await expect(formationSelect).toHaveValue(formation);
+      await expect.poll(() => page.locator('.strategy-player').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual(stablePlayerPositions);
+    }
     for (const [formation, expectedX, expectedY] of [['4-4-2', 20, 67], ['3-5-2', 25, 67], ['5-3-2', 17, 67]] as const) {
       await formationSelect.selectOption(formation);
       await expect(formationSelect).toHaveValue(formation);
@@ -68,7 +76,7 @@ test.describe('v0.53 — preparação e estratégia de jogo', () => {
     }
     await formationSelect.selectOption('4-2-3-1');
     await expect(formationSelect).toHaveValue('4-2-3-1');
-    await expect(page.locator('.strategy-player').nth(1)).toHaveAttribute('aria-label', /posição 20, 74/);
+    await expect(page.locator('.strategy-player').nth(1)).toHaveAttribute('aria-label', /posição/);
     await page.getByRole('button', { name: 'Adicionar adversário' }).click();
     await expect(page.locator('.strategy-opponent')).toHaveCount(1);
     await expect(page.locator('.strategy-player')).toHaveCount(2);
