@@ -7,7 +7,7 @@ import { defaultFormationForTeamFormat, formationsForTeamFormat } from '../../..
 
 type Team = { id: string; name: string; season: string; clubId: string | null; clubName: string; gameFormat: 'F5'|'F7'|'F11'|null };
 type Athlete = { id: string; name: string; displayName?: string | null; fullName?: string | null; jerseyNumber: number | null; isActive?: boolean; memberships: { teamId: string; team?: { id: string; name: string; season: string; clubId: string | null } }[]; historical?: boolean };
-type Player = { athleteId: string; calledUp: boolean; starter: boolean; played: boolean; minutes: number; goals: number; ownGoals: number; assists: number; rating: number | null; notes: string | null; sourceTeamId?: string | null; sourceTeam?: { id: string; name: string; season: string; clubId: string | null } | null; athlete?: { id: string; name: string; jerseyNumber: number | null } };
+type Player = { athleteId: string; calledUp: boolean; starter: boolean; played: boolean; minutes: number; goals: number; ownGoals: number; assists: number; rating: number | null; notes: string | null; sourceTeamId?: string | null; sourceTeam?: { id: string; name: string; season: string; clubId: string | null } | null; athlete?: { id: string; name: string; displayName?: string | null; fullName?: string | null; jerseyNumber: number | null } };
 type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensiveOrganization' | 'offensiveTransition' | 'offensiveSetPieces' | 'defensiveSetPieces';
 type Principle = { description: string; coachingPoints: string; drawing?: Record<string, unknown> };
 type Model = { id: string; clubId: string; teamId: string | null; name: string; season: string | null; principles: Record<PrincipleKey, Principle> };
@@ -74,14 +74,14 @@ export default function MatchStrategyPage() {
     const byId = new Map(rows.map(athlete => [athlete.id, athlete]));
     for (const player of current?.players || []) {
       if (player.calledUp && player.athlete && !byId.has(player.athlete.id)) {
-        byId.set(player.athlete.id, { ...player.athlete, isActive: false, historical: true, memberships: player.sourceTeamId ? [{ teamId: player.sourceTeamId, team: player.sourceTeam || undefined }] : [] });
+        byId.set(player.athlete.id, { ...player.athlete, displayName: player.athlete.displayName || player.athlete.name, isActive: false, historical: true, memberships: player.sourceTeamId ? [{ teamId: player.sourceTeamId, team: player.sourceTeam || undefined }] : [] });
       }
     }
     return [...byId.values()];
   }, [athletes, current?.teamId, current?.players, currentTeam?.clubId]);
   const selectedModel = models.find(model => model.id === strategy.tacticalGameModelId) || null;
   const athleteLabel = (athlete: Athlete) => athlete.displayName?.trim() || athlete.name;
-  const rosterTeams = [...new Map(roster.flatMap(athlete => athlete.memberships.map(item => item.team).filter((team): team is NonNullable<typeof team> => !!team)).map(team => [team.id, team])).values()];
+  const rosterTeams = Array.from(new Map(roster.flatMap(athlete => athlete.memberships.map(item => item.team).filter((team): team is NonNullable<typeof team> => !!team)).map(team => [team.id, team] as const)).values());
   const visibleRoster = roster.filter(athlete => {
     const query = rosterSearch.trim().toLocaleLowerCase('pt-PT');
     const matchesQuery = !query || [athlete.displayName, athlete.name, athlete.fullName, athlete.jerseyNumber == null ? '' : String(athlete.jerseyNumber), ...athlete.memberships.map(item => item.team?.name || '')].some(value => String(value || '').toLocaleLowerCase('pt-PT').includes(query));
