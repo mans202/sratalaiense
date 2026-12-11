@@ -12,9 +12,10 @@ type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensive
 type Principle = { description: string; coachingPoints: string; drawing?: Record<string, unknown> };
 type Model = { id: string; clubId: string; teamId: string | null; name: string; season: string | null; principles: Record<PrincipleKey, Principle> };
 type Position = { athleteId: string; x: number; y: number };
+type PlayerPosition = { athleteId: string; position: string; manual?: boolean };
 type OpponentPosition = { id: string; x: number; y: number };
 type Drawing = { kind: 'arrow' | 'line'; x1: number; y1: number; x2: number; y2: number; label: string };
-type Strategy = { tacticalGameModelId: string | null; formation: string; notes: string; principles: Record<PrincipleKey, string>; calledUpAthleteIds: string[]; startingAthleteIds: string[]; positions: Position[]; opponentPositions?: OpponentPosition[]; drawings: Drawing[] };
+type Strategy = { tacticalGameModelId: string | null; formation: string; notes: string; principles: Record<PrincipleKey, string>; calledUpAthleteIds: string[]; startingAthleteIds: string[]; positions: Position[]; playerPositions?: PlayerPosition[]; opponentPositions?: OpponentPosition[]; drawings: Drawing[] };
 type Match = { id: string; teamId: string; opponent: string; kickoff: string; status: string; strategy: Strategy | null; players: Player[]; team: Team };
 const definitions: { key: PrincipleKey; label: string }[] = [
   { key: 'offensiveOrganization', label: 'Organização ofensiva' },
@@ -25,7 +26,36 @@ const definitions: { key: PrincipleKey; label: string }[] = [
   { key: 'defensiveSetPieces', label: 'Bolas paradas defensivas' },
 ];
 const blankPrinciples = (): Record<PrincipleKey, string> => Object.fromEntries(definitions.map(item => [item.key, ''])) as Record<PrincipleKey, string>;
-const blankStrategy = (format: string | null = 'F11'): Strategy => ({ tacticalGameModelId: null, formation: defaultFormationForTeamFormat(format), notes: '', principles: blankPrinciples(), calledUpAthleteIds: [], startingAthleteIds: [], positions: [], opponentPositions: [], drawings: [] });
+const blankStrategy = (format: string | null = 'F11'): Strategy => ({ tacticalGameModelId: null, formation: defaultFormationForTeamFormat(format), notes: '', principles: blankPrinciples(), calledUpAthleteIds: [], startingAthleteIds: [], positions: [], playerPositions: [], opponentPositions: [], drawings: [] });
+const POSITION_OPTIONS = ['GR','DD','DC','DE','MD','MC','ME','MO','ED','PL','EE','AV'];
+function coordinatesForPlayerPosition(athleteId: string, position: string, assignments: PlayerPosition[]): Position | null {
+  const layouts: Record<string, { x: number[]; y: number }> = {
+    GR: { x: [50], y: 92 },
+    DD: { x: [82], y: 74 }, DC: { x: [40, 60], y: 74 }, DE: { x: [18], y: 74 },
+    MD: { x: [82], y: 53 }, MC: { x: [30, 50, 70], y: 53 }, ME: { x: [18], y: 53 },
+    MO: { x: [50], y: 35 }, ED: { x: [82], y: 35 }, EE: { x: [18], y: 35 },
+    PL: { x: [40, 60], y: 18 }, AV: { x: [40, 60], y: 18 },
+  };
+  const layout = layouts[position];
+  if (!layout) return null;
+  const peers = assignments.filter(item => item.position === position).map(item => item.athleteId);
+  const slot = Math.max(0, peers.indexOf(athleteId));
+  return { athleteId, x: layout.x[slot] ?? layout.x[layout.x.length - 1] ?? 50, y: layout.y };
+}
+function buildFormationPlayerPositions(roster: Athlete[], starterIds: string[], formation: string): PlayerPosition[] {
+  const lines = [1, ...formation.split('-').map(Number)];
+  const selected = roster.filter(athlete => starterIds.includes(athlete.id)).slice(0, 11);
+  let cursor = 0;
+  const assignments: PlayerPosition[] = [];
+  lines.forEach((count, rowIndex) => {
+    for (let slot = 0; slot < count && cursor < selected.length; slot += 1) {
+      const position = rowIndex === 0 ? 'GR' : rowIndex === 1 ? (count === 2 ? ['DD','DE'][slot] : count === 3 ? ['DD','DC','DE'][slot] : count === 4 ? ['DD','DC','DC','DE'][slot] : ['DD','DC','DC','DC','DE'][slot]) : rowIndex === lines.length - 1 ? (count === 1 ? 'PL' : count === 2 ? 'PL' : count === 3 ? ['ED','PL','EE'][slot] : ['ED','AV','AV','EE'][slot]) : (count === 2 ? ['MD','ME'][slot] : count === 3 ? ['MC','MC','MC'][slot] : count === 4 ? ['MD','MC','MC','ME'][slot] : ['MD','MC','MC','MC','ME'][slot]);
+      assignments.push({ athleteId: selected[cursor].id, position });
+      cursor += 1;
+    }
+  });
+  return assignments;
+}
 function buildFormationPositions(roster: Athlete[], starterIds: string[], formation: string): Position[] {
   const lines = [1, ...formation.split('-').map(Number)];
   const selected = roster.filter(athlete => starterIds.includes(athlete.id)).slice(0, 11);
@@ -237,10 +267,12 @@ export default function MatchStrategyPage() {
       const generated = buildFormationPositions(roster, nextStarters, strategy.formation);
       setStrategy(current => {
         const existing = new Map(current.positions.filter(item => nextStarters.includes(item.athleteId)).map(item => [item.athleteId, item]));
-        return { ...current, startingAthleteIds: nextStarters, positions: [...current.positions.filter(item => !nextStarters.includes(item.athleteId)), ...generated.map(item => existing.get(item.athleteId) || item)] };
+        const generatedPositions = buildFormationPlayerPositions(roster, nextStarters, current.formation);
+        const existingPositions = new Map((current.playerPositions || []).filter(item => item.manual).map(item => [item.athleteId, item]));
+        return { ...current, startingAthleteIds: nextStarters, positions: [...current.positions.filter(item => !nextStarters.includes(item.athleteId)), ...generated.map(item => existing.get(item.athleteId) || item)], playerPositions: [...(current.playerPositions || []).filter(item => !nextStarters.includes(item.athleteId)), ...generatedPositions.map(item => existingPositions.get(item.athleteId) || item)] };
       });
     } else {
-      setStrategy(current => ({ ...current, startingAthleteIds: nextStarters, positions: current.positions.filter(item => item.athleteId !== id) }));
+      setStrategy(current => ({ ...current, startingAthleteIds: nextStarters, positions: current.positions.filter(item => item.athleteId !== id), playerPositions: (current.playerPositions || []).filter(item => item.athleteId !== id) }));
     }
   }
   function drawOnField(event: ReactPointerEvent<HTMLDivElement>) {
@@ -279,16 +311,28 @@ export default function MatchStrategyPage() {
       const activeStarters = current.startingAthleteIds?.length ? current.startingAthleteIds : starters;
       const generated = buildFormationPositions(roster, activeStarters, formation);
       const existing = new Map(current.positions.filter(position => activeStarters.includes(position.athleteId)).map(position => [position.athleteId, position]));
+      const generatedPlayerPositions = buildFormationPlayerPositions(roster, activeStarters, formation);
+      const existingPlayerPositions = new Map((current.playerPositions || []).filter(item => item.manual).map(item => [item.athleteId, item]));
       return {
         ...current,
         formation,
         positions: [...current.positions.filter(position => !activeStarters.includes(position.athleteId)), ...generated.map(position => existing.get(position.athleteId) || position)],
+        playerPositions: [...(current.playerPositions || []).filter(item => !activeStarters.includes(item.athleteId)), ...generatedPlayerPositions.map(item => existingPlayerPositions.get(item.athleteId) || item)],
       };
     });
-    setMessage('Sistema tático atualizado. Os titulares foram reposicionados automaticamente quando aplicável.');
+    setMessage('Sistema tático atualizado. As posições escolhidas manualmente foram preservadas.');
   }
   function positionFor(id: string, index: number): Position {
     return strategy.positions.find(item => item.athleteId === id) || { athleteId: id, x: 50, y: Math.min(92, 12 + index * 7) };
+  }
+  function athletePositionLabel(id: string) { return (strategy.playerPositions || []).find(item => item.athleteId === id)?.position || buildFormationPlayerPositions(roster, starters, strategy.formation).find(item => item.athleteId === id)?.position || '—'; }
+  function setAthletePosition(id: string, position: string) {
+    setStrategy(current => {
+      const playerPositions = [...(current.playerPositions || []).filter(item => item.athleteId !== id), ...(position ? [{ athleteId: id, position, manual: true }] : [])];
+      if (!current.startingAthleteIds.includes(id) || !position) return { ...current, playerPositions };
+      const coordinates = coordinatesForPlayerPosition(id, position, playerPositions);
+      return { ...current, playerPositions, positions: coordinates ? [...current.positions.filter(item => item.athleteId !== id), coordinates] : current.positions };
+    });
   }
   async function save() {
     if (!current) return;
@@ -350,17 +394,17 @@ export default function MatchStrategyPage() {
             {(strategy.opponentPositions || []).map((opponent, index) => <button key={opponent.id} type="button" draggable={false} onPointerDown={event => startOpponentPointerDrag(opponent.id, event)} onPointerMove={event => moveOpponentWithPointer(opponent.id, event)} onPointerUp={event => endOpponentPointerDrag(opponent.id, event)} onPointerCancel={event => endOpponentPointerDrag(opponent.id, event)} onKeyDown={event => moveOpponent(opponent.id, event)} className="strategy-opponent" style={{ left: opponent.x + '%', top: opponent.y + '%', touchAction: 'none', cursor: draggingOpponentId === opponent.id ? 'grabbing' : 'grab' }} aria-label={'Adversário ' + (index + 1) + ', posição ' + opponent.x + ', ' + opponent.y + '. Usa as setas para mover.'} title={'Adversário ' + (index + 1)}>⚽<span>ADV {index + 1}</span></button>)}
             {roster.filter(athlete => calledUp.includes(athlete.id) && starters.includes(athlete.id)).map((athlete, index) => {
               const position = positionFor(athlete.id, index);
-              return <button key={athlete.id} type="button" draggable onPointerDown={event => event.stopPropagation()} onDragStart={event => event.dataTransfer.setData('text/athlete-id', athlete.id)} onKeyDown={event => movePlayer(athlete.id, event)} onClick={() => setSelectedAthlete(athlete.id)} className={'strategy-player'+(selectedAthlete === athlete.id ? ' is-selected' : '')+(starters.includes(athlete.id) ? ' is-starter' : '')} style={{ left: position.x + '%', top: position.y + '%' }} aria-label={athlete.name + ', posição ' + position.x + ', ' + position.y + '. Usa as setas para mover.'} title={athlete.name}>{athlete.jerseyNumber ?? index + 1}<span>{athleteLabel(athlete).split(' ')[0]}</span></button>;
+              return <button key={athlete.id} type="button" draggable onPointerDown={event => event.stopPropagation()} onDragStart={event => event.dataTransfer.setData('text/athlete-id', athlete.id)} onKeyDown={event => movePlayer(athlete.id, event)} onClick={() => setSelectedAthlete(athlete.id)} className={'strategy-player'+(selectedAthlete === athlete.id ? ' is-selected' : '')+(starters.includes(athlete.id) ? ' is-starter' : '')} style={{ left: position.x + '%', top: position.y + '%' }} aria-label={athlete.name + ', posição ' + position.x + ', ' + position.y + '. Usa as setas para mover.'} title={athlete.name}>{athletePositionLabel(athlete.id)}<span>{athleteLabel(athlete).split(' ')[0]}</span></button>;
             })}
-          </div><aside className="strategy-bench" aria-label="Suplentes"><strong>Suplentes</strong><small>{calledUp.filter(id => !starters.includes(id)).length} no banco</small>{roster.filter(athlete => calledUp.includes(athlete.id) && !starters.includes(athlete.id)).map(athlete => <button type="button" key={athlete.id} className="strategy-bench-player" onClick={() => setSelectedAthlete(athlete.id)}>{athlete.jerseyNumber ?? '•'} {athleteLabel(athlete).split(' ')[0]}</button>)}{!calledUp.some(id => !starters.includes(id)) && <span className="strategy-bench-empty">Sem suplentes</span>}</aside></div>
-          <p className="strategy-hint">Titulares posicionados pelo sistema tático. Os suplentes ficam identificados ao lado do campo. Arrasta as bolas para representar os adversários; usa as setas do teclado para afinar.</p>
+          </div><aside className="strategy-bench" aria-label="Suplentes"><strong>Suplentes</strong><small>{calledUp.filter(id => !starters.includes(id)).length} no banco</small>{roster.filter(athlete => calledUp.includes(athlete.id) && !starters.includes(athlete.id)).map(athlete => <button type="button" key={athlete.id} className="strategy-bench-player" onClick={() => setSelectedAthlete(athlete.id)}><strong>{athletePositionLabel(athlete.id)}</strong> {athleteLabel(athlete).split(' ')[0]}</button>)}{!calledUp.some(id => !starters.includes(id)) && <span className="strategy-bench-empty">Sem suplentes</span>}</aside></div>
+          <p className="strategy-hint">A posição de cada atleta é apresentada no campo e pode ser escolhida individualmente na convocatória. As escolhas manuais são preservadas ao reaplicar o sistema. Arrasta as bolas para representar os adversários; usa as setas do teclado para afinar.</p>
           <label className="strategy-notes">Notas para a equipa<textarea rows={3} maxLength={3000} value={strategy.notes} onChange={event => setStrategy(current => ({ ...current, notes: event.target.value }))} placeholder="Instruções gerais, comportamentos-chave e plano de jogo…" /></label>
         </section>
         <section className="strategy-panel">
           <div className="strategy-heading"><div><span>CONVOCATÓRIA</span><h2>Jogadores e titulares</h2></div><small>{calledUp.length} convocados · {starters.length} titulares</small></div>
           <div className="strategy-roster-tools"><label>Pesquisar atleta<input type="search" value={rosterSearch} onChange={event => setRosterSearch(event.target.value)} placeholder="Nome, alcunha ou número…" /></label><label>Escalão<select value={rosterTeamFilter} onChange={event => setRosterTeamFilter(event.target.value)}><option value="ALL">Todos os escalões</option>{rosterTeams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label><small>{visibleRoster.length} de {roster.length} atletas</small></div><div className="strategy-roster">{visibleRoster.map(athlete => <div className="strategy-roster-row" key={athlete.id}>
-            <label><input type="checkbox" checked={calledUp.includes(athlete.id)} onChange={() => toggleCallup(athlete.id)} /> <strong>{athlete.jerseyNumber != null ? '#' + athlete.jerseyNumber + ' · ' : ''}{athleteLabel(athlete)}</strong>{athlete.memberships.find(item => item.teamId !== current?.teamId)?.team?.name && <small> · {athlete.memberships.find(item => item.teamId !== current?.teamId)?.team?.name} ({athlete.memberships.find(item => item.teamId !== current?.teamId)?.team?.season})</small>}</label>
-            {calledUp.includes(athlete.id) && <label className="strategy-starter">Papel<select aria-label={'Papel de ' + athleteLabel(athlete)} value={starters.includes(athlete.id) ? 'starter' : 'substitute'} onChange={event => setAthleteRole(athlete.id, event.target.value as 'starter' | 'substitute')}><option value="starter">Titular</option><option value="substitute">Suplente</option></select></label>}
+            <label><input type="checkbox" checked={calledUp.includes(athlete.id)} onChange={() => toggleCallup(athlete.id)} /> <strong>{athleteLabel(athlete)}</strong>{athlete.memberships.find(item => item.teamId !== current?.teamId)?.team?.name && <small> · {athlete.memberships.find(item => item.teamId !== current?.teamId)?.team?.name} ({athlete.memberships.find(item => item.teamId !== current?.teamId)?.team?.season})</small>}</label>
+            {calledUp.includes(athlete.id) && <div className="strategy-player-controls"><label className="strategy-starter">Papel<select aria-label={'Papel de ' + athleteLabel(athlete)} value={starters.includes(athlete.id) ? 'starter' : 'substitute'} onChange={event => setAthleteRole(athlete.id, event.target.value as 'starter' | 'substitute')}><option value="starter">Titular</option><option value="substitute">Suplente</option></select></label><label className="strategy-position-select">Posição<select aria-label={'Posição de ' + athleteLabel(athlete)} value={athletePositionLabel(athlete.id)==='—'?'':athletePositionLabel(athlete.id)} onChange={event => setAthletePosition(athlete.id,event.target.value)}><option value="">Automática</option>{POSITION_OPTIONS.map(position => <option key={position} value={position}>{position}</option>)}</select></label></div>}
           </div>)}</div>
           {!roster.length && <p>Não existem atletas associados a esta equipa.</p>}
         </section>
