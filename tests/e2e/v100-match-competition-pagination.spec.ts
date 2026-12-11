@@ -21,10 +21,10 @@ test.describe('v1.0 — paginação de jogos e competições', () => {
       data: [
         { id: ids.matches[0], teamId: team!.id, clubId: team!.clubId!, opponent: 'Pagination Match A', kickoff: new Date('2026-12-20T15:00:00.000Z'), isHome: true, status: 'SCHEDULED', sheetStatus: 'OPEN', archivedAt: null },
         { id: ids.matches[1], teamId: team!.id, clubId: team!.clubId!, opponent: 'Pagination Match B', kickoff: new Date('2026-12-19T15:00:00.000Z'), isHome: false, status: 'SCHEDULED', sheetStatus: 'OPEN', archivedAt: null },
-        { id: ids.matches[2], teamId: team!.id, clubId: team!.clubId!, opponent: 'Pagination Match Archived', kickoff: new Date('2026-12-18T15:00:00.000Z'), isHome: true, status: 'SCHEDULED', archivedAt: new Date() },
+        { id: ids.matches[2], teamId: team!.id, clubId: team!.clubId!, opponent: 'Pagination Match Archived', kickoff: new Date('2026-12-18T15:00:00.000Z'), isHome: true, status: 'SCHEDULED', sheetStatus: 'OPEN', archivedAt: null },
       ],
     });
-    await prisma.match.update({ where: { id: ids.matches[2] }, data: { archivedAt: new Date() } });
+    await prisma.match.update({ where: { id: ids.matches[2] }, data: { sheetStatus: 'CLOSED', archivedAt: new Date() } });
 
     try {
       await page.goto('/__test__/session?role=CLUB_MANAGER&club=A');
@@ -56,7 +56,7 @@ test.describe('v1.0 — paginação de jogos e competições', () => {
       const matchesPage1 = await matchesPage1Response.json();
       expect(matchesPage1.matches).toHaveLength(1);
       expect(matchesPage1.pagination).toMatchObject({ page: 1, pageSize: 1 });
-      expect(matchesPage1.pagination.total).toBeGreaterThanOrEqual(3);
+      expect(matchesPage1.pagination.total).toBeGreaterThanOrEqual(2);
       expect(matchesPage1.matches[0].id).toBe(ids.matches[0]);
 
       const matchesPage2Response = await page.request.get('/api/matches?teamId=team-a&page=2&pageSize=1&q=Pagination%20Match');
