@@ -28,6 +28,20 @@ const definitions: { key: PrincipleKey; label: string }[] = [
 const blankPrinciples = (): Record<PrincipleKey, string> => Object.fromEntries(definitions.map(item => [item.key, ''])) as Record<PrincipleKey, string>;
 const blankStrategy = (format: string | null = 'F11'): Strategy => ({ tacticalGameModelId: null, formation: defaultFormationForTeamFormat(format), notes: '', principles: blankPrinciples(), calledUpAthleteIds: [], startingAthleteIds: [], positions: [], playerPositions: [], opponentPositions: [], drawings: [] });
 const POSITION_OPTIONS = ['GR','DD','DC','DE','MD','MC','ME','MO','ED','PL','EE','AV'];
+function coordinatesForPlayerPosition(athleteId: string, position: string, assignments: PlayerPosition[]): Position | null {
+  const layouts: Record<string, { x: number[]; y: number }> = {
+    GR: { x: [50], y: 92 },
+    DD: { x: [82], y: 74 }, DC: { x: [40, 60], y: 74 }, DE: { x: [18], y: 74 },
+    MD: { x: [82], y: 53 }, MC: { x: [30, 50, 70], y: 53 }, ME: { x: [18], y: 53 },
+    MO: { x: [50], y: 35 }, ED: { x: [82], y: 35 }, EE: { x: [18], y: 35 },
+    PL: { x: [40, 60], y: 18 }, AV: { x: [40, 60], y: 18 },
+  };
+  const layout = layouts[position];
+  if (!layout) return null;
+  const peers = assignments.filter(item => item.position === position).map(item => item.athleteId);
+  const slot = Math.max(0, peers.indexOf(athleteId));
+  return { athleteId, x: layout.x[slot] ?? layout.x[layout.x.length - 1] ?? 50, y: layout.y };
+}
 function buildFormationPlayerPositions(roster: Athlete[], starterIds: string[], formation: string): PlayerPosition[] {
   const lines = [1, ...formation.split('-').map(Number)];
   const selected = roster.filter(athlete => starterIds.includes(athlete.id)).slice(0, 11);
@@ -313,7 +327,12 @@ export default function MatchStrategyPage() {
   }
   function athletePositionLabel(id: string) { return (strategy.playerPositions || []).find(item => item.athleteId === id)?.position || buildFormationPlayerPositions(roster, starters, strategy.formation).find(item => item.athleteId === id)?.position || '—'; }
   function setAthletePosition(id: string, position: string) {
-    setStrategy(current => ({ ...current, playerPositions: [...(current.playerPositions || []).filter(item => item.athleteId !== id), ...(position ? [{ athleteId: id, position, manual: true }] : [])] }));
+    setStrategy(current => {
+      const playerPositions = [...(current.playerPositions || []).filter(item => item.athleteId !== id), ...(position ? [{ athleteId: id, position, manual: true }] : [])];
+      if (!current.startingAthleteIds.includes(id) || !position) return { ...current, playerPositions };
+      const coordinates = coordinatesForPlayerPosition(id, position, playerPositions);
+      return { ...current, playerPositions, positions: coordinates ? [...current.positions.filter(item => item.athleteId !== id), coordinates] : current.positions };
+    });
   }
   async function save() {
     if (!current) return;
