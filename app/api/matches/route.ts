@@ -186,7 +186,7 @@ export async function POST(req:NextRequest){
    return created;
   });
   return NextResponse.json({match},{status:201});
- }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400})}
+ }catch(e){console.error('[api/matches] POST failed',e);const message=e instanceof Error?e.message:'Dados inválidos';const transient=/Transaction API error|Transaction not found|P2028/i.test(message);return NextResponse.json({error:message},{status:transient?503:400})}
 }
 export async function PATCH(req:NextRequest){
  try{
@@ -454,5 +454,5 @@ export async function PATCH(req:NextRequest){
   });
   await Promise.all(activityDeliveryIds.map(enqueueActivityDeliveryMail));
   return NextResponse.json({match});
- }catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Dados inválidos'},{status:400})}
+ }catch(e){console.error('[api/matches] PATCH failed',e);const message=e instanceof Error?e.message:'Dados inválidos';const transient=/Transaction API error|Transaction not found|P2028/i.test(message);return NextResponse.json({error:message},{status:transient?503:400})}
 }
