@@ -38,3 +38,10 @@ test('own goals are separate from individual goals and only recorded for played 
  assert.throws(()=>parseMatchPlayer({athleteId:'a',calledUp:true,played:false,ownGoals:1}),/não participante/);
  assert.throws(()=>parseMatch({...base,status:'COMPLETED',goalsFor:1,goalsAgainst:0,ownGoalsFor:2}),/golos próprios/);
 });
+
+test('golos sofridos do guarda-redes são validados e só existem para atletas que jogaram',()=>{
+ const saved=parseMatchPlayer({athleteId:'gk',calledUp:true,played:true,goalsConceded:3});
+ assert.equal(saved.goalsConceded,3);
+ assert.throws(()=>parseMatchPlayer({athleteId:'gk',calledUp:true,played:false,goalsConceded:1}),/não participante/);
+ assert.throws(()=>parseMatchPlayer({athleteId:'gk',calledUp:true,played:true,goalsConceded:100}),/Estatística/);
+});
