@@ -108,6 +108,8 @@ export async function createTestDatabase(options: { seedV063History?: boolean; s
     ]);
   }
   await client.query(await readFile('prisma/migrations/20261206110000_v072_athlete_names/migration.sql', 'utf8'));
+  // v1.0.1 goalkeeper statistics add an optional-by-use, zero-default per-player field.
+  await client.query(await readFile('prisma/migrations/20261211172000_match_player_goals_conceded/migration.sql', 'utf8'));
   if (options.seedLegacyAthleteV072) {
     const legacyAthleteName = await client.query('SELECT "name","fullName","displayName" FROM "Athlete" WHERE "id"=$1', ['legacy-athlete-v072']);
     if (legacyAthleteName.rows[0]?.fullName !== 'João da Silva' || legacyAthleteName.rows[0]?.name !== 'João da Silva' || legacyAthleteName.rows[0]?.displayName !== null) {
