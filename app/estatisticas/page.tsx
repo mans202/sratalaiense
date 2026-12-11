@@ -5,7 +5,7 @@ import './statistics.css';
 
 type Team = { id: string; clubId: string | null; name: string; season: string };
 type Competition = { id: string; clubId: string; name: string; season: string };
-type AthleteStat = { id: string; name: string; jerseyNumber: number | null; games: number; starts: number; minutes: number; goals: number; assists: number; averageRating: number | null };
+type AthleteStat = { id: string; name: string; jerseyNumber: number | null; games: number; starts: number; minutes: number; goals: number; goalsConceded: number; assists: number; averageRating: number | null };
 type Summary = { games: number; wins: number; draws: number; losses: number; goalsFor: number; goalsAgainst: number; goalDifference: number; averageGoalsFor: number | null; winRate: number | null };
 type MatchResult = { id: string; kickoff: string; opponent: string; isHome: boolean; goalsFor: number; goalsAgainst: number };
 async function readJson(response: Response) { const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Não foi possível carregar as estatísticas.'); return data; }
@@ -78,9 +78,9 @@ export default function StatisticsPage() {
       <article><span>Taxa de vitória</span><strong>{summary.winRate === null ? '—' : summary.winRate + '%'}</strong></article>
     </section>}
     {!loading && teamId && <section className="statistics-athletes" aria-labelledby="statistics-results-heading"><h2 id="statistics-results-heading">Evolução de resultados</h2>{results.length ? <ol className="statistics-results">{results.map(match => <li key={match.id}><time dateTime={match.kickoff}>{new Date(match.kickoff).toLocaleDateString('pt-PT')}</time><span>{match.isHome ? 'Casa' : 'Fora'} · {match.opponent}</span><strong>{match.goalsFor} – {match.goalsAgainst}</strong><span>{match.goalsFor > match.goalsAgainst ? 'Vitória' : match.goalsFor === match.goalsAgainst ? 'Empate' : 'Derrota'}</span></li>)}</ol> : <p>Ainda não existem resultados concluídos com marcador válido para os filtros selecionados.</p>}</section>}
-    {!loading && teamId && <section className="statistics-athletes"><h2>Estatísticas por atleta</h2><div className="statistics-table-wrap"><table><thead><tr><th>Atleta</th><th>Jogos</th><th>Titular</th><th>Minutos</th><th>Média min./jogo</th><th>Golos</th><th>Assist.</th><th>Nota média</th></tr></thead><tbody>
-      {stats.map(player => <tr key={player.id}><th scope="row">{player.jerseyNumber ? player.jerseyNumber + ' · ' : ''}{player.name}</th><td>{player.games}</td><td>{player.starts}</td><td>{player.minutes}</td><td>{player.games ? (player.minutes / player.games).toFixed(1) : '—'}</td><td>{player.goals}</td><td>{player.assists}</td><td>{player.averageRating === null ? '—' : player.averageRating.toFixed(1)}</td></tr>)}
-      {!stats.length && <tr><td colSpan={8}>Ainda não existem participações registadas para os filtros selecionados.</td></tr>}
+    {!loading && teamId && <section className="statistics-athletes"><h2>Estatísticas por atleta</h2><div className="statistics-table-wrap"><table><thead><tr><th>Atleta</th><th>Jogos</th><th>Titular</th><th>Minutos</th><th>Média min./jogo</th><th>Golos</th><th>Golos sofridos</th><th>Assist.</th><th>Nota média</th></tr></thead><tbody>
+      {stats.map(player => <tr key={player.id}><th scope="row">{player.jerseyNumber ? player.jerseyNumber + ' · ' : ''}{player.name}</th><td>{player.games}</td><td>{player.starts}</td><td>{player.minutes}</td><td>{player.games ? (player.minutes / player.games).toFixed(1) : '—'}</td><td>{player.goals}</td><td>{player.goalsConceded}</td><td>{player.assists}</td><td>{player.averageRating === null ? '—' : player.averageRating.toFixed(1)}</td></tr>)}
+      {!stats.length && <tr><td colSpan={9}>Ainda não existem participações registadas para os filtros selecionados.</td></tr>}
     </tbody></table></div></section>}
   </main>;
 }
