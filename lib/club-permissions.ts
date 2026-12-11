@@ -62,7 +62,7 @@ export async function canPerformClubAction(input: {userId:string; clubId:string|
   if (!membership || membership.role === 'SUPER_ADMIN' || membership.role !== role) return false;
   const memberRole = membership.role as MemberRole;
   if (teamId) {
-    if (!await prisma.team.findFirst({where:{id:teamId,clubId},select:{id:true}})) return false;
+    if (!await prisma.team.findUnique({where:{id:teamId,clubId},select:{id:true}})) return false;
     if (memberRole === 'COACH' && !await prisma.coachAssignment.findUnique({where:{teamId_userId:{teamId,userId}},select:{teamId:true}})) return false;
     if (memberRole === 'GUARDIAN' && !await prisma.teamMembership.findFirst({where:{teamId,athlete:{clubId,guardians:{some:{userId}}}},select:{teamId:true}})) return false;
   }

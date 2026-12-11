@@ -35,15 +35,15 @@ export function parseMatchPlayer(b:Record<string,unknown>,rules:{durationMinutes
  const athleteId=bounded(b.athleteId,100,true);
  const calledUp=b.calledUp!==false,played=b.played===true,starter=b.starter===true;
  const number=(v:unknown,max:number)=>{const n=Number(v??0);if(!Number.isInteger(n)||n<0||n>max)throw Error('Estatística inválida.');return n;};
- const minutes=number(b.minutes,150),goals=number(b.goals,99),assists=number(b.assists,99),ownGoals=number(b.ownGoals,99);
+ const minutes=number(b.minutes,150),goals=number(b.goals,99),goalsConceded=number(b.goalsConceded,99),assists=number(b.assists,99),ownGoals=number(b.ownGoals,99);
  if(rules.durationMinutes!=null&&minutes>rules.durationMinutes)throw Error('Os minutos do atleta não podem ultrapassar a duração do jogo ('+rules.durationMinutes+' min).');
  if(starter&&rules.maxStarters!=null&&(rules.currentStarters??0)>=rules.maxStarters)throw Error('O formato '+(rules.maxStarters===11?'F11':rules.maxStarters===7?'F7':'F5')+' permite no máximo '+rules.maxStarters+' titulares.');
 
  const rating=b.rating==null||b.rating===''?null:Number(b.rating);
  if(rating!==null&&(!Number.isFinite(rating)||rating<0||rating>10))throw Error('Nota deve estar entre 0 e 10.');
  if(starter&&!played)throw Error('Um titular tem de estar marcado como participante.');
- if(!played&&(minutes>0||goals>0||assists>0||ownGoals>0||rating!==null))throw Error('Atleta não participante não pode ter estatísticas.');
+ if(!played&&(minutes>0||goals>0||goalsConceded>0||assists>0||ownGoals>0||rating!==null))throw Error('Atleta não participante não pode ter estatísticas.');
  if(!calledUp&&played)throw Error('Um atleta que jogou tem de estar convocado.');
  const notes=bounded(b.notes,1000);
- return {athleteId,calledUp,played,starter,minutes,goals,assists,ownGoals,rating,notes:notes||null};
+ return {athleteId,calledUp,played,starter,minutes,goals,goalsConceded,assists,ownGoals,rating,notes:notes||null};
 }

@@ -1,0 +1,2 @@
+ALTER TABLE "MatchPlayerStat"
+ADD COLUMN "goalsConceded" INTEGER NOT NULL DEFAULT 0;

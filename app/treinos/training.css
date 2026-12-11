@@ -171,3 +171,23 @@
     text-align: center;
   }
 }
+
+
+/* v1.0.1: clean athlete profile export */
+.athlete-biography{margin:0 0 18px}
+.athlete-biography p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;color:#294c3a}
+@media print{
+ @page{size:A4;margin:14mm}
+ body:has(.athlete-profile-hero){background:#fff!important}
+ body:has(.athlete-profile-hero) .club-header,
+ body:has(.athlete-profile-hero) .global-navigation,
+ body:has(.athlete-profile-hero) .global-nav,
+ body:has(.athlete-profile-hero) .app-sidebar,
+ body:has(.athlete-profile-hero) footer:not(.training-profile-footer){display:none!important}
+ .training-page{max-width:none!important;padding:0!important;color:#111!important}
+ .athlete-profile-actions,.athlete-profile-nav{display:none!important}
+ .training-page .athlete-profile-hero{background:#fff!important;color:#111!important;box-shadow:none!important;border:0!important;padding:0 0 12px!important;min-height:0!important}
+ .training-page .athlete-profile-hero h1,.training-page .athlete-profile-hero p{color:#111!important}
+ .training-page .athlete-profile-hero .training-eyebrow{color:#333!important}
+ .training-panel{box-shadow:none!important;break-inside:avoid}
+}
