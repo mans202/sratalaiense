@@ -23,7 +23,7 @@ export async function GET(req:NextRequest){
  if(competitionId){const competition=team.clubId?await prisma.competition.findFirst({where:{id:competitionId,clubId:team.clubId,season:team.season},select:{id:true}}):null;if(!competition)return NextResponse.json({error:'Competição não pertence ao clube e à época da equipa'},{status:400});}
  const [members,rows]=await Promise.all([
   prisma.teamMembership.findMany({where:{teamId,...(scope?{athlete:{clubId:scope.clubId}}:{})},select:{athlete:{select:{id:true,name:true,jerseyNumber:true}}},orderBy:{athlete:{name:'asc'}}}),
-  prisma.matchPlayerStat.findMany({where:{match:{teamId,status:'COMPLETED',sheetStatus:'CLOSED',archivedAt:null,...(scope?{clubId:scope.clubId}:{}),...(competitionId?{competitionId}:{})},played:true},select:{athleteId:true,starter:true,minutes:true,goals:true,assists:true,rating:true,athlete:{select:{id:true,name:true,jerseyNumber:true}}}}),
+  prisma.matchPlayerStat.findMany({where:{match:{teamId,status:'COMPLETED',sheetStatus:'CLOSED',archivedAt:null,...(scope?{clubId:scope.clubId}:{}),...(competitionId?{competitionId}:{})},played:true},select:{athleteId:true,starter:true,minutes:true,goals:true,goalsConceded:true,assists:true,rating:true,athlete:{select:{id:true,name:true,jerseyNumber:true}}}}),
  ]);
  const stats=summarizeAthleteSeasonStats(members.map(({athlete})=>athlete),rows);
  const completedMatches=await prisma.match.findMany({where:{teamId,status:'COMPLETED',sheetStatus:'CLOSED',archivedAt:null,goalsFor:{not:null},goalsAgainst:{not:null},...(scope?{clubId:scope.clubId}:{}),...(competitionId?{competitionId}:{})},select:{id:true,kickoff:true,opponent:true,isHome:true,goalsFor:true,goalsAgainst:true},orderBy:{kickoff:'asc'}});
