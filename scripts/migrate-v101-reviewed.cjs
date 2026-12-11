@@ -12,7 +12,7 @@ let prisma = new PrismaClient();
 async function snapshot(client) {
   const rows = await client.$queryRaw`
     SELECT count(*)::int AS count,
-      md5(coalesce(string_agg(to_jsonb(s)::text, E'\\\\n' ORDER BY s."matchId", s."athleteId"), '')) AS digest
+      md5(coalesce(string_agg((to_jsonb(s) - 'goalsConceded')::text, E'\\\\n' ORDER BY s."matchId", s."athleteId"), '')) AS digest
     FROM "MatchPlayerStat" s
   `;
   return rows[0];
