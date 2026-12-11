@@ -26,8 +26,7 @@ test.describe('v1.0 — paginação de jogos e competições', () => {
     });
     await prisma.match.update({ where: { id: ids.matches[2] }, data: { sheetStatus: 'CLOSED', archivedAt: new Date() } });
 
-    try {
-      await page.goto('/__test__/session?role=CLUB_MANAGER&club=A');
+    await page.goto('/__test__/session?role=CLUB_MANAGER&club=A');
 
       const competitionsPage1Response = await page.request.get('/api/competitions?page=1&pageSize=1&q=Pagination%20League&season=' + encodeURIComponent(team!.season));
       expect(competitionsPage1Response.status(), await competitionsPage1Response.text()).toBe(200);
@@ -80,7 +79,6 @@ test.describe('v1.0 — paginação de jogos e competições', () => {
       expect(archived.archivedPagination.total).toBeGreaterThanOrEqual(1);
       expect(archived.archivedMatches.some((item: { id: string }) => item.id === ids.matches[2])).toBe(true);
 
-      expect((await page.request.get('/api/matches?teamId=team-b&page=1&pageSize=1')).status()).toBe(403);
-    }
+    expect((await page.request.get('/api/matches?teamId=team-b&page=1&pageSize=1')).status()).toBe(403);
   });
 });
