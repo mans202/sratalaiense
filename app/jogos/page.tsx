@@ -3,7 +3,7 @@ import {useEffect,useState,type FormEvent,type ChangeEvent} from 'react';
 import './matches.css';
 type Team={id:string;clubId:string|null;name:string;season:string;clubName:string;clubLogoUrl:string|null};
 type Athlete={id:string;name:string;fullName?:string;displayName?:string|null;jerseyNumber:number|null;isActive?:boolean;memberships:{teamId:string;team?:{id:string;name:string;season:string;clubId:string|null}}[]};
-type Summary={id:string;name:string;jerseyNumber:number|null;games:number;starts:number;minutes:number;goals:number;assists:number;averageRating:number|null};
+type Summary={id:string;name:string;jerseyNumber:number|null;games:number;starts:number;minutes:number;goals:number;goalsConceded:number;assists:number;averageRating:number|null};
 type Player={athleteId:string;calledUp:boolean;played:boolean;starter:boolean;minutes:number;goals:number;goalsConceded:number;ownGoals:number;assists:number;rating:number|null;notes:string|null;sourceTeamId?:string|null;sourceTeam?:{id:string;name:string;season:string;clubId:string|null}|null;athlete?:{id:string;name:string;fullName?:string;displayName?:string|null;jerseyNumber:number|null}};
 type Club={id:string;clubId:string|null;name:string;logoDataUrl:string|null;isActive:boolean};
 type Competition={id:string;clubId:string;name:string;season:string;isActive:boolean;gameFormat:string|null;durationMinutes:number|null;rounds:{id:string;name:string;number:number}[]};
