@@ -306,12 +306,12 @@ export default function MatchStrategyPage() {
         playerPositions: [...(current.playerPositions || []).filter(item => !activeStarters.includes(item.athleteId)), ...generatedPlayerPositions.map(item => existingPlayerPositions.get(item.athleteId) || item)],
       };
     });
-    setMessage('Sistema tático atualizado. Os titulares foram reposicionados automaticamente quando aplicável.');
+    setMessage('Sistema tático atualizado. As posições escolhidas manualmente foram preservadas.');
   }
   function positionFor(id: string, index: number): Position {
     return strategy.positions.find(item => item.athleteId === id) || { athleteId: id, x: 50, y: Math.min(92, 12 + index * 7) };
   }
-  function athletePositionLabel(id: string) { return (strategy.playerPositions || []).find(item => item.athleteId === id)?.position || '—'; }
+  function athletePositionLabel(id: string) { return (strategy.playerPositions || []).find(item => item.athleteId === id)?.position || buildFormationPlayerPositions(roster, starters, strategy.formation).find(item => item.athleteId === id)?.position || '—'; }
   function setAthletePosition(id: string, position: string) {
     setStrategy(current => ({ ...current, playerPositions: [...(current.playerPositions || []).filter(item => item.athleteId !== id), ...(position ? [{ athleteId: id, position, manual: true }] : [])] }));
   }
