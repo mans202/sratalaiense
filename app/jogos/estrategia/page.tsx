@@ -12,7 +12,7 @@ type PrincipleKey = 'offensiveOrganization' | 'defensiveTransition' | 'defensive
 type Principle = { description: string; coachingPoints: string; drawing?: Record<string, unknown> };
 type Model = { id: string; clubId: string; teamId: string | null; name: string; season: string | null; principles: Record<PrincipleKey, Principle> };
 type Position = { athleteId: string; x: number; y: number };
-type PlayerPosition = { athleteId: string; position: string };
+type PlayerPosition = { athleteId: string; position: string; manual?: boolean };
 type OpponentPosition = { id: string; x: number; y: number };
 type Drawing = { kind: 'arrow' | 'line'; x1: number; y1: number; x2: number; y2: number; label: string };
 type Strategy = { tacticalGameModelId: string | null; formation: string; notes: string; principles: Record<PrincipleKey, string>; calledUpAthleteIds: string[]; startingAthleteIds: string[]; positions: Position[]; playerPositions?: PlayerPosition[]; opponentPositions?: OpponentPosition[]; drawings: Drawing[] };
@@ -254,7 +254,7 @@ export default function MatchStrategyPage() {
       setStrategy(current => {
         const existing = new Map(current.positions.filter(item => nextStarters.includes(item.athleteId)).map(item => [item.athleteId, item]));
         const generatedPositions = buildFormationPlayerPositions(roster, nextStarters, current.formation);
-        const existingPositions = new Map((current.playerPositions || []).map(item => [item.athleteId, item]));
+        const existingPositions = new Map((current.playerPositions || []).filter(item => item.manual).map(item => [item.athleteId, item]));
         return { ...current, startingAthleteIds: nextStarters, positions: [...current.positions.filter(item => !nextStarters.includes(item.athleteId)), ...generated.map(item => existing.get(item.athleteId) || item)], playerPositions: [...(current.playerPositions || []).filter(item => !nextStarters.includes(item.athleteId)), ...generatedPositions.map(item => existingPositions.get(item.athleteId) || item)] };
       });
     } else {
@@ -298,7 +298,7 @@ export default function MatchStrategyPage() {
       const generated = buildFormationPositions(roster, activeStarters, formation);
       const existing = new Map(current.positions.filter(position => activeStarters.includes(position.athleteId)).map(position => [position.athleteId, position]));
       const generatedPlayerPositions = buildFormationPlayerPositions(roster, activeStarters, formation);
-      const existingPlayerPositions = new Map((current.playerPositions || []).map(item => [item.athleteId, item]));
+      const existingPlayerPositions = new Map((current.playerPositions || []).filter(item => item.manual).map(item => [item.athleteId, item]));
       return {
         ...current,
         formation,
@@ -313,7 +313,7 @@ export default function MatchStrategyPage() {
   }
   function athletePositionLabel(id: string) { return (strategy.playerPositions || []).find(item => item.athleteId === id)?.position || '—'; }
   function setAthletePosition(id: string, position: string) {
-    setStrategy(current => ({ ...current, playerPositions: [...(current.playerPositions || []).filter(item => item.athleteId !== id), ...(position ? [{ athleteId: id, position }] : [])] }));
+    setStrategy(current => ({ ...current, playerPositions: [...(current.playerPositions || []).filter(item => item.athleteId !== id), ...(position ? [{ athleteId: id, position, manual: true }] : [])] }));
   }
   async function save() {
     if (!current) return;
