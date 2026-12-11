@@ -64,3 +64,11 @@
 .strategy-starter select{min-height:32px;padding:4px 7px;border:1px solid #a8bcb0;border-radius:7px;background:#fff;color:#17392c;font:inherit;font-size:.78rem}
 @media(max-width:850px){.strategy-board{grid-template-columns:1fr}.strategy-bench{flex-direction:row;align-items:center;flex-wrap:wrap}.strategy-bench-player{width:auto}}
 @media(max-width:560px){.strategy-board{gap:8px}.strategy-bench{padding:8px}.strategy-opponent{width:30px;height:30px;font-size:15px}.strategy-opponent span{top:29px;font-size:9px}}
+
+
+/* v1.0.1: searchable call-up list for large squads */
+.strategy-roster-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.7fr) auto;gap:10px;align-items:end;margin:0 0 12px}
+.strategy-roster-tools label{display:grid;gap:5px;color:#294c3a;font-size:.8rem;font-weight:750}
+.strategy-roster-tools input,.strategy-roster-tools select{width:100%;min-height:40px;padding:8px 10px;border:1px solid #b8cbbf;border-radius:8px;background:#fff;color:#17392c;font:inherit}
+.strategy-roster-tools small{padding:0 0 10px;color:#63796b;font-size:.75rem;white-space:nowrap}
+@media(max-width:560px){.strategy-roster-tools{grid-template-columns:1fr}.strategy-roster-tools small{padding:0}}
