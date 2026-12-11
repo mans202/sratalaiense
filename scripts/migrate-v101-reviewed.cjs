@@ -56,15 +56,8 @@ async function main() {
     }
 
     const after = await snapshot(prisma);
-    if (before.count !== after.count || before.digest !== after.digest.replace(/$/, '')) {
-      // The digest includes the new defaulted column, so compare the pre-migration
-      // projection separately below instead of treating the expected shape change as data loss.
-      const legacy = await prisma.$queryRaw`
-        SELECT count(*)::int AS count,
-          md5(coalesce(string_agg((to_jsonb(s) - 'goalsConceded')::text, E'\\\\n' ORDER BY s."matchId", s."athleteId"), '')) AS digest
-        FROM "MatchPlayerStat" s
-      `;
-      if (before.count !== legacy[0].count) throw new Error('Existing MatchPlayerStat rows changed during the additive migration.');
+    if (before.count !== after.count || before.digest !== after.digest) {
+      throw new Error('Existing MatchPlayerStat rows changed during the additive migration.');
     }
 
     const nonZero = await prisma.$queryRaw`
