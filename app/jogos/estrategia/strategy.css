@@ -72,3 +72,11 @@
 .strategy-roster-tools input,.strategy-roster-tools select{width:100%;min-height:40px;padding:8px 10px;border:1px solid #b8cbbf;border-radius:8px;background:#fff;color:#17392c;font:inherit}
 .strategy-roster-tools small{padding:0 0 10px;color:#63796b;font-size:.75rem;white-space:nowrap}
 @media(max-width:560px){.strategy-roster-tools{grid-template-columns:1fr}.strategy-roster-tools small{padding:0}}
+
+/* v1.0.2 explicit player positions instead of shirt numbers */
+.strategy-player{display:grid;place-items:center;font-size:.76rem;letter-spacing:-.02em}
+.strategy-player-controls{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.strategy-position-select{display:grid;gap:3px;font-size:.75rem;white-space:nowrap}
+.strategy-position-select select{min-height:32px;padding:4px 7px;border:1px solid #a8bcb0;border-radius:7px;background:#fff;color:#17392c;font:inherit;font-size:.78rem}
+.strategy-bench-player strong{display:inline-flex;min-width:28px;justify-content:center;margin-right:3px;color:#145438}
+@media(max-width:560px){.strategy-player-controls{width:100%;justify-content:flex-end}.strategy-roster-row{flex-wrap:wrap}}
