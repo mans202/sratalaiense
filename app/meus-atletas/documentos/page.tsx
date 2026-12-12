@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import './documents.css';
 
 type DocumentRecord = {
   id: string;
@@ -89,8 +90,8 @@ export default function FamilyDocumentsPage() {
   }
 
   return (
-    <main style={{ maxWidth: 1000, margin: '0 auto', padding: '28px 20px 56px' }}>
-      <p style={{ color: '#165DAD', fontSize: 12, fontWeight: 800, letterSpacing: '.12em' }}>ÁREA FAMILIAR</p>
+    <main className="family-documents">
+      <p className="family-documents__eyebrow">ÁREA FAMILIAR</p>
       <h1 style={{ margin: '4px 0 8px' }}>Inscrições e documentos</h1>
       <p style={{ maxWidth: 680, color: '#526174' }}>Consulta os documentos pedidos para os teus atletas e envia fichas de inscrição, termos e autorizações. Só a administração do clube pode consultar os ficheiros enviados.</p>
       {message && <p role="status" style={{ padding: 12, borderRadius: 8, background: '#eef5ff' }}>{message}</p>}
