@@ -191,3 +191,14 @@
  .training-page .athlete-profile-hero .training-eyebrow{color:#333!important}
  .training-panel{box-shadow:none!important;break-inside:avoid}
 }
+
+
+/* Direct session creation from the training calendar. */
+.training-toolbar-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.training-create-panel{margin:0 0 18px;border-color:#b9d9c5;background:linear-gradient(135deg,#fff 0%,#f5fbf7 100%)}
+.training-create-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.training-create-form label{min-width:0}
+.training-create-form label:nth-of-type(4),.training-create-form label:nth-of-type(5){grid-column:span 2}
+.training-create-actions{display:flex;align-items:center;gap:10px;grid-column:1/-1}
+.training-create-actions button:not(.training-primary){border:1px solid #cfe0d5;background:#fff;color:#294c3a;border-radius:9px;padding:10px 16px;font-weight:700}
+@media(max-width:580px){.training-toolbar-actions{width:100%;justify-content:space-between}.training-create-form{grid-template-columns:1fr}.training-create-form label:nth-of-type(4),.training-create-form label:nth-of-type(5){grid-column:auto}.training-create-actions{grid-column:auto}.training-create-actions button{flex:1}}
