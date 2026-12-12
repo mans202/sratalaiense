@@ -281,7 +281,7 @@ A página **Calendário desportivo** (rota `/treinos`) permite consultar sessõe
 5. Seleciona **Criar treino**. A sessão fica disponível no calendário.
 6. Abre a sessão para rever ou atualizar os dados e registar presenças/minutos.
 
-**Importante:** uma sessão criada com **+ Novo treino** é independente. Para uma sessão integrada num microciclo, utiliza o **Planeamento da época** e cria-a dentro do microciclo correspondente. O calendário não substitui a organização técnica macrociclo → mesociclo → microciclo.
+**Importante:** uma sessão criada com **+ Novo treino** é independente. Para uma sessão integrada num microciclo, utiliza **Planos de treino**: podes criá-la dentro do microciclo ou usar **Associar treino existente** para ligar uma sessão criada no calendário. O calendário não substitui a organização técnica macrociclo → mesociclo → microciclo.
 
 ### 9.4 Registo de presenças
 
