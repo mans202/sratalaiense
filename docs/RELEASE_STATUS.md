@@ -1,5 +1,36 @@
 # New Game — Estado de releases e ponto de retoma
 
+**Atualizado:** 12 de dezembro de 2026, 11:30 UTC  
+**Estado de produção:** deployment READY — commit main 4eef0e9197b7e87aa2a2d969c7a01d85bcaf7f4a.  
+**Vercel:** dpl_5bXRyWpu36gUwb1TJQXe7cD6zFfR — READY, target production, aliasError null.  
+**Domínios:** www.newgameacademy.app e newgameacademy.app associados; apex redireciona 308 para www.  
+**CI:** PR #289 run #48967417857 SUCCESS; pós-merge run #48967936128 SUCCESS.  
+**Migrações:** PR #289 não altera schema nem requer migração.
+
+## Estado atual do fecho v1.0
+
+- PR #289 integrada: a API limita o roster do treinador às equipas atribuídas e valida a equipa de origem nas operações de convocatória da estratégia e da ficha individual.
+- E2E PostgreSQL sintético confirma que o treinador vê/convoca atletas de equipas atribuídas, não vê/não convoca atletas de equipas não atribuídas e consegue guardar 30 convocados sem timeout Prisma.
+- Smoke HTTP das rotas /treinos e /jogos/estrategia: 200; sem sessão redirecionam para /login, como esperado.
+- Runtime errors no deployment production após publicação: nenhum na janela consultada de uma hora; runtime logs error/fatal: nenhum.
+- PR #290 contém apenas documentação: manual de utilização, runbook Turnstile, auditoria estática de performance e atualização do plano v1.0.
+
+### Gates humanos ainda pendentes
+
+1. Conta real de treinador: convocar o atleta Julião entre escalões, testar listas grandes, criar treino, guardar/reabrir estratégia e validar permissões de jogos/treinos/planeamento.
+2. WCAG 2.2 AA manual: teclado, leitor de ecrã, contraste, foco e zoom/reflow.
+3. Core Web Vitals com dados reais de campo via Vercel Speed Insights; não inventar valores sem amostra.
+4. Turnstile interativo em www.newgameacademy.app com conta de QA e allowlist Cloudflare confirmada.
+5. Inspeção visual de PDFs e experiência em dispositivos reais.
+
+A Issue #252 permanece aberta até os gates humanos serem concluídos/aceites. A Issue #219 (entrega de email) é trabalho separado e não faz parte deste fecho; manter os seus gates próprios, sem ativar envios reais nem integrar alterações não aprovadas.
+
+---
+
+## Histórico de releases
+
+# New Game — Estado de releases e ponto de retoma
+
 Atualizado: 7 de dezembro de 2026, 23:20 UTC  
 Produção: **v0.74** — SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`; Vercel production READY `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY`.  
 Main: `447dab23283aff244f3443f787618abc3edfeffa` (PR #262 integrada).  
