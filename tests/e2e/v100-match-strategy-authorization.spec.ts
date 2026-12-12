@@ -14,23 +14,21 @@ const principles = {
 test.describe('v1.0 — âmbito de equipa na estratégia e convocatórias', () => {
   test('treinador só consulta e convoca atletas de equipas que lhe estão atribuídas', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'A fixture escreve na base sintética e corre uma vez.');
-    test.skip(process.env.SRA_EVALUATION_SCOPE_E2E !== 'true', 'Requer a fixture isolada de equipas do mesmo clube.');
-
-    const [matchTeam, unassignedTeam] = await Promise.all([
-      prisma.team.findUnique({ where: { id: 'team-a' }, select: { id: true, clubId: true, season: true } }),
-      prisma.team.findUnique({ where: { id: 'team-c' }, select: { id: true, clubId: true, season: true } }),
-    ]);
-    test.skip(!matchTeam?.clubId || !unassignedTeam?.clubId || matchTeam.clubId !== unassignedTeam.clubId,
-      'Requer duas equipas do mesmo clube no fixture de teste.');
+    const matchTeam = await prisma.team.findUnique({ where: { id: 'team-a' }, select: { id: true, clubId: true, season: true } });
+    test.skip(!matchTeam?.clubId, 'Requer equipa de jogo associada a um clube no fixture de teste.');
 
     const suffix = randomUUID().slice(0, 8);
     const assignedTeamId = 'strategy-scope-assigned-' + suffix;
+    const unassignedTeamId = 'strategy-scope-unassigned-' + suffix;
     const assignedAthleteId = 'strategy-scope-allowed-' + suffix;
     const unassignedAthleteId = 'strategy-scope-denied-' + suffix;
     const matchIdOpponent = 'Adversário estratégia ' + suffix;
 
-    await prisma.team.create({
-      data: { id: assignedTeamId, name: 'Equipa atribuída ' + suffix, season: matchTeam!.season, clubId: matchTeam!.clubId },
+    await prisma.team.createMany({
+      data: [
+        { id: assignedTeamId, name: 'Equipa atribuída ' + suffix, season: matchTeam!.season, clubId: matchTeam!.clubId },
+        { id: unassignedTeamId, name: 'Equipa não atribuída ' + suffix, season: matchTeam!.season, clubId: matchTeam!.clubId },
+      ],
     });
     await prisma.athlete.createMany({
       data: [
@@ -41,7 +39,7 @@ test.describe('v1.0 — âmbito de equipa na estratégia e convocatórias', () =
     await prisma.teamMembership.createMany({
       data: [
         { teamId: assignedTeamId, athleteId: assignedAthleteId },
-        { teamId: unassignedTeam!.id, athleteId: unassignedAthleteId },
+        { teamId: unassignedTeamId, athleteId: unassignedAthleteId },
       ],
     });
     await prisma.coachAssignment.create({ data: { userId: 'test-coach', teamId: assignedTeamId } });
@@ -94,7 +92,7 @@ test.describe('v1.0 — âmbito de equipa na estratégia e convocatórias', () =
         id: matchId,
         action: 'strategy',
         strategy: strategyFor(unassignedAthleteId),
-        sourceTeamIds: { [unassignedAthleteId]: unassignedTeam!.id },
+        sourceTeamIds: { [unassignedAthleteId]: unassignedTeamId },
       },
     });
     expect(denied.status(), await denied.text()).toBe(403);
