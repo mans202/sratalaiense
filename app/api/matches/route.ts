@@ -378,11 +378,15 @@ export async function PATCH(req:NextRequest){
    if(old.status!=='COMPLETED'&&(data.played||data.minutes||data.goals||data.ownGoals||data.assists||data.rating!==null))return NextResponse.json({error:'Conclui o jogo antes de registar estatísticas'},{status:400});
    if(!previous&&!data.calledUp)return NextResponse.json({player:null});
    const sourceTeamId=typeof b.sourceTeamId==='string'&&b.sourceTeamId.trim()?b.sourceTeamId.trim():(previous?.sourceTeamId||old.teamId);
-   const sourceMembership=await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId:sourceTeamId,athleteId:data.athleteId}},select:{teamId:true}});
-   const sourceTeam=await prisma.team.findUnique({where:{id:sourceTeamId,clubId:teamRecord.clubId??undefined},select:{id:true,name:true,clubId:true}});
-   if(!sourceMembership||!sourceTeam)return NextResponse.json({error:'A equipa de origem não está associada a este atleta ou não pertence ao clube do jogo.'},{status:400});
    const actorRole=(scope?.role??user.role) as import('../../../lib/v055-policies').V055Role;
-   if(!canCallUpFromAnotherTeam({role:actorRole,matchTeamId:old.teamId,sourceTeamId,matchClubId:teamRecord.clubId,sourceTeamClubId:sourceTeam.clubId,athleteClubId:athleteRecord.clubId,athleteActive:athleteRecord.isActive||!!previous?.calledUp,hasSourceMembership:!!sourceMembership}))return NextResponse.json({error:!athleteRecord.isActive&&!previous?.calledUp?'O atleta está desativado. É necessário reativá-lo antes da convocatória.':'Atleta, equipa de origem ou permissões inválidas para esta convocatória.'},{status:403});
+   const [sourceMembership,sourceTeam,coachAssignments]=await Promise.all([
+    prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId:sourceTeamId,athleteId:data.athleteId}},select:{teamId:true}}),
+    prisma.team.findUnique({where:{id:sourceTeamId,clubId:teamRecord.clubId??undefined},select:{id:true,name:true,clubId:true}}),
+    actorRole==='COACH'?prisma.coachAssignment.findMany({where:{userId:user.id},select:{teamId:true}}):Promise.resolve([]),
+   ]);
+   if(!sourceMembership||!sourceTeam)return NextResponse.json({error:'A equipa de origem não está associada a este atleta ou não pertence ao clube do jogo.'},{status:400});
+   const assignedSourceTeamIds=coachAssignments.map(assignment=>assignment.teamId);
+   if(!canCoachAccessSourceTeam(actorRole,old.teamId,sourceTeamId,assignedSourceTeamIds)||!canCallUpFromAnotherTeam({role:actorRole,matchTeamId:old.teamId,sourceTeamId,matchClubId:teamRecord.clubId,sourceTeamClubId:sourceTeam.clubId,athleteClubId:athleteRecord.clubId,athleteActive:athleteRecord.isActive||!!previous?.calledUp,hasSourceMembership:!!sourceMembership}))return NextResponse.json({error:!athleteRecord.isActive&&!previous?.calledUp?'O atleta está desativado. É necessário reativá-lo antes da convocatória.':'Atleta, equipa de origem ou permissões inválidas para esta convocatória. Os treinadores só podem selecionar atletas dos escalões que lhes estão atribuídos.'},{status:403});
    const {athleteId,...stats}=data;
    const otherStats=await prisma.matchPlayerStat.findMany({where:{matchId:id,athleteId:{not:athleteId}},select:{goals:true,ownGoals:true}});
    const teamGoals=otherStats.reduce((n,p)=>n+p.goals,0)+data.goals+(old.ownGoalsFor??0);
