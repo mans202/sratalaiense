@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import './validation.css';
 type Pending = { id: string; amountCents: number; paidAt: string; method: string; reference: string | null; hasReceipt: boolean; charge: { description: string; athlete: { name: string } }; submittedBy: { name: string | null; email: string } | null };
 export default function FinanceValidationPage() {
   const [items, setItems] = useState<Pending[]>([]);
@@ -42,7 +43,7 @@ export default function FinanceValidationPage() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Erro.'); }
     finally { setBusy(''); }
   }
-  return <main style={{ maxWidth: 900, margin: '2rem auto', padding: 16 }}>
+  return <main className="finance-validation">
     <h1>Validação de pagamentos</h1>
     <p>Confirma os comprovativos antes de contabilizar os pagamentos. Para reconciliar transferências, verifica primeiro o valor e a referência no extrato bancário.</p>
     {loading && <p role="status">A carregar pagamentos para validação…</p>}
