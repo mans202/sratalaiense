@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { prisma } from '../../lib/db';
 
 test.describe('v0.74 — convocatórias inter-escalões', () => {
   test('permite convocar um atleta de outro escalão do mesmo clube sem alterar a origem', async ({ page }) => {
@@ -70,4 +72,92 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
       calledUp: true,
     });
   });
+
+  test('treinador só consulta e grava atletas de equipas do mesmo clube que lhe estão atribuídas', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'A fixture escreve na base sintética e corre uma vez.');
+    const matchTeam = await prisma.team.findUnique({ where: { id: 'team-a' }, select: { id: true, clubId: true, season: true } });
+    expect(matchTeam?.clubId).toBe('club-a');
+
+    const suffix = randomUUID().slice(0, 8);
+    const assignedTeamId = 'callup-assigned-' + suffix;
+    const unassignedTeamId = 'callup-unassigned-' + suffix;
+    const assignedAthleteId = 'callup-allowed-' + suffix;
+    const unassignedAthleteId = 'callup-denied-' + suffix;
+
+    await prisma.team.createMany({
+      data: [
+        { id: assignedTeamId, name: 'Equipa atribuída ' + suffix, season: matchTeam!.season, clubId: matchTeam!.clubId },
+        { id: unassignedTeamId, name: 'Equipa não atribuída ' + suffix, season: matchTeam!.season, clubId: matchTeam!.clubId },
+      ],
+    });
+    await prisma.athlete.createMany({
+      data: [
+        { id: assignedAthleteId, name: 'Atleta escalão atribuído ' + suffix, clubId: matchTeam!.clubId },
+        { id: unassignedAthleteId, name: 'Atleta escalão não atribuído ' + suffix, clubId: matchTeam!.clubId },
+      ],
+    });
+    await prisma.teamMembership.createMany({
+      data: [
+        { teamId: assignedTeamId, athleteId: assignedAthleteId },
+        { teamId: unassignedTeamId, athleteId: unassignedAthleteId },
+      ],
+    });
+    await prisma.coachAssignment.create({ data: { userId: 'test-coach', teamId: assignedTeamId } });
+
+    await page.goto('/__test__/session?role=COACH&club=A');
+    const rosterResponse = await page.request.get('/api/matches?teamId=team-a&page=1&pageSize=10');
+    expect(rosterResponse.status(), await rosterResponse.text()).toBe(200);
+    const roster = await rosterResponse.json();
+    const rosterIds = new Set((roster.athletes as { id: string }[]).map(athlete => athlete.id));
+    expect(rosterIds.has(assignedAthleteId)).toBe(true);
+    expect(rosterIds.has(unassignedAthleteId)).toBe(false);
+
+    const created = await page.request.post('/api/matches', {
+      data: {
+        teamId: 'team-a',
+        opponent: 'Adversário estratégia ' + suffix,
+        kickoff: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        status: 'SCHEDULED',
+        isHome: true,
+        durationMinutes: 90,
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const matchId = (await created.json()).match.id as string;
+    const principles = {
+      offensiveOrganization: 'Criar largura.',
+      defensiveTransition: 'Reagir à perda.',
+      defensiveOrganization: 'Fechar o corredor central.',
+      offensiveTransition: 'Progredir rapidamente.',
+      offensiveSetPieces: 'Atacar primeiro poste.',
+      defensiveSetPieces: 'Defender zona.',
+    };
+    const strategyFor = (athleteId: string) => ({
+      tacticalGameModelId: null,
+      formation: '4-3-3',
+      notes: '',
+      principles,
+      calledUpAthleteIds: [athleteId],
+      startingAthleteIds: [athleteId],
+      positions: [{ athleteId, x: 50, y: 50 }],
+      drawings: [],
+    });
+
+    const allowed = await page.request.patch('/api/matches', {
+      data: { id: matchId, action: 'strategy', strategy: strategyFor(assignedAthleteId), sourceTeamIds: { [assignedAthleteId]: assignedTeamId } },
+    });
+    expect(allowed.status(), await allowed.text()).toBe(200);
+
+    const denied = await page.request.patch('/api/matches', {
+      data: { id: matchId, action: 'strategy', strategy: strategyFor(unassignedAthleteId), sourceTeamIds: { [unassignedAthleteId]: unassignedTeamId } },
+    });
+    expect(denied.status(), await denied.text()).toBe(403);
+
+    const persistedResponse = await page.request.get('/api/matches?teamId=team-a&page=1&pageSize=10');
+    expect(persistedResponse.status(), await persistedResponse.text()).toBe(200);
+    const persisted = await persistedResponse.json();
+    const savedMatch = persisted.matches.find((item: { id: string }) => item.id === matchId);
+    expect(savedMatch.strategy.calledUpAthleteIds).toEqual([assignedAthleteId]);
+  });
+
 });
