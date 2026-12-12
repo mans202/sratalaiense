@@ -29,16 +29,6 @@ A Issue #252 permanece aberta até os gates humanos serem concluídos/aceites. A
 
 ## Histórico de releases
 
-# New Game — Estado de releases e ponto de retoma
-
-Atualizado: 7 de dezembro de 2026, 23:20 UTC  
-Produção: **v0.74** — SHA `710d221c5bc0669b48bf5b3d42b00418951ee1a2`; Vercel production READY `dpl_J12r9hPkmsLM8QGz5pTHwuhpq3pY`.  
-Main: `447dab23283aff244f3443f787618abc3edfeffa` (PR #262 integrada).  
-PR de trabalho: #257 — paginação server-side de utilizadores; CI em execução.  
-Domínios: `www.newgameacademy.app` verificado; apex `newgameacademy.app` verificado e configurado com redirect 308 para www.
-
-Fonte de continuidade: `PROJECT_CONTEXT.md`, `roadmap-new-game-clube.md` e planos individuais em `docs/plans/`.
-
 ## v0.71 — ficha de jogo aberta/fechada e arquivo lógico
 
 <badge>Implementada e publicada em produção</badge>
