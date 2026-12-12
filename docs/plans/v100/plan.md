@@ -1,6 +1,6 @@
 # v1.0 — Consolidação, estabilidade e handover
 
-Estado: em execução — missão de fecho coordenada; produção permanece na v0.74 (`710d221c5bc0669b48bf5b3d42b00418951ee1a2`); PRs #253 e #254 integradas, PR #255 em validação.  
+Estado: fecho técnico v1.0 em consolidação; main `4eef0e9197b7e87aa2a2d969c7a01d85bcaf7f4a` inclui PR #289. Produção ainda aguarda deployment deste commit; validar estado no Vercel antes de promover o fecho.  
 Dependências: v0.71 e v0.72 concluídas; v0.73 concluída ou bloqueio/limitação SCP formalmente aceite e documentado.
 
 ## Objetivo
@@ -128,3 +128,33 @@ A v1.0 permanece em desenvolvimento até todos os gates e findings P1/P2 estarem
 - PR #262 (em validação): paginação server-side da gestão de utilizadores, filtros por nome/email/perfil/estado, ordenação estável, contagens agregadas, limite máximo de 100 e regressões de isolamento multi-clube.
 
 - PR #265 (em validação): matriz exaustiva role × área × ação e regressão HTTP ADMINISTRATIVE em `/api/admin/teams`, com override e IDOR.
+
+
+## Atualização de fecho — 12 de dezembro de 2026
+
+### Trabalho de código integrado/confirmado
+- PR #253: contrato de permissões ADMINISTRATIVE.
+- PR #254: audit trail transacional nas operações críticas abrangidas.
+- PR #255: geração e verificação de PDFs por Chromium.
+- PRs #262 e seguintes: paginação server-side das listas de administração, avaliações, jogos e competições, com limites e contagens.
+- PR #285: coluna de golos sofridos por atleta.
+- PR #286: posições explícitas e preservação de posições manuais na estratégia.
+- PR #287: estabilidade ao guardar jogos e feedback de loading.
+- PR #288: criação de treinos independentes no Calendário desportivo.
+- PR #289: corrigida a autorização de convocatórias inter-escalões; o treinador só consulta/convoca atletas de equipas que lhe estão atribuídas, tanto em `action: strategy` como em `action: player`. E2E sintético cobre atleta permitido, atleta não permitido e gravação com 30 atletas. CI #48967417857 SUCCESS; Preview Vercel READY; sem migração.
+
+### Documentação e performance
+- Runbooks de deploy, backup/restore, rollback, incidentes e smoke tests já existem.
+- Runbook de autenticação/Turnstile acrescentado nesta atualização.
+- Manual atualizado para criação de treinos no calendário e preparação da estratégia.
+- Revisão estática identificou limites fixos e listas de âmbito team-level em `/api/matches`, `/api/trainings` e `/api/admin/planning`; não foram introduzidas otimizações sem profiling que demonstre benefício e segurança do contrato.
+- O fluxo de estratégia passou o teste sintético no limite de 30 convocados, sem reproduzir timeout Prisma.
+
+### Validações humanas ainda pendentes
+- WCAG 2.2 AA manual: teclado, leitor de ecrã, contraste, foco e zoom/reflow.
+- Core Web Vitals com dados reais de campo via Vercel Speed Insights, quando houver amostra.
+- Turnstile interativo em domínios oficiais com conta de QA e allowlist Cloudflare confirmada.
+- Inspeção visual de PDFs e fluxos em dispositivos reais.
+- Teste autenticado pelo responsável do clube: convocatória real do atleta Julião entre escalões, criação de treino, guardar/reabrir estratégia e permissões efetivas do treinador.
+
+A v1.0 só deve ser declarada fechada depois dos gates humanos serem concluídos/aceites e do deployment production do SHA final ser confirmado.
