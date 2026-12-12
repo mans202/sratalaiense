@@ -78,8 +78,9 @@ export async function GET(req:NextRequest){
  const games=await prisma.match.findMany({where:{...(ctx.scope?{clubId:ctx.scope.clubId}:{}),teamId:teamId||{in:ctx.ids},kickoff:{gte:from,lt:to}},select:{id:true,teamId:true,kickoff:true,opponent:true,status:true,isHome:true},orderBy:{kickoff:'asc'},take:500});
  const athletes=await prisma.athlete.findMany({where:{...(ctx.scope?{clubId:ctx.scope.clubId}:{}),...(guardianAthleteIds?{id:{in:guardianAthleteIds}}:{}),memberships:{some:{teamId:{in:ctx.ids}}}},select:{id:true,name:true,jerseyNumber:true,memberships:{select:{teamId:true}}},orderBy:{name:'asc'}});
  const analytics = athletes.map(athlete => ({...summarizeAthleteTraining(athlete.id, sessions.filter(session => athlete.memberships.some(m => m.teamId === session.teamId)) as TrainingRecord[]), name: athlete.name, teamIds: athlete.memberships.map(m => m.teamId)}));
+ const creatableTeamIds = ctx.role === 'GUARDIAN' ? [] : await Promise.all(ctx.teams.filter(team => !ctx.scope || team.clubId === ctx.scope.clubId).map(async team => !ctx.scope || await canPerformClubAction({userId:ctx.user.id,clubId:ctx.scope.clubId,role:ctx.role,area:'TRAINING',action:'CREATE',teamId:team.id}) ? team.id : null)).then(ids => ids.filter((id): id is string => !!id));
  const visibleSessions = ctx.role === 'GUARDIAN' ? sessions.map(session => ({ id: session.id, teamId: session.teamId, startsAt: session.startsAt, durationMinutes: session.durationMinutes, location: session.location, status: session.status, planningCycleId: session.planningCycleId })) : sessions;
- return NextResponse.json({teams:ctx.teams,sessions:visibleSessions,games,athletes,analytics});
+ return NextResponse.json({teams:ctx.teams,sessions:visibleSessions,games,athletes,analytics,creatableTeamIds});
  } catch(e) {
   console.error('Failed to load trainings',e);
   return fail('Não foi possível carregar os treinos. Verificar a configuração e as migrações da base de dados.',500);
