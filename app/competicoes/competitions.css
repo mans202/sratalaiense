@@ -153,3 +153,80 @@
     gap: 3px;
   }
 }
+
+
+/* New Game design-system alignment: competitions */
+.competitions-page {
+  color: var(--sra-ink);
+}
+.competitions-page header p:first-child,
+.competitions-page header p:last-child,
+.competitions-page section p,
+.competitions-page section:first-of-type ol > li > span,
+.competitions-page section:first-of-type .divide-y > article > .flex:first-child p,
+.competitions-page section:first-of-type ol > li > div > a span {
+  color: var(--sra-muted);
+}
+.competitions-page section {
+  border-color: var(--sra-line);
+  border-radius: var(--sra-radius);
+  background: var(--sra-surface, #fff);
+  box-shadow: var(--sra-shadow);
+}
+.competitions-page input,
+.competitions-page select,
+.competitions-page textarea {
+  border-color: var(--sra-line);
+  border-radius: 9px;
+  color: var(--sra-ink);
+}
+.competitions-page button {
+  border-color: var(--sra-line);
+  color: var(--sra-ink);
+  border-radius: 9px;
+  min-height: 42px;
+}
+.competitions-page button[type="submit"],
+.competitions-page form > div > button:first-child {
+  border-color: var(--sra-green);
+  background: var(--sra-green);
+  color: #fff;
+}
+.competitions-page button[type="submit"]:hover,
+.competitions-page form > div > button:first-child:hover {
+  border-color: var(--sra-dark);
+  background: var(--sra-dark);
+}
+.competitions-page section:first-of-type .divide-y > article {
+  border-color: var(--sra-line);
+  border-radius: var(--sra-radius);
+  box-shadow: var(--sra-shadow);
+}
+.competitions-page section:first-of-type .divide-y > article h3,
+.competitions-page section:first-of-type ol > li > strong {
+  color: var(--sra-ink);
+}
+.competitions-page section:first-of-type ol > li {
+  border-color: var(--sra-line);
+  background: var(--sra-surface-soft, #f3f7f4);
+}
+.competitions-page section:first-of-type ol > li > div > a {
+  border-color: var(--sra-line);
+  color: var(--sra-dark);
+}
+.competitions-page section:first-of-type ol > li > div > a:hover {
+  border-color: var(--sra-green);
+  background: var(--sra-surface-soft, #eaf3ed);
+}
+.competitions-page a {
+  color: var(--sra-green);
+}
+.competitions-page :is(button, input, select, textarea, a):focus-visible {
+  outline: 3px solid var(--sra-focus, #f4aa28);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .competitions-page section:first-of-type .divide-y > article {
+    padding: 15px;
+  }
+}

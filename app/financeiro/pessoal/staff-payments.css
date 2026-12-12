@@ -19,3 +19,22 @@
 .staff-payments-table-wrap th{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:#526174}
 .staff-payments-table-wrap td:nth-child(2){font-weight:650}
 @media(max-width:700px){.staff-payments-page{padding:20px 14px 40px}.staff-payments-panel{padding:17px}.staff-payments-form{grid-template-columns:1fr}.staff-payments-form button{grid-column:auto}}
+
+/* New Game design-system alignment */
+.staff-payments-page { color: var(--sra-ink); }
+.staff-payments-eyebrow { color: var(--sra-green); }
+.staff-payments-heading p:last-child { color: var(--sra-muted); }
+.staff-payments-panel { border-color: var(--sra-line); border-radius: var(--sra-radius); box-shadow: var(--sra-shadow); }
+.staff-payments-form input, .staff-payments-form select {
+  border-color: var(--sra-line); color: var(--sra-ink);
+}
+.staff-payments-form input:focus, .staff-payments-form select:focus {
+  outline: 3px solid color-mix(in srgb, var(--sra-focus) 28%, transparent);
+  border-color: var(--sra-green);
+}
+.staff-payments-form button { background: var(--sra-green); }
+.staff-payments-form button:hover:not(:disabled) { background: var(--sra-dark); }
+.staff-payments-message { border: 1px solid var(--sra-line); background: var(--sra-surface-soft); color: var(--sra-dark); }
+.staff-payments-table-wrap th, .staff-payments-table-wrap td { border-color: var(--sra-line); }
+.staff-payments-table-wrap th { color: var(--sra-muted); }
+.staff-payments-page :is(button, input, select):focus-visible { outline: 3px solid var(--sra-focus); outline-offset: 2px; }

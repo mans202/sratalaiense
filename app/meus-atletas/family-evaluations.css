@@ -60,3 +60,14 @@
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
 }
+
+/* Family portal uses the shared New Game green palette. */
+.family-latest-evaluation {
+  border-left-color: var(--sra-green, #17633d);
+  border-radius: var(--sra-radius, 12px);
+  background: var(--sra-surface-soft, #eaf3ed);
+}
+.family-latest-evaluation p { color: var(--sra-muted, #4a635a); }
+.family-evaluation-scores { border-color: var(--sra-line, #cdded4); }
+.family-evaluation-scores li { border-color: var(--sra-line, #cdded4); }
+.family-evaluation-scores summary:focus-visible { outline: 3px solid var(--sra-focus, #f4aa28); outline-offset: 3px; }

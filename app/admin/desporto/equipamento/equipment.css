@@ -19,3 +19,22 @@
 .equipment-table-wrap th,.equipment-table-wrap td{padding:12px 10px;text-align:left;border-bottom:1px solid #e6ebf1;vertical-align:top}
 .equipment-table-wrap th{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:#526174}
 @media(max-width:700px){.equipment-page{padding:20px 14px 40px}.equipment-panel{padding:17px}.equipment-form{grid-template-columns:1fr}.equipment-form .equipment-notes,.equipment-form button{grid-column:auto}}
+
+/* New Game design-system alignment */
+.equipment-page { color: var(--sra-ink); }
+.equipment-eyebrow { color: var(--sra-green); }
+.equipment-heading p:last-child { color: var(--sra-muted); }
+.equipment-panel { border-color: var(--sra-line); border-radius: var(--sra-radius); box-shadow: var(--sra-shadow); }
+.equipment-form input, .equipment-form select, .equipment-form textarea {
+  border-color: var(--sra-line); color: var(--sra-ink);
+}
+.equipment-form input:focus, .equipment-form select:focus, .equipment-form textarea:focus {
+  outline: 3px solid color-mix(in srgb, var(--sra-focus) 28%, transparent);
+  border-color: var(--sra-green);
+}
+.equipment-form button { background: var(--sra-green); }
+.equipment-form button:hover:not(:disabled) { background: var(--sra-dark); }
+.equipment-message { border: 1px solid var(--sra-line); background: var(--sra-surface-soft); color: var(--sra-dark); }
+.equipment-table-wrap th, .equipment-table-wrap td { border-color: var(--sra-line); }
+.equipment-table-wrap th { color: var(--sra-muted); }
+.equipment-page :is(button, input, select, textarea):focus-visible { outline: 3px solid var(--sra-focus); outline-offset: 2px; }
