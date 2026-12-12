@@ -2,7 +2,7 @@
 
 **Plataforma:** New Game  
 **Versão do manual:** 1.0  
-**Data:** 7 de dezembro de 2026  
+**Data:** 12 de dezembro de 2026  
 **Acesso à plataforma:** https://www.newgameacademy.app/
 
 ---
@@ -271,16 +271,17 @@ Os nomes exatos dos campos e as ações disponíveis dependem do estado do plane
 
 ### 9.3 Calendário operacional — Calendário desportivo (Treinos)
 
-A página **Calendário desportivo** (rota `/treinos`) permite acompanhar a execução das sessões planeadas, consultar jogos e registar presenças e minutos.
+A página **Calendário desportivo** (rota `/treinos`) permite consultar sessões, criar treinos independentes, editar os seus dados operacionais e registar presenças/minutos.
 
+**Criar uma sessão independente**
 1. Abre **Calendário desportivo**.
-2. Consulta o calendário e localiza a sessão pela data/equipa.
-3. Abre a sessão para consultar os respetivos detalhes.
-4. Atualiza o estado operacional, quando permitido.
-5. Regista as presenças dos atletas.
-6. Guarda as alterações e confirma que o estado ficou atualizado.
+2. Seleciona a equipa no filtro. Só aparecem equipas para as quais tens autorização de criação.
+3. Seleciona **+ Novo treino** junto ao calendário.
+4. Preenche data e hora, duração, local, objetivos, material necessário, volume previsto e unidade.
+5. Seleciona **Criar treino**. A sessão fica disponível no calendário.
+6. Abre a sessão para rever ou atualizar os dados e registar presenças/minutos.
 
-**Importante:** a página do calendário não deve ser utilizada para criar um plano de treino paralelo nem para alterar os campos técnicos do planeamento. A criação e organização técnica das sessões deve ser feita no planeamento, dentro do microciclo correspondente.
+**Importante:** uma sessão criada com **+ Novo treino** é independente. Para uma sessão integrada num microciclo, utiliza o **Planeamento da época** e cria-a dentro do microciclo correspondente. O calendário não substitui a organização técnica macrociclo → mesociclo → microciclo.
 
 ### 9.4 Registo de presenças
 
@@ -356,9 +357,22 @@ Ao abrir um jogo, confirma primeiro a competição, jornada, equipa, adversário
 - **Relatório pós-jogo:** disponível para jogos concluídos e perfis autorizados.
 - **Estatísticas da época:** indicadores coletivos e individuais.
 
-Na convocatória, utiliza a pesquisa por nome ou número e os filtros disponíveis para localizar rapidamente atletas. Guarda cada registo e confirma a mensagem de resultado.
+Na convocatória, utiliza a pesquisa por nome, nome de utilização/alcunha ou número e os filtros disponíveis para localizar rapidamente atletas. Um treinador só pode convocar atletas de equipas/escalões a que esteja atribuído, mesmo quando pertencem ao mesmo clube. Seleciona a equipa de origem correta, guarda cada registo e confirma a mensagem de resultado.
 
-### 11.5 Fechar, reabrir e arquivar jogos
+### 11.5 Preparar a estratégia de jogo
+
+A área **Estratégia de jogo** (rota `/jogos/estrategia`) permite preparar o sistema tático e a distribuição dos atletas para um jogo.
+
+1. Abre **Estratégia de jogo** e seleciona a equipa/jogo.
+2. Escolhe um sistema compatível com o formato da equipa: Futebol 5, Futebol 7 ou Futebol 11.
+3. Seleciona os atletas disponíveis para a convocatória.
+4. Define explicitamente a posição de cada jogador e se é titular ou suplente.
+5. Ajusta a colocação dos jogadores no campo e, quando necessário, as marcações/desenhos táticos.
+6. Guarda e volta a abrir a estratégia para confirmar que as escolhas e posições ficaram preservadas.
+
+Os treinadores só podem utilizar atletas das equipas que lhes estão atribuídas. Os coordenadores podem trabalhar no âmbito do clube, de acordo com as permissões. O formato Futebol 9 não está disponível.
+
+### 11.6 Fechar, reabrir e arquivar jogos
 
 - **Fechar ficha:** termina a edição da ficha. Os dados passam a integrar as estatísticas quando o jogo está concluído e a ficha fechada.
 - **Reabrir ficha:** permite corrigir dados; enquanto estiver aberta, o jogo deixa de contar nas estatísticas.
