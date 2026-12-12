@@ -252,6 +252,7 @@ export async function PATCH(req:NextRequest){
     ...(b.strategy.calledUpAthleteIds as string[]),
     ...(b.strategy.startingAthleteIds as string[]),
    ])];
+   const strategyRole=(scope?.role??user.role) as import('../../../lib/v055-policies').V055Role;
    if(athleteIds.length){
     const [members,athletesInClub,otherMemberships]=await Promise.all([
      prisma.teamMembership.findMany({where:{teamId:old.teamId,athleteId:{in:athleteIds}},select:{athleteId:true}}),
@@ -259,7 +260,6 @@ export async function PATCH(req:NextRequest){
      team.clubId?prisma.teamMembership.findMany({where:{athleteId:{in:athleteIds},teamId:{not:old.teamId},team:{clubId:team.clubId}},select:{athleteId:true,teamId:true}}):Promise.resolve([]),
     ]);
     const memberIds=new Set(members.map(member=>member.athleteId));
-    const strategyRole=scope?.role??user.role;
     const externalIds=athleteIds.filter(athleteId=>!memberIds.has(athleteId));
     // Cross-team selection is authorized in this match context and remains strictly scoped to the match club.
     const eligibleCrossMemberships=otherMemberships;
