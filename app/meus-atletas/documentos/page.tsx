@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import './documents.css';
+import '../documents.css';
 
 type DocumentRecord = {
   id: string;
