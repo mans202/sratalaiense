@@ -125,9 +125,9 @@ A v1.0 permanece em desenvolvimento até todos os gates e findings P1/P2 estarem
 - Sem alterações de schema ou migrações nesta missão até ao momento.
 - Pendentes humanos não bloqueiam o desenvolvimento técnico: WCAG 2.2 AA manual, leitor de ecrã, contraste/foco/zoom, Core Web Vitals com dados reais, Turnstile oficial e inspeção visual dos PDFs em dispositivos reais.
 
-- PR #262 (em validação): paginação server-side da gestão de utilizadores, filtros por nome/email/perfil/estado, ordenação estável, contagens agregadas, limite máximo de 100 e regressões de isolamento multi-clube.
+- PR #262 merged (commit `447dab23283aff244f3443f787618abc3edfeffa`): paginação server-side da gestão de utilizadores, filtros por nome/email/perfil/estado, ordenação estável, contagens agregadas, limite máximo de 100 e regressões de isolamento multi-clube.
 
-- PR #265 (em validação): matriz exaustiva role × área × ação e regressão HTTP ADMINISTRATIVE em `/api/admin/teams`, com override e IDOR.
+- PR #265 merged (commit `aa37d1356a88d3308129c1112a097676b9f94d05`): matriz exaustiva role × área × ação e regressão HTTP ADMINISTRATIVE em `/api/admin/teams`, com override e IDOR.
 
 
 ## Atualização de fecho — 12 de dezembro de 2026
