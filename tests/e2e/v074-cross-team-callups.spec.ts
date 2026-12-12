@@ -81,7 +81,7 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     const suffix = randomUUID().slice(0, 8);
     const assignedTeamId = 'callup-assigned-' + suffix;
     const unassignedTeamId = 'callup-unassigned-' + suffix;
-    const assignedAthleteId = 'callup-allowed-' + suffix;
+    const assignedAthleteIds = Array.from({ length: 30 }, (_, index) => 'callup-allowed-' + suffix + '-' + (index + 1));
     const unassignedAthleteId = 'callup-denied-' + suffix;
 
     await prisma.team.createMany({
@@ -92,13 +92,13 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     });
     await prisma.athlete.createMany({
       data: [
-        { id: assignedAthleteId, name: 'Atleta escalão atribuído ' + suffix, clubId: matchTeam!.clubId },
+        ...assignedAthleteIds.map((id, index) => ({ id, name: 'Atleta escalão atribuído ' + (index + 1) + ' ' + suffix, clubId: matchTeam!.clubId })),
         { id: unassignedAthleteId, name: 'Atleta escalão não atribuído ' + suffix, clubId: matchTeam!.clubId },
       ],
     });
     await prisma.teamMembership.createMany({
       data: [
-        { teamId: assignedTeamId, athleteId: assignedAthleteId },
+        ...assignedAthleteIds.map(athleteId => ({ teamId: assignedTeamId, athleteId })),
         { teamId: unassignedTeamId, athleteId: unassignedAthleteId },
       ],
     });
@@ -109,7 +109,7 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     expect(rosterResponse.status(), await rosterResponse.text()).toBe(200);
     const roster = await rosterResponse.json();
     const rosterIds = new Set((roster.athletes as { id: string }[]).map(athlete => athlete.id));
-    expect(rosterIds.has(assignedAthleteId)).toBe(true);
+    for (const athleteId of assignedAthleteIds) expect(rosterIds.has(athleteId)).toBe(true);
     expect(rosterIds.has(unassignedAthleteId)).toBe(false);
 
     const created = await page.request.post('/api/matches', {
@@ -132,24 +132,29 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
       offensiveSetPieces: 'Atacar primeiro poste.',
       defensiveSetPieces: 'Defender zona.',
     };
-    const strategyFor = (athleteId: string) => ({
+    const strategyFor = (athleteIds: string[]) => ({
       tacticalGameModelId: null,
       formation: '4-3-3',
       notes: '',
       principles,
-      calledUpAthleteIds: [athleteId],
-      startingAthleteIds: [athleteId],
-      positions: [{ athleteId, x: 50, y: 50 }],
+      calledUpAthleteIds: athleteIds,
+      startingAthleteIds: [athleteIds[0]],
+      positions: [{ athleteId: athleteIds[0], x: 50, y: 50 }],
       drawings: [],
     });
 
     const allowed = await page.request.patch('/api/matches', {
-      data: { id: matchId, action: 'strategy', strategy: strategyFor(assignedAthleteId), sourceTeamIds: { [assignedAthleteId]: assignedTeamId } },
+      data: {
+        id: matchId,
+        action: 'strategy',
+        strategy: strategyFor(assignedAthleteIds),
+        sourceTeamIds: Object.fromEntries(assignedAthleteIds.map(athleteId => [athleteId, assignedTeamId])),
+      },
     });
     expect(allowed.status(), await allowed.text()).toBe(200);
 
     const denied = await page.request.patch('/api/matches', {
-      data: { id: matchId, action: 'strategy', strategy: strategyFor(unassignedAthleteId), sourceTeamIds: { [unassignedAthleteId]: unassignedTeamId } },
+      data: { id: matchId, action: 'strategy', strategy: strategyFor([unassignedAthleteId]), sourceTeamIds: { [unassignedAthleteId]: unassignedTeamId } },
     });
     expect(denied.status(), await denied.text()).toBe(403);
 
@@ -169,7 +174,7 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
       rating: null,
     });
     const allowedPlayer = await page.request.patch('/api/matches', {
-      data: playerData(assignedAthleteId, assignedTeamId),
+      data: playerData(assignedAthleteIds[0], assignedTeamId),
     });
     expect(allowedPlayer.status(), await allowedPlayer.text()).toBe(200);
     const deniedPlayer = await page.request.patch('/api/matches', {
@@ -181,7 +186,7 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     expect(persistedResponse.status(), await persistedResponse.text()).toBe(200);
     const persisted = await persistedResponse.json();
     const savedMatch = persisted.matches.find((item: { id: string }) => item.id === matchId);
-    expect(savedMatch.strategy.calledUpAthleteIds).toEqual([assignedAthleteId]);
+    expect(savedMatch.strategy.calledUpAthleteIds).toEqual(assignedAthleteIds);
   });
 
 });
