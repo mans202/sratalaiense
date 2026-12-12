@@ -153,6 +153,30 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     });
     expect(denied.status(), await denied.text()).toBe(403);
 
+    const playerData = (athleteId: string, sourceTeamId: string) => ({
+      id: matchId,
+      action: 'player',
+      athleteId,
+      sourceTeamId,
+      calledUp: true,
+      played: false,
+      starter: false,
+      minutes: 0,
+      goals: 0,
+      goalsConceded: 0,
+      assists: 0,
+      ownGoals: 0,
+      rating: null,
+    });
+    const allowedPlayer = await page.request.patch('/api/matches', {
+      data: playerData(assignedAthleteId, assignedTeamId),
+    });
+    expect(allowedPlayer.status(), await allowedPlayer.text()).toBe(200);
+    const deniedPlayer = await page.request.patch('/api/matches', {
+      data: playerData(unassignedAthleteId, unassignedTeamId),
+    });
+    expect(deniedPlayer.status(), await deniedPlayer.text()).toBe(403);
+
     const persistedResponse = await page.request.get('/api/matches?teamId=team-a&page=1&pageSize=10');
     expect(persistedResponse.status(), await persistedResponse.text()).toBe(200);
     const persisted = await persistedResponse.json();
