@@ -1,6 +1,6 @@
 # v1.0 — Consolidação, estabilidade e handover
 
-Estado: fecho técnico v1.0 em consolidação; main `4eef0e9197b7e87aa2a2d969c7a01d85bcaf7f4a` inclui PR #289. Produção ainda aguarda deployment deste commit; validar estado no Vercel antes de promover o fecho.  
+Estado: código da correção integrado e publicado; main `4eef0e9197b7e87aa2a2d969c7a01d85bcaf7f4a`; deployment production `dpl_5bXRyWpu36gUwb1TJQXe7cD6zFfR` READY; CI pós-merge #48967936128 SUCCESS.  
 Dependências: v0.71 e v0.72 concluídas; v0.73 concluída ou bloqueio/limitação SCP formalmente aceite e documentado.
 
 ## Objetivo
@@ -141,7 +141,7 @@ A v1.0 permanece em desenvolvimento até todos os gates e findings P1/P2 estarem
 - PR #286: posições explícitas e preservação de posições manuais na estratégia.
 - PR #287: estabilidade ao guardar jogos e feedback de loading.
 - PR #288: criação de treinos independentes no Calendário desportivo.
-- PR #289: corrigida a autorização de convocatórias inter-escalões; o treinador só consulta/convoca atletas de equipas que lhe estão atribuídas, tanto em `action: strategy` como em `action: player`. E2E sintético cobre atleta permitido, atleta não permitido e gravação com 30 atletas. CI #48967417857 SUCCESS; Preview Vercel READY; sem migração.
+- PR #289: corrigida a autorização de convocatórias inter-escalões; o treinador só consulta/convoca atletas de equipas que lhe estão atribuídas, tanto em `action: strategy` como em `action: player`. E2E sintético cobre atleta permitido, atleta não permitido e gravação com 30 atletas. CI #48967417857 e pós-merge #48967936128 SUCCESS; production Vercel dpl_5bXRyWpu36gUwb1TJQXe7cD6zFfR READY; sem migração.
 
 ### Documentação e performance
 - Runbooks de deploy, backup/restore, rollback, incidentes e smoke tests já existem.
