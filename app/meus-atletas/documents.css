@@ -1,0 +1,94 @@
+/* Follow-up to the New Game visual audit: family documents and finance validation. */
+.family-documents {
+  width: min(100%, 1000px);
+  margin: 0 auto;
+  padding: 28px 20px 56px;
+  color: var(--sra-ink);
+}
+.family-documents > .family-documents__eyebrow {
+  color: var(--sra-green) !important;
+  font-size: .75rem !important;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.family-documents > p:not([role]) { color: var(--sra-muted) !important; }
+.family-documents [role="status"] {
+  padding: 12px 14px;
+  border: 1px solid var(--sra-state-info-border);
+  border-radius: var(--sra-control-radius);
+  background: var(--sra-state-info-bg) !important;
+  color: var(--sra-ink);
+}
+.family-documents [role="alert"],
+.family-documents section[aria-label] {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--sra-line) !important;
+  border-radius: var(--sra-radius) !important;
+  background: var(--sra-surface, #fff);
+}
+.family-documents section[aria-labelledby] {
+  padding: 20px;
+  border: 1px solid var(--sra-line) !important;
+  border-radius: var(--sra-radius) !important;
+  background: var(--sra-surface, #fff) !important;
+  box-shadow: var(--sra-shadow);
+}
+.family-documents section p { color: var(--sra-muted); }
+.family-documents section[aria-labelledby] > div:first-child > div > p { color: var(--sra-muted) !important; }
+.family-documents dl { color: var(--sra-muted); }
+.family-documents dt { font-size: .8rem; font-weight: 700; }
+.family-documents dd { margin: 2px 0 0; color: var(--sra-ink); }
+.family-documents label { display: grid; gap: 8px; color: var(--sra-ink); font-weight: 650; }
+.family-documents input[type="file"] {
+  width: 100%;
+  max-width: 100%;
+  min-height: var(--sra-control-height);
+  padding: 8px;
+  border: 1px solid var(--sra-line);
+  border-radius: var(--sra-control-radius);
+  background: var(--sra-surface, #fff);
+  color: var(--sra-ink);
+}
+.family-documents label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.family-documents input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin-top: 2px;
+  accent-color: var(--sra-green);
+}
+.family-documents button,
+.family-documents a[href="/login"] {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-height: var(--sra-control-height);
+  padding: 8px 16px !important;
+  border: 1px solid var(--sra-green) !important;
+  border-radius: var(--sra-control-radius) !important;
+  background: var(--sra-green) !important;
+  color: #fff !important;
+  font: inherit;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+}
+.family-documents button:disabled { opacity: .6; cursor: wait; }
+.family-documents :is(button, a, input):focus-visible {
+  outline: 3px solid var(--sra-focus);
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .family-documents { padding: 20px 16px 40px; }
+  .family-documents section[aria-labelledby],
+  .family-documents [role="alert"],
+  .family-documents section[aria-label] { padding: 16px; }
+  .family-documents button,
+  .family-documents a[href="/login"] { width: 100%; }
+}

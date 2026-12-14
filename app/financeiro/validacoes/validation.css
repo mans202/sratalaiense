@@ -1,0 +1,60 @@
+/* Follow-up to the New Game visual audit: finance payment validation. */
+.finance-validation {
+  width: min(100%, 900px);
+  margin: 0 auto;
+  padding: 32px 20px 56px;
+  color: var(--sra-ink);
+}
+.finance-validation > p { color: var(--sra-muted); }
+.finance-validation [role="alert"] {
+  padding: 12px 14px;
+  border: 1px solid var(--sra-state-error-border);
+  border-radius: var(--sra-control-radius);
+  background: var(--sra-state-error-bg);
+  color: #7f1f1f;
+}
+.finance-validation article {
+  margin-bottom: 16px;
+  padding: 20px;
+  border: 1px solid var(--sra-line) !important;
+  border-radius: var(--sra-radius) !important;
+  background: var(--sra-surface, #fff);
+  box-shadow: var(--sra-shadow);
+}
+.finance-validation article h2 { margin-top: 0; }
+.finance-validation article p { color: var(--sra-muted); overflow-wrap: anywhere; }
+.finance-validation a { color: var(--sra-green); font-weight: 700; }
+.finance-validation label { display: grid; gap: 8px; color: var(--sra-ink); font-weight: 650; }
+.finance-validation input {
+  width: min(100%, 300px);
+  min-height: var(--sra-control-height);
+  padding: 8px 12px;
+  border: 1px solid var(--sra-line);
+  border-radius: var(--sra-control-radius);
+  background: var(--sra-surface, #fff);
+  color: var(--sra-ink);
+  font: inherit;
+}
+.finance-validation button {
+  min-height: var(--sra-control-height);
+  padding: 9px 16px;
+  border: 1px solid var(--sra-green);
+  border-radius: var(--sra-control-radius);
+  background: var(--sra-green);
+  color: #fff;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.finance-validation button:disabled { opacity: .6; cursor: wait; }
+.finance-validation :is(button, a, input):focus-visible {
+  outline: 3px solid var(--sra-focus);
+  outline-offset: 3px;
+}
+@media (max-width: 600px) {
+  .finance-validation { padding: 24px 16px 40px; }
+  .finance-validation article { padding: 16px; }
+  .finance-validation article > div { align-items: stretch !important; }
+  .finance-validation button { width: 100%; }
+  .finance-validation input { width: 100%; }
+}
