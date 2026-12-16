@@ -215,29 +215,26 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
         players: { create: { athleteId, sourceTeamId: homeTeam!.id, calledUp: true, played: true, minutes: 65, goals: 1, assists: 0 } },
       },
     });
-    // The database enforces that new sheets start open; close it through the
-    // normal persisted lifecycle transition after creating the match.
-    await prisma.match.update({
-      where: { id: matchId },
-      data: { status: 'COMPLETED', sheetStatus: 'CLOSED', goalsFor: 2, goalsAgainst: 1 },
+    // Use the supported lifecycle API. A coordinator can close this
+    // same-club fixture even though the coach is assigned to the athlete's
+    // source team rather than the team that hosted the match.
+    await page.goto('/__test__/session?role=COORDINATOR&club=A');
+    const closeResponse = await page.request.patch('/api/matches', {
+      data: { id: matchId, action: 'closeSheet' },
     });
+    expect(closeResponse.status(), await closeResponse.text()).toBe(200);
 
-    try {
-      await page.goto('/__test__/session?role=COACH&club=A');
-      const response = await page.request.get('/api/athlete-history?athleteId=' + athleteId);
-      expect(response.status(), await response.text()).toBe(200);
-      const history = await response.json();
-      expect(history.matchStats).toHaveLength(1);
-      expect(history.matchStats[0]).toMatchObject({
-        minutes: 65, goals: 1,
-        match: { id: matchId, team: { name: 'Infantis A ' + suffix } },
-      });
-    } finally {
-      await prisma.match.deleteMany({ where: { id: matchId } });
-      await prisma.teamMembership.deleteMany({ where: { athleteId } });
-      await prisma.athlete.deleteMany({ where: { id: athleteId } });
-      await prisma.team.deleteMany({ where: { id: awayTeamId } });
-    }
+    await page.goto('/__test__/session?role=COACH&club=A');
+    const response = await page.request.get('/api/athlete-history?athleteId=' + athleteId);
+    expect(response.status(), await response.text()).toBe(200);
+    const history = await response.json();
+    expect(history.matchStats).toHaveLength(1);
+    expect(history.matchStats[0]).toMatchObject({
+      minutes: 65, goals: 1,
+      match: { id: matchId, team: { name: 'Infantis A ' + suffix } },
+    });
+    // The synthetic database enforces append-only match lifecycle records;
+    // these uniquely named fixtures live only for this CI database run.
   });
 
 });
