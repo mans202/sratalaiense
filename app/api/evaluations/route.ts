@@ -31,15 +31,16 @@ async function hasEvaluationPermission(principal: Principal, action: Action, tea
 }
 async function canAccess(athleteId: string, principal: Principal) {
   const { user, role, clubId } = principal;
-  if (clubId) {
-    const athlete = await prisma.athlete.findFirst({ where: { id: athleteId, clubId }, select: { id: true } });
-    if (!athlete) return false;
-  }
+  const athlete = await prisma.athlete.findFirst({ where: { id: athleteId, ...(clubId ? { clubId } : {}) }, select: { id: true } });
+  if (!athlete) return false;
   if (['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role)) return true;
-  if (role !== 'COACH') return false;
-  // A coach's historical authorship does not grant continuing access to an athlete
-  // after the athlete is no longer in one of the coach's assigned teams.
-  return !!await prisma.teamMembership.findFirst({where:{athleteId,team:{...(clubId?{clubId}:{}),coaches:{some:{userId:user.id}}}},select:{teamId:true}});
+  if (role !== 'COACH' || !clubId) return false;
+  // A coach may work with any athlete in the same club, but only through
+  // evaluations attached to a team assigned to that coach (enforced below).
+  return !!await prisma.coachAssignment.findFirst({
+    where: { userId: user.id, team: { clubId } },
+    select: { teamId: true },
+  });
 }
 export async function GET(req:NextRequest) {
   const principal=await evaluationPrincipal();
@@ -98,9 +99,13 @@ export async function POST(req:NextRequest) {
   const periodYear=Number(b?.periodYear),periodQuarter=Number(b?.periodQuarter);
   if(!Number.isInteger(periodYear)||periodYear<2000||periodYear>2100||!Number.isInteger(periodQuarter)||periodQuarter<1||periodQuarter>4)return NextResponse.json({error:'Indica o ano e o trimestre da avaliação.'},{status:400});
   const teamId=typeof b?.teamId==='string'?b.teamId:'';
-  const membership=teamId?await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId,athleteId}},select:{team:{select:{id:true,name:true,season:true,clubId:true,coaches:{select:{userId:true}}}}}}):null;
-  if(!membership||(principal.clubId&&membership.team.clubId!==principal.clubId)||!canCreateEvaluationInTeam(user,{id:membership.team.id,name:membership.team.name,season:membership.team.season,coachIds:membership.team.coaches.map(c=>c.userId)}))return NextResponse.json({error:'Seleciona uma equipa autorizada em que o atleta esteja inscrito.'},{status:403});
-  const clubId=membership.team.clubId??athlete.clubId??principal.clubId??null;
+  const team=teamId?await prisma.team.findFirst({
+    where:{id:teamId,...(principal.clubId?{clubId:principal.clubId}:{}),...(principal.role==='COACH'?{coaches:{some:{userId:user.id}}}:{})},
+    select:{id:true,name:true,season:true,clubId:true,coaches:{select:{userId:true}}},
+  }):null;
+  if(!team||(principal.clubId&&team.clubId!==principal.clubId)||(team.clubId&&athlete.clubId!==team.clubId)||!canCreateEvaluationInTeam(user,{id:team.id,name:team.name,season:team.season,coachIds:team.coaches.map(c=>c.userId)}))return NextResponse.json({error:'Seleciona uma equipa do teu clube que esteja atribuída a ti.'},{status:403});
+  if(!await hasEvaluationPermission(principal,'CREATE',team.id))return NextResponse.json({error:'Sem permissão para criar avaliações nesta equipa.'},{status:403});
+  const clubId=team.clubId??athlete.clubId??principal.clubId??null;
   if(!validateDraftScores(b?.scores))return NextResponse.json({error:'Classificações inválidas (1 a 5)'},{status:400});
   const submittedBirthDate=parseEvaluationBirthDate(b?.birthDate);
   if(submittedBirthDate===undefined)return NextResponse.json({error:'Data de nascimento inválida'},{status:400});
