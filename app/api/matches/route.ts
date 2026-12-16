@@ -102,12 +102,12 @@ export async function GET(req:NextRequest){
  const selectedTeam=teamId?teams.find(team=>team.id===teamId):null;
  const crossTeamSelection=!!selectedTeam&&['COACH','COORDINATOR'].includes(role)&&!!selectedTeam.clubId;
  const athleteWhere:Prisma.AthleteWhereInput=crossTeamSelection
-  ? {clubId:selectedTeam!.clubId,isActive:true,memberships:{some:{teamId:{in:allowedTeamIds}}}}
+  ? {clubId:selectedTeam!.clubId,isActive:true,memberships:{some:{team:{clubId:selectedTeam!.clubId}}}}
   : {isActive:true,...(scope?{clubId:scope.clubId}:{}),memberships:{some:{teamId:{in:allowedTeamIds}}}};
  const [athletes]=await Promise.all([
   prisma.athlete.findMany({
    where:athleteWhere,
-   select:{id:true,name:true,fullName:true,displayName:true,jerseyNumber:true,isActive:true,memberships:{where:{teamId:{in:allowedTeamIds}},select:{teamId:true,team:{select:{id:true,name:true,season:true,clubId:true}}}}},
+   select:{id:true,name:true,fullName:true,displayName:true,jerseyNumber:true,isActive:true,memberships:{where:crossTeamSelection?{team:{clubId:selectedTeam!.clubId}}:{teamId:{in:allowedTeamIds}},select:{teamId:true,team:{select:{id:true,name:true,season:true,clubId:true}}}}},
    orderBy:[{name:'asc'},{id:'asc'}],take:500,
   }),
  ]);
