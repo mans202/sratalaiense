@@ -249,7 +249,7 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     expect(created.status(), await created.text()).toBe(201);
     const createdBody = await created.json();
     expect(createdBody.evaluation).toMatchObject({ athleteId, teamId: destinationTeamId, status: 'DRAFT' });
-    expect(createdBody.evaluation.scores).toContainEqual({ criterion: evaluationCriteria[0], score: 4, evaluationId: createdBody.evaluation.id, id: expect.any(String) });
+    expect(createdBody.evaluation.scores).toContainEqual({ criterion: evaluationCriteria[0], score: 4, evaluationId: createdBody.evaluation.id });
 
     const historyResponse = await page.request.get('/api/evaluations?athleteId=' + athleteId);
     expect(historyResponse.status(), await historyResponse.text()).toBe(200);
