@@ -97,6 +97,16 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
         { id: unassignedAthleteId, name: 'Atleta escalão não atribuído ' + suffix, clubId: matchTeam!.clubId },
       ],
     });
+    const otherClub = await prisma.club.findFirst({ where: { id: { not: matchTeam!.clubId } }, select: { id: true } });
+    let otherClubAthleteId = '';
+    let otherClubTeamId = '';
+    if (otherClub) {
+      otherClubAthleteId = 'callup-other-club-' + suffix;
+      otherClubTeamId = 'callup-other-team-' + suffix;
+      await prisma.team.create({ data: { id: otherClubTeamId, name: 'Equipa outro clube ' + suffix, season: matchTeam!.season, clubId: otherClub.id } });
+      await prisma.athlete.create({ data: { id: otherClubAthleteId, name: 'Atleta outro clube ' + suffix, clubId: otherClub.id } });
+      await prisma.teamMembership.create({ data: { teamId: otherClubTeamId, athleteId: otherClubAthleteId } });
+    }
     await prisma.teamMembership.createMany({
       data: [
         ...assignedAthleteIds.map(athleteId => ({ teamId: assignedTeamId, athleteId })),
@@ -112,6 +122,7 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     const rosterIds = new Set((roster.athletes as { id: string }[]).map(athlete => athlete.id));
     for (const athleteId of assignedAthleteIds) expect(rosterIds.has(athleteId)).toBe(true);
     expect(rosterIds.has(unassignedAthleteId)).toBe(true);
+    if (otherClubAthleteId) expect(rosterIds.has(otherClubAthleteId)).toBe(false);
 
     const created = await page.request.post('/api/matches', {
       data: {
@@ -182,6 +193,10 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
       data: playerData(unassignedAthleteId, unassignedTeamId),
     });
     expect(deniedPlayer.status(), await deniedPlayer.text()).toBe(200);
+    if (otherClubAthleteId) {
+      const crossClubPlayer = await page.request.patch('/api/matches', { data: playerData(otherClubAthleteId, otherClubTeamId) });
+      expect(crossClubPlayer.status(), await crossClubPlayer.text()).toBe(400);
+    }
 
     const persistedResponse = await page.request.get('/api/matches?teamId=team-a&page=1&pageSize=10');
     expect(persistedResponse.status(), await persistedResponse.text()).toBe(200);
