@@ -296,7 +296,7 @@ export async function PATCH(req:NextRequest){
      return NextResponse.json({error:'Atleta ou equipa de origem inválidos para esta convocatória. Os treinadores só podem selecionar atletas dos escalões que lhes estão atribuídos.'},{status:403});
     sourceByAthlete.set(athleteId,membership.team);
    }
-   const activityDeliveryIds: string[] = [];
+   const newlyCalledUpAthleteIds: string[] = [];
    const match=await prisma.$transaction(async tx=>{
     const updatedMatch=await tx.match.update({where:{id},data:{strategy:b.strategy}});
     const previousStrategy=old.strategy&&typeof old.strategy==='object'&&!Array.isArray(old.strategy)?old.strategy as Record<string,unknown>:{};
@@ -317,25 +317,20 @@ export async function PATCH(req:NextRequest){
      if(!previous||previous.calledUp!==calledUp||previous.starter!==starter){
       await writeSportsAudit(tx,{clubId:team.clubId,actorId:user.id,entityType:'MATCH_CALLUP',entityId:id+':'+athleteId,action:calledUp?(previous?.calledUp?'STRATEGY_UPDATED':'CALLED_UP'):'REMOVED_FROM_CALLUP',before:previous?{...previous}:null,after:{...updated},metadata:{matchId:id,matchTeamId:old.teamId,sourceTeamId,sourceTeamName:sourceTeam?.name||null}});
      }
-     if(calledUp&&!previous?.calledUp){
-      const emitted=await emitTeamActivityNotification(tx,{
-       clubId:team.clubId,
-       teamId:old.teamId,
-       athleteId,
-       sourceType:'MATCH',
-       sourceId:id,
-       eventKey:'match-callup:'+id+':'+athleteId+':'+randomUUID(),
-       type:'CALLUP_PUBLISHED',
-       title:'Nova convocatória',
-       body:'O atleta associado à tua conta foi convocado. Consulta a área de jogos para ver os detalhes.',
-       href:'/jogos',
-      });
-      activityDeliveryIds.push(...emitted.emailDeliveryIds);
-     }
+     if(calledUp&&!previous?.calledUp)newlyCalledUpAthleteIds.push(athleteId);
     }
     return updatedMatch;
    });
-   await runBestEffortSideEffect('api/matches strategy email delivery',()=>Promise.all(activityDeliveryIds.map(enqueueActivityDeliveryMail)));
+   await runBestEffortSideEffect('api/matches strategy notifications',async()=>{
+    for(const athleteId of newlyCalledUpAthleteIds){
+     const emitted=await prisma.$transaction(tx=>emitTeamActivityNotification(tx,{
+      clubId:team.clubId,teamId:old.teamId,athleteId,sourceType:'MATCH',sourceId:id,
+      eventKey:'match-callup:'+id+':'+athleteId+':'+randomUUID(),type:'CALLUP_PUBLISHED',
+      title:'Nova convocatória',body:'O atleta associado à tua conta foi convocado. Consulta a área de jogos para ver os detalhes.',href:'/jogos',
+     }));
+     await Promise.all(emitted.emailDeliveryIds.map(enqueueActivityDeliveryMail));
+    }
+   });
    return NextResponse.json({match});
   }
   if(b.action==='report'){
