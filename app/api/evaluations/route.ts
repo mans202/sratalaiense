@@ -9,6 +9,7 @@ import { writeSportsAudit } from '../../../lib/sports-audit';
 import { emitTeamActivityNotification } from '../../../lib/activity-notifications';
 import { enqueueActivityDeliveryMail } from '../../../lib/email/queue';
 import { canReopenEvaluation } from '../../../lib/v055-policies';
+import { runBestEffortSideEffect } from '../../../lib/notification-delivery-resilience';
 import { canCreateEvaluationInTeam } from '../../../lib/evaluation-team-policy';
 import { evaluationCriteria, fieldPositions } from '../../../lib/evaluation-criteria';
 import { parseServerPagination, serverPaginationMetadata } from '../../../lib/server-pagination';
@@ -31,15 +32,16 @@ async function hasEvaluationPermission(principal: Principal, action: Action, tea
 }
 async function canAccess(athleteId: string, principal: Principal) {
   const { user, role, clubId } = principal;
-  if (clubId) {
-    const athlete = await prisma.athlete.findFirst({ where: { id: athleteId, clubId }, select: { id: true } });
-    if (!athlete) return false;
-  }
+  const athlete = await prisma.athlete.findFirst({ where: { id: athleteId, ...(clubId ? { clubId } : {}) }, select: { id: true } });
+  if (!athlete) return false;
   if (['SUPER_ADMIN','CLUB_MANAGER','ADMIN','COORDINATOR','ADMINISTRATIVE'].includes(role)) return true;
-  if (role !== 'COACH') return false;
-  // A coach's historical authorship does not grant continuing access to an athlete
-  // after the athlete is no longer in one of the coach's assigned teams.
-  return !!await prisma.teamMembership.findFirst({where:{athleteId,team:{...(clubId?{clubId}:{}),coaches:{some:{userId:user.id}}}},select:{teamId:true}});
+  if (role !== 'COACH' || !clubId) return false;
+  // A coach may work with any athlete in the same club, but only through
+  // evaluations attached to a team assigned to that coach (enforced below).
+  return !!await prisma.coachAssignment.findFirst({
+    where: { userId: user.id, team: { clubId } },
+    select: { teamId: true },
+  });
 }
 export async function GET(req:NextRequest) {
   const principal=await evaluationPrincipal();
@@ -98,9 +100,13 @@ export async function POST(req:NextRequest) {
   const periodYear=Number(b?.periodYear),periodQuarter=Number(b?.periodQuarter);
   if(!Number.isInteger(periodYear)||periodYear<2000||periodYear>2100||!Number.isInteger(periodQuarter)||periodQuarter<1||periodQuarter>4)return NextResponse.json({error:'Indica o ano e o trimestre da avaliação.'},{status:400});
   const teamId=typeof b?.teamId==='string'?b.teamId:'';
-  const membership=teamId?await prisma.teamMembership.findUnique({where:{teamId_athleteId:{teamId,athleteId}},select:{team:{select:{id:true,name:true,season:true,clubId:true,coaches:{select:{userId:true}}}}}}):null;
-  if(!membership||(principal.clubId&&membership.team.clubId!==principal.clubId)||!canCreateEvaluationInTeam(user,{id:membership.team.id,name:membership.team.name,season:membership.team.season,coachIds:membership.team.coaches.map(c=>c.userId)}))return NextResponse.json({error:'Seleciona uma equipa autorizada em que o atleta esteja inscrito.'},{status:403});
-  const clubId=membership.team.clubId??athlete.clubId??principal.clubId??null;
+  const team=teamId?await prisma.team.findFirst({
+    where:{id:teamId,...(principal.clubId?{clubId:principal.clubId}:{}),...(principal.role==='COACH'?{coaches:{some:{userId:user.id}}}:{})},
+    select:{id:true,name:true,season:true,clubId:true,coaches:{select:{userId:true}}},
+  }):null;
+  if(!team||(principal.clubId&&team.clubId!==principal.clubId)||(team.clubId&&athlete.clubId!==team.clubId)||!canCreateEvaluationInTeam(user,{id:team.id,name:team.name,season:team.season,coachIds:team.coaches.map(c=>c.userId)}))return NextResponse.json({error:'Seleciona uma equipa do teu clube que esteja atribuída a ti.'},{status:403});
+  if(!await hasEvaluationPermission(principal,'CREATE',team.id))return NextResponse.json({error:'Sem permissão para criar avaliações nesta equipa.'},{status:403});
+  const clubId=team.clubId??athlete.clubId??principal.clubId??null;
   if(!validateDraftScores(b?.scores))return NextResponse.json({error:'Classificações inválidas (1 a 5)'},{status:400});
   const submittedBirthDate=parseEvaluationBirthDate(b?.birthDate);
   if(submittedBirthDate===undefined)return NextResponse.json({error:'Data de nascimento inválida'},{status:400});
@@ -164,28 +170,22 @@ export async function PATCH(req:NextRequest) {
   if(b?.status==='PUBLISHED'&&evaluation.status==='DRAFT'){
     const scores=await prisma.evaluationScore.findMany({where:{evaluationId:id},select:{criterion:true,score:true}});
     if(!validateEvaluationScores(scores))return NextResponse.json({error:'Completa os 26 critérios atuais antes de publicar. As avaliações históricas com o critério motor combinado mantêm a validação original.'},{status:400});
-    const activityDeliveryIds: string[] = [];
     const published=await prisma.$transaction(async tx=>{
       const saved=await tx.evaluation.update({where:{id},data:{status:'PUBLISHED'},include:{scores:true}});
       await writeSportsAudit(tx,{clubId:evaluation.clubId,actorId:user.id,entityType:'EVALUATION',entityId:id,action:'PUBLISHED',before:evaluation,after:saved,metadata:{teamId:evaluation.teamId}});
-      if (evaluation.teamId) {
-        const emitted=await emitTeamActivityNotification(tx, {
-          clubId: evaluation.clubId,
-          teamId: evaluation.teamId,
-          athleteId: evaluation.athleteId,
-          sourceType: 'EVALUATION',
-          sourceId: id,
-          eventKey: 'evaluation-published:' + id,
-          type: 'EVALUATION_PUBLISHED',
-          title: 'Nova avaliação publicada',
-          body: 'Foi publicada uma nova avaliação desportiva. Consulta a área do atleta para ver os detalhes.',
-          href: '/atleta',
-        });
-        activityDeliveryIds.push(...emitted.emailDeliveryIds);
-      }
+
       return saved;
     });
-    await Promise.all(activityDeliveryIds.map(enqueueActivityDeliveryMail));
+    await runBestEffortSideEffect('api/evaluations publish notifications',async()=>{
+      if(!evaluation.teamId)return;
+      const emitted=await prisma.$transaction(tx=>emitTeamActivityNotification(tx,{
+        clubId:evaluation.clubId,teamId:evaluation.teamId!,athleteId:evaluation.athleteId,
+        sourceType:'EVALUATION',sourceId:id,eventKey:'evaluation-published:'+id,
+        type:'EVALUATION_PUBLISHED',title:'Nova avaliação publicada',
+        body:'Foi publicada uma nova avaliação desportiva. Consulta a área do atleta para ver os detalhes.',href:'/atleta',
+      }));
+      await Promise.all(emitted.emailDeliveryIds.map(enqueueActivityDeliveryMail));
+    });
     return NextResponse.json({evaluation:published});
   }
   return NextResponse.json({error:'Transição de estado inválida'},{status:400});

@@ -20,14 +20,18 @@ export async function GET() {
     if (checks.some(value => !value)) return NextResponse.json({ error: 'Sem permissão para consultar atletas para avaliação' }, { status: 403 });
   }
   const privileged = ['SUPER_ADMIN','CLUB_MANAGER','ADMIN', 'COORDINATOR', 'ADMINISTRATIVE'].includes(role);
+  // Coaches may evaluate any active athlete in their own club, but only in
+  // the context of a team assigned to them. Never return another club's data.
+  const coachTeams = !privileged && scope ? await prisma.team.findMany({
+    where: { clubId: scope.clubId, coaches: { some: { userId: user.id } } },
+    select: { id: true, name: true, season: true },
+    orderBy: [{ season: 'desc' }, { name: 'asc' }],
+  }) : [];
   const athletes = await prisma.athlete.findMany({
     where: {
       isActive: true,
       ...(scope ? { clubId: scope.clubId } : {}),
-      ...(!privileged ? { memberships: { some: { team: {
-        coaches: { some: { userId: user.id } },
-        ...(scope ? { clubId: scope.clubId } : {}),
-      } } } } : {}),
+      ...(privileged ? {} : { clubId: scope!.clubId }),
     },
     select: { id: true, name: true, fullName: true, displayName: true, birthDate: true, memberships: { select: { team: {
       select: { id: true, name: true, season: true, clubId: true, coaches: { select: { userId: true } } },
@@ -36,9 +40,8 @@ export async function GET() {
   });
   return NextResponse.json({ athletes: athletes.map(a => ({
     id: a.id, name: a.name, fullName: a.fullName, displayName: a.displayName, birthDate: a.birthDate?.toISOString() ?? null,
-    teams: a.memberships
-      .filter(m => (!scope || m.team.clubId === scope.clubId) &&
-        (privileged || m.team.coaches.some(c => c.userId === user.id)))
-      .map(m => ({ id: m.team.id, name: m.team.name, season: m.team.season })),
+    teams: privileged
+      ? a.memberships.filter(m => !scope || m.team.clubId === scope.clubId).map(m => ({ id: m.team.id, name: m.team.name, season: m.team.season }))
+      : coachTeams,
   })) });
 }
