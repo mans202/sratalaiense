@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../../lib/db';
+import { evaluationCriteria } from '../../lib/evaluation-criteria';
 
 test.describe('v0.74 — convocatórias inter-escalões', () => {
   test('permite convocar um atleta de outro escalão do mesmo clube sem alterar a origem', async ({ page }) => {
@@ -191,6 +192,56 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     expect(persistedPlayer).toMatchObject({ sourceTeamId: unassignedTeamId, calledUp: true });
   });
 
+
+  test('treinador grava e consulta avaliação de atleta de outro escalão na equipa atribuída', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'A fixture escreve na base sintética e corre uma vez.');
+    const homeTeam = await prisma.team.findUnique({ where: { id: 'team-a' }, select: { id: true, clubId: true, season: true } });
+    expect(homeTeam?.clubId).toBeTruthy();
+
+    const suffix = randomUUID().slice(0, 8);
+    const destinationTeamId = 'evaluation-destination-' + suffix;
+    const sourceTeamId = 'evaluation-source-' + suffix;
+    const athleteId = 'evaluation-cross-athlete-' + suffix;
+
+    await prisma.team.createMany({ data: [
+      { id: destinationTeamId, name: 'Infantis avaliação ' + suffix, season: homeTeam!.season, clubId: homeTeam!.clubId },
+      { id: sourceTeamId, name: 'Iniciados avaliação ' + suffix, season: homeTeam!.season, clubId: homeTeam!.clubId },
+    ] });
+    await prisma.athlete.create({ data: { id: athleteId, name: 'Atleta avaliação cross-team ' + suffix, clubId: homeTeam!.clubId } });
+    await prisma.teamMembership.create({ data: { teamId: sourceTeamId, athleteId } });
+    await prisma.coachAssignment.create({ data: { userId: 'test-coach', teamId: destinationTeamId } });
+
+    await page.goto('/__test__/session?role=COACH&club=A');
+    const athleteResponse = await page.request.get('/api/evaluation-athletes');
+    expect(athleteResponse.status(), await athleteResponse.text()).toBe(200);
+    const athletePayload = await athleteResponse.json();
+    const availableAthlete = athletePayload.athletes.find((item: { id: string }) => item.id === athleteId);
+    expect(availableAthlete).toBeTruthy();
+    expect(availableAthlete.teams).toContainEqual({ id: destinationTeamId, name: 'Infantis avaliação ' + suffix, season: homeTeam!.season });
+
+    const created = await page.request.post('/api/evaluations', { data: {
+      athleteId,
+      teamId: destinationTeamId,
+      periodYear: 2026,
+      periodQuarter: 4,
+      position: '',
+      observation: 'Avaliação de atleta convocado de outro escalão.',
+      strengths: 'Boa leitura de jogo.',
+      improvements: 'Acelerar decisão.',
+      technicalDirector: 'Treinador de Infantis',
+      scores: [{ criterion: evaluationCriteria[0], score: 4 }],
+    } });
+    expect(created.status(), await created.text()).toBe(201);
+    const createdBody = await created.json();
+    expect(createdBody.evaluation).toMatchObject({ athleteId, teamId: destinationTeamId, status: 'DRAFT' });
+    expect(createdBody.evaluation.scores).toContainEqual({ criterion: evaluationCriteria[0], score: 4, evaluationId: createdBody.evaluation.id, id: expect.any(String) });
+
+    const historyResponse = await page.request.get('/api/evaluations?athleteId=' + athleteId);
+    expect(historyResponse.status(), await historyResponse.text()).toBe(200);
+    const history = await historyResponse.json();
+    expect(history.evaluations).toHaveLength(1);
+    expect(history.evaluations[0]).toMatchObject({ athleteId, team: { id: destinationTeamId, name: 'Infantis avaliação ' + suffix } });
+  });
 
   test('o histórico do atleta inclui jogos fechados por outra equipa do mesmo clube', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'A fixture escreve na base sintética e corre uma vez.');
