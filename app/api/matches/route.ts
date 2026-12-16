@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {prisma} from '../../../lib/db';
 import {emitTeamActivityNotification} from '../../../lib/activity-notifications';
 import {enqueueActivityDeliveryMail} from '../../../lib/email/queue';
+import {runBestEffortSideEffect} from '../../../lib/notification-delivery-resilience';
 import {Prisma} from '@prisma/client';
 import {currentUser,sessionContext} from '../../../lib/session';
 import {currentClubScope} from '../../../lib/tenant-context';
@@ -334,7 +335,7 @@ export async function PATCH(req:NextRequest){
     }
     return updatedMatch;
    });
-   await Promise.all(activityDeliveryIds.map(enqueueActivityDeliveryMail));
+   await runBestEffortSideEffect('api/matches strategy email delivery',()=>Promise.all(activityDeliveryIds.map(enqueueActivityDeliveryMail)));
    return NextResponse.json({match});
   }
   if(b.action==='report'){
@@ -399,19 +400,21 @@ export async function PATCH(req:NextRequest){
     return updated;
    });
    if(data.calledUp&&!previous?.calledUp){
-    const emitted=await prisma.$transaction(tx=>emitTeamActivityNotification(tx,{
-     clubId:old.clubId,
-     teamId:old.teamId,
-     athleteId,
-     sourceType:'MATCH',
-     sourceId:id,
-     eventKey:'match-callup:'+id+':'+athleteId+':'+randomUUID(),
-     type:'CALLUP_PUBLISHED',
-     title:'Nova convocatória',
-     body:'O atleta associado à tua conta foi convocado. Consulta a área de jogos para ver os detalhes.',
-     href:'/jogos',
-    }));
-    await Promise.all(emitted.emailDeliveryIds.map(enqueueActivityDeliveryMail));
+    await runBestEffortSideEffect('api/matches player call-up notification',async()=>{
+     const emitted=await prisma.$transaction(tx=>emitTeamActivityNotification(tx,{
+      clubId:old.clubId,
+      teamId:old.teamId,
+      athleteId,
+      sourceType:'MATCH',
+      sourceId:id,
+      eventKey:'match-callup:'+id+':'+athleteId+':'+randomUUID(),
+      type:'CALLUP_PUBLISHED',
+      title:'Nova convocatória',
+      body:'O atleta associado à tua conta foi convocado. Consulta a área de jogos para ver os detalhes.',
+      href:'/jogos',
+     }));
+     await Promise.all(emitted.emailDeliveryIds.map(enqueueActivityDeliveryMail));
+    });
    }
    return NextResponse.json({player});
   }
@@ -458,7 +461,7 @@ export async function PATCH(req:NextRequest){
    }
    return saved;
   });
-  await Promise.all(activityDeliveryIds.map(enqueueActivityDeliveryMail));
+  await runBestEffortSideEffect('api/matches update email delivery',()=>Promise.all(activityDeliveryIds.map(enqueueActivityDeliveryMail)));
   return NextResponse.json({match});
  }catch(e){console.error('[api/matches] PATCH failed',e);const message=e instanceof Error?e.message:'Dados inválidos';const transient=/Transaction API error|Transaction not found|P2028/i.test(message);return NextResponse.json({error:message},{status:transient?503:400})}
 }
