@@ -62,9 +62,10 @@ test('SUPER_ADMIN, CLUB_MANAGER, ADMIN and COORDINATOR can change athlete status
 
 // CLUB_MANAGER is intentionally included by the approved v0.55 option B.
 
-test('coach cross-team call-up is limited to teams assigned to that coach', () => {
-  assert.equal(canCoachAccessSourceTeam('COACH', 'infantis', 'iniciados', ['iniciados']), true);
-  assert.equal(canCoachAccessSourceTeam('COACH', 'infantis', 'tranquinas', ['iniciados']), false);
+test('coach cross-team call-up requires assignment to destination team, not source team', () => {
+  assert.equal(canCoachAccessSourceTeam('COACH', 'infantis', 'iniciados', ['infantis']), true);
+  assert.equal(canCoachAccessSourceTeam('COACH', 'infantis', 'tranquinas', ['infantis']), true);
+  assert.equal(canCoachAccessSourceTeam('COACH', 'infantis', 'iniciados', ['iniciados']), false);
   assert.equal(canCoachAccessSourceTeam('COACH', 'infantis', 'infantis', []), true);
   assert.equal(canCoachAccessSourceTeam('COORDINATOR', 'infantis', 'tranquinas', []), true);
 });
