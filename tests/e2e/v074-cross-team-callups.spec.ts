@@ -211,7 +211,7 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
       data: {
         id: matchId, teamId: awayTeamId, clubId: homeTeam!.clubId,
         opponent: 'Adversário chamada ' + suffix, kickoff: new Date('2026-12-10T10:00:00.000Z'),
-        isHome: true, status: 'SCHEDULED', sheetStatus: 'OPEN',
+        isHome: true, status: 'COMPLETED', sheetStatus: 'OPEN',
         players: { create: { athleteId, sourceTeamId: homeTeam!.id, calledUp: true, played: true, minutes: 65, goals: 1, assists: 0 } },
       },
     });
