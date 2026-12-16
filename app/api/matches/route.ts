@@ -435,28 +435,22 @@ export async function PATCH(req:NextRequest){
    old.venueId !== (matchData.venueId ?? null) ||
    old.venue !== (matchData.venue ?? null) ||
    old.status !== matchData.status;
-  const activityDeliveryIds: string[] = [];
   const match=await prisma.$transaction(async tx=>{
    const saved=await tx.match.update({where:{id},data:{...matchData,opponentClubId:clubId,clubId:team.clubId}});
    await writeSportsAudit(tx,{clubId:team.clubId,actorId:user.id,entityType:'MATCH',entityId:id,action:'UPDATED',before:{kickoff:old.kickoff,status:old.status,venueId:old.venueId,venue:old.venue,goalsFor:old.goalsFor,goalsAgainst:old.goalsAgainst},after:{kickoff:saved.kickoff,status:saved.status,venueId:saved.venueId,venue:saved.venue,goalsFor:saved.goalsFor,goalsAgainst:saved.goalsAgainst},metadata:{changedFields:Object.keys(matchData),teamId:old.teamId}});
-   if(relevantChange){
-    const emitted=await emitTeamActivityNotification(tx,{
-     clubId:team.clubId,
-     teamId:old.teamId,
-     sourceType:'MATCH',
-     sourceId:id,
-     eventKey:'match-changed:'+id+':'+old.updatedAt.getTime(),
-     type:'MATCH_CHANGED',
-     title:'Alteração num jogo',
-     body:'A data, hora, recinto ou estado de um jogo da tua equipa foi atualizado. Consulta o calendário para ver os detalhes.',
-     href:'/jogos',
-     includeCoaches:true,
-    });
-    activityDeliveryIds.push(...emitted.emailDeliveryIds);
-   }
+
    return saved;
   });
-  await runBestEffortSideEffect('api/matches update email delivery',()=>Promise.all(activityDeliveryIds.map(enqueueActivityDeliveryMail)));
+  await runBestEffortSideEffect('api/matches update notifications',async()=>{
+   if(!relevantChange)return;
+   const emitted=await prisma.$transaction(tx=>emitTeamActivityNotification(tx,{
+    clubId:team.clubId,teamId:old.teamId,sourceType:'MATCH',sourceId:id,
+    eventKey:'match-changed:'+id+':'+old.updatedAt.getTime(),type:'MATCH_CHANGED',
+    title:'Alteração num jogo',body:'A data, hora, recinto ou estado de um jogo da tua equipa foi atualizado. Consulta o calendário para ver os detalhes.',
+    href:'/jogos',includeCoaches:true,
+   }));
+   await Promise.all(emitted.emailDeliveryIds.map(enqueueActivityDeliveryMail));
+  });
   return NextResponse.json({match});
  }catch(e){console.error('[api/matches] PATCH failed',e);const message=e instanceof Error?e.message:'Dados inválidos';const transient=/Transaction API error|Transaction not found|P2028/i.test(message);return NextResponse.json({error:message},{status:transient?503:400})}
 }
