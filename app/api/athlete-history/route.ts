@@ -158,9 +158,10 @@ export async function GET(req: NextRequest) {
         status: 'COMPLETED',
         sheetStatus: 'CLOSED',
         archivedAt: null,
+        // Match participation belongs to the athlete, not only to their registered team.
+        // Keep the club boundary, but include closed matches from other teams where
+        // this athlete was called up and actually played.
         ...(scope ? { clubId: scope.clubId, team: { clubId: scope.clubId } } : {}),
-        ...(coachTeamIds ? { teamId: { in: coachTeamIds } } : {}),
-        ...(isGuardian ? { teamId: { in: visibleTeamIds } } : {}),
       },
     },
     select: {
