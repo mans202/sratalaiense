@@ -28,5 +28,8 @@ export function canCallUpFromAnotherTeam(input: {
 export function canCoachAccessSourceTeam(role: V055Role, matchTeamId: string, sourceTeamId: string, assignedTeamIds: readonly string[]): boolean {
   if (sourceTeamId === matchTeamId) return true;
   if (role !== 'COACH') return true;
-  return assignedTeamIds.includes(sourceTeamId);
+  // The coach must be assigned to the destination match team. The source
+  // team may be another age group in the same club; tenant membership is
+  // validated separately by canCallUpFromAnotherTeam and the API route.
+  return assignedTeamIds.includes(matchTeamId);
 }
