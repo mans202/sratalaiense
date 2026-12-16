@@ -17,6 +17,10 @@ test('coach may only select assigned team',()=>{
  assert.deepEqual(allowedEvaluationTeams({id:'c1',role:'COACH'},teams).map(t=>t.id),['t1']);
  assert.equal(canCreateEvaluationInTeam({id:'c1',role:'COACH'},teams[1]),false);
 });
+test('coach may evaluate a same-club cross-team athlete in the assigned destination team',()=>{
+ const assignedDestination={id:'match-team',name:'Infantis',season:'2026/2027',coachIds:['c1']};
+ assert.equal(canCreateEvaluationInTeam({id:'c1',role:'COACH'},assignedDestination),true);
+});
 test('guardian cannot assign evaluation team',()=>{
  assert.equal(allowedEvaluationTeams({id:'g1',role:'GUARDIAN'},teams).length,0);
  assert.equal(canCreateEvaluationInTeam({id:'g1',role:'GUARDIAN'},undefined),false);
