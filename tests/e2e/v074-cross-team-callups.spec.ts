@@ -97,7 +97,7 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
         { id: unassignedAthleteId, name: 'Atleta escalão não atribuído ' + suffix, clubId: matchTeam!.clubId },
       ],
     });
-    const otherClub = await prisma.club.findFirst({ where: { id: { not: matchTeam!.clubId } }, select: { id: true } });
+    const otherClub = await prisma.club.findFirst({ where: { id: { not: matchTeam!.clubId! } }, select: { id: true } });
     let otherClubAthleteId = '';
     let otherClubTeamId = '';
     if (otherClub) {
