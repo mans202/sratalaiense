@@ -211,9 +211,15 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
       data: {
         id: matchId, teamId: awayTeamId, clubId: homeTeam!.clubId,
         opponent: 'Adversário chamada ' + suffix, kickoff: new Date('2026-12-10T10:00:00.000Z'),
-        isHome: true, status: 'COMPLETED', sheetStatus: 'CLOSED', goalsFor: 2, goalsAgainst: 1,
+        isHome: true, status: 'SCHEDULED', sheetStatus: 'OPEN',
         players: { create: { athleteId, sourceTeamId: homeTeam!.id, calledUp: true, played: true, minutes: 65, goals: 1, assists: 0 } },
       },
+    });
+    // The database enforces that new sheets start open; close it through the
+    // normal persisted lifecycle transition after creating the match.
+    await prisma.match.update({
+      where: { id: matchId },
+      data: { status: 'COMPLETED', sheetStatus: 'CLOSED', goalsFor: 2, goalsAgainst: 1 },
     });
 
     try {
