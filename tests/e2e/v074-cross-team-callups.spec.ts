@@ -73,7 +73,7 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     });
   });
 
-  test('treinador só consulta e grava atletas de equipas do mesmo clube que lhe estão atribuídas', async ({ page }, info) => {
+  test('treinador convoca atletas de outros escalões do mesmo clube na equipa atribuída', async ({ page }, info) => {
     test.skip(info.project.name !== 'desktop', 'A fixture escreve na base sintética e corre uma vez.');
     const matchTeam = await prisma.team.findUnique({ where: { id: 'team-a' }, select: { id: true, clubId: true, season: true } });
     expect(matchTeam?.clubId).toBeTruthy();
@@ -110,7 +110,7 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     const roster = await rosterResponse.json();
     const rosterIds = new Set((roster.athletes as { id: string }[]).map(athlete => athlete.id));
     for (const athleteId of assignedAthleteIds) expect(rosterIds.has(athleteId)).toBe(true);
-    expect(rosterIds.has(unassignedAthleteId)).toBe(false);
+    expect(rosterIds.has(unassignedAthleteId)).toBe(true);
 
     const created = await page.request.post('/api/matches', {
       data: {
@@ -153,10 +153,10 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     });
     expect(allowed.status(), await allowed.text()).toBe(200);
 
-    const denied = await page.request.patch('/api/matches', {
+    const crossTeamStrategy = await page.request.patch('/api/matches', {
       data: { id: matchId, action: 'strategy', strategy: strategyFor([unassignedAthleteId]), sourceTeamIds: { [unassignedAthleteId]: unassignedTeamId } },
     });
-    expect(denied.status(), await denied.text()).toBe(403);
+    expect(crossTeamStrategy.status(), await crossTeamStrategy.text()).toBe(200);
 
     const playerData = (athleteId: string, sourceTeamId: string) => ({
       id: matchId,
@@ -180,13 +180,15 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     const deniedPlayer = await page.request.patch('/api/matches', {
       data: playerData(unassignedAthleteId, unassignedTeamId),
     });
-    expect(deniedPlayer.status(), await deniedPlayer.text()).toBe(403);
+    expect(deniedPlayer.status(), await deniedPlayer.text()).toBe(200);
 
     const persistedResponse = await page.request.get('/api/matches?teamId=team-a&page=1&pageSize=10');
     expect(persistedResponse.status(), await persistedResponse.text()).toBe(200);
     const persisted = await persistedResponse.json();
     const savedMatch = persisted.matches.find((item: { id: string }) => item.id === matchId);
-    expect(savedMatch.strategy.calledUpAthleteIds).toEqual(assignedAthleteIds);
+    expect(savedMatch.strategy.calledUpAthleteIds).toEqual([unassignedAthleteId]);
+    const persistedPlayer = savedMatch.players.find((player: { athleteId: string }) => player.athleteId === unassignedAthleteId);
+    expect(persistedPlayer).toMatchObject({ sourceTeamId: unassignedTeamId, calledUp: true });
   });
 
 
