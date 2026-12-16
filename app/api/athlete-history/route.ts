@@ -154,13 +154,19 @@ export async function GET(req: NextRequest) {
     where: {
       athleteId,
       played: true,
+      ...(coachTeamIds ? {
+        // A coach may see this athlete's cross-team appearance only when the
+        // call-up explicitly originates from one of the coach's assigned teams.
+        // Keep ordinary matches for assigned teams visible as before.
+        OR: [
+          { match: { teamId: { in: coachTeamIds } } },
+          { calledUp: true, sourceTeamId: { in: coachTeamIds } },
+        ],
+      } : {}),
       match: {
         status: 'COMPLETED',
         sheetStatus: 'CLOSED',
         archivedAt: null,
-        // Match participation belongs to the athlete, not only to their registered team.
-        // Keep the club boundary, but include closed matches from other teams where
-        // this athlete was called up and actually played.
         ...(scope ? { clubId: scope.clubId, team: { clubId: scope.clubId } } : {}),
       },
     },
