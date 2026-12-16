@@ -189,4 +189,52 @@ test.describe('v0.74 — convocatórias inter-escalões', () => {
     expect(savedMatch.strategy.calledUpAthleteIds).toEqual(assignedAthleteIds);
   });
 
+
+  test('o histórico do atleta inclui jogos fechados por outra equipa do mesmo clube', async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'A fixture escreve na base sintética e corre uma vez.');
+    const homeTeam = await prisma.team.findUnique({ where: { id: 'team-a' }, select: { id: true, clubId: true, season: true } });
+    expect(homeTeam?.clubId).toBeTruthy();
+
+    const suffix = randomUUID().slice(0, 8);
+    const athleteId = 'history-callup-athlete-' + suffix;
+    const awayTeamId = 'history-callup-team-' + suffix;
+    const matchId = 'history-callup-match-' + suffix;
+
+    await prisma.team.create({
+      data: { id: awayTeamId, name: 'Infantis A ' + suffix, season: homeTeam!.season, clubId: homeTeam!.clubId },
+    });
+    await prisma.athlete.create({
+      data: { id: athleteId, name: 'Atleta convocado ' + suffix, clubId: homeTeam!.clubId },
+    });
+    await prisma.teamMembership.create({ data: { teamId: homeTeam!.id, athleteId } });
+    await prisma.match.create({
+      data: {
+        id: matchId, teamId: awayTeamId, clubId: homeTeam!.clubId,
+        opponent: 'Adversário chamada ' + suffix, kickoff: new Date('2026-12-10T10:00:00.000Z'),
+        isHome: true, status: 'COMPLETED', sheetStatus: 'OPEN',
+        players: { create: { athleteId, sourceTeamId: homeTeam!.id, calledUp: true, played: true, minutes: 65, goals: 1, assists: 0 } },
+      },
+    });
+    // Use the supported lifecycle API. A coordinator can close this
+    // same-club fixture even though the coach is assigned to the athlete's
+    // source team rather than the team that hosted the match.
+    await page.goto('/__test__/session?role=COORDINATOR&club=A');
+    const closeResponse = await page.request.patch('/api/matches', {
+      data: { id: matchId, action: 'closeSheet' },
+    });
+    expect(closeResponse.status(), await closeResponse.text()).toBe(200);
+
+    await page.goto('/__test__/session?role=COACH&club=A');
+    const response = await page.request.get('/api/athlete-history?athleteId=' + athleteId);
+    expect(response.status(), await response.text()).toBe(200);
+    const history = await response.json();
+    expect(history.matchStats).toHaveLength(1);
+    expect(history.matchStats[0]).toMatchObject({
+      minutes: 65, goals: 1,
+      match: { id: matchId, team: { name: 'Infantis A ' + suffix } },
+    });
+    // The synthetic database enforces append-only match lifecycle records;
+    // these uniquely named fixtures live only for this CI database run.
+  });
+
 });

@@ -154,13 +154,20 @@ export async function GET(req: NextRequest) {
     where: {
       athleteId,
       played: true,
+      ...(coachTeamIds ? {
+        // A coach may see this athlete's cross-team appearance only when the
+        // call-up explicitly originates from one of the coach's assigned teams.
+        // Keep ordinary matches for assigned teams visible as before.
+        OR: [
+          { match: { teamId: { in: coachTeamIds } } },
+          { calledUp: true, sourceTeamId: { in: coachTeamIds } },
+        ],
+      } : {}),
       match: {
         status: 'COMPLETED',
         sheetStatus: 'CLOSED',
         archivedAt: null,
         ...(scope ? { clubId: scope.clubId, team: { clubId: scope.clubId } } : {}),
-        ...(coachTeamIds ? { teamId: { in: coachTeamIds } } : {}),
-        ...(isGuardian ? { teamId: { in: visibleTeamIds } } : {}),
       },
     },
     select: {
